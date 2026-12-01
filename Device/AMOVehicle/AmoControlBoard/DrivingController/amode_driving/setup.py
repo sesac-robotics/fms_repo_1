@@ -23,6 +23,7 @@ setup(
             'lane_planner=amode_driving.lane_planner_node:main',
             'bno055_node=amode_driving.bno055_node:main',
             'wheel_odom_cov=amode_driving.wheel_odom_cov_node:main',
+            'pose_logger=amode_driving.pose_logger_node:main',
         ]
     },
 )

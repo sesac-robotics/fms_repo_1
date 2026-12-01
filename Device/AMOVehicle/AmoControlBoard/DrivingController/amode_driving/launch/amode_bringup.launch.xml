@@ -1,0 +1,27 @@
+<?xml version='1.0' ?>
+<launch>
+    <include file="$(find-pkg-share pinky_description)/launch/upload_robot.launch.py">
+        <arg name="use_sim_time" value="False"/>
+    </include>
+    <include file="$(find-pkg-share sllidar_ros2)/launch/sllidar_c1_launch.py">
+        <arg name="serial_port" value="/dev/ttyAMA0"/>
+        <arg name="frame_id" value="rplidar_link"/>
+        <arg name="inverted" value="false"/>
+        <arg name="angle_compensate" value="true"/>
+        <arg name="scan_mode" value="DenseBoost"/>
+    </include>
+    <!-- Base driver: the EKF owns /tf and /odom, so rename the wheel outputs. -->
+    <node pkg="pinky_bringup" exec="bringup">
+        <param from="$(find-pkg-share pinky_bringup)/config/pinky_params.yaml"/>
+        <remap from="/tf" to="/tf_wheel_unused"/>
+        <remap from="/odom" to="/wheel/odom"/>
+    </node>
+    <node pkg="pinky_bringup" exec="battery_publisher"/>
+    <!-- Replaces the vendor IMU node, whose start-up reset freezes the chip. -->
+    <node pkg="amode_driving" exec="bno055_node" output="screen"/>
+    <node pkg="amode_driving" exec="wheel_odom_cov" output="screen"/>
+    <node pkg="robot_localization" exec="ekf_node" name="ekf_filter_node">
+        <param from="$(find-pkg-share amode_driving)/config/amode_ekf.yaml"/>
+        <remap from="odometry/filtered" to="/odom"/>
+    </node>
+</launch>

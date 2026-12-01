@@ -1,9 +1,22 @@
 <?xml version="1.0"?>
 <package format="3">
   <name>amode_driving</name>
-  <version>0.0.0</version>
-  <description>AMoDE Driving Controller</description>
-  <maintainer email="maintainers@example.invalid">AMoDE contributors</maintainer>
-  <license>TODO</license>
-  <!-- Declare the build type and dependencies with the implementation. -->
+  <version>0.1.0</version>
+  <description>AMoDE Pinky driving: IMU, EKF, Nav2 settings and lane-graph planning.</description>
+  <maintainer email="amode-maintainers@example.invalid">AMoDE contributors</maintainer>
+  <license>LicenseRef-AMoDE-Team-Repository</license>
+  <buildtool_depend>ament_python</buildtool_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>robot_localization</exec_depend>
+  <exec_depend>pinky_bringup</exec_depend>
+  <exec_depend>sllidar_ros2</exec_depend>
+  <exec_depend>pinky_description</exec_depend>
+  <exec_depend>python3-smbus2</exec_depend>
+  <test_depend>python3-pytest</test_depend>
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
 </package>

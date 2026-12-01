@@ -1,0 +1,5 @@
+# Robot run records and local colcon outputs
+pose_log_*.csv
+/build/
+/install/
+/log/

@@ -1,0 +1,27 @@
+ekf_filter_node:
+  ros__parameters:
+    frequency: 30.0
+    sensor_timeout: 0.2          # IMU가 0.2초 이상 안 오면 바퀴만으로 계속
+    two_d_mode: true
+    publish_tf: true
+
+    map_frame: map
+    odom_frame: odom
+    base_link_frame: base_footprint
+    world_frame: odom
+
+    # 바퀴(공분산 붙은 버전): vx, vy, vyaw
+    odom0: /wheel/odom_cov
+    odom0_config: [false, false, false,
+                   false, false, false,
+                   true,  true,  false,
+                   false, false, true,
+                   false, false, false]
+
+    # IMU: 회전 속도(vyaw)만. 방향값(yaw)은 쓰지 않음 → 센서가 멈춰도 방향을 붙잡지 않음
+    imu0: /imu_raw
+    imu0_config: [false, false, false,
+                  false, false, false,
+                  false, false, false,
+                  false, false, true,
+                  false, false, false]

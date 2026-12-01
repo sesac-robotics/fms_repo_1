@@ -1,0 +1,51 @@
+{
+  "source_commit": "55a861affd6fe841edcc098fedb7651e6b7ec13f",
+  "report_url": "https://k8c1.atlassian.net/wiki/spaces/K8C1sesac/pages/17825825",
+  "runtime_files_match_deployed_robot": true,
+  "runtime_sha256": {
+    "sensors/amode_driving/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "sensors/amode_driving/bno055_driver.py": "6bc25902b0d7925ab598c01f9474ea9ac889a5ca70309b446c45045e6494670b",
+    "sensors/amode_driving/bno055_node.py": "0bf8b31e83555a747dc92d3ed0abcd277e83a694f3af6d4a3b9bc14d935ba3f7",
+    "sensors/amode_driving/wheel_odom_cov_node.py": "1c5eebe14bfb2f858a9c295a807389c75e222ab97bd34e20a15c916383a739df",
+    "sensors/config/amode_ekf.yaml": "09a90d7a117388592f1372930cb7e6d15c6e1d3d30247cc1eec73f668b65e574",
+    "trial/amode_manual_trial/__init__.py": "585e5041299e777f709c8b367f3d12bc5660ec1e6788c759a83dc38459920ec3",
+    "trial/amode_manual_trial/base_safety.py": "1244b6e9b58f34b6aee98485de12f0e1fb2d863066997d960c9962a4608ff029",
+    "trial/amode_manual_trial/base_watchdog.py": "d0d81c71d4159e405b0264c5f1ba1c10ac6d0f5d43dcfcf0d669c9bd07dbe0e4",
+    "trial/amode_manual_trial/direct_plan.py": "c4562c54f220e6e8a34921b56166b8ea73ed68c97a936dec38ba16e775cc0e63",
+    "trial/amode_manual_trial/geometry.py": "331d87fe2487024db7cbdb8b9941f68d43045b3f7517754226fdc7ee90a27c36",
+    "trial/amode_manual_trial/graph.py": "beb28b705855f8ca293ee4bc0e8af325d82036291fa6d69b95e1994d05de8ce0",
+    "trial/amode_manual_trial/guard_node.py": "bd8515da8d28b52d1ba74c661cdc5925f159d7ef25870bcf0242c9def1bae9f2",
+    "trial/amode_manual_trial/lifecycle.py": "1897219138b5eac7035c58aa33b8773667487d9f6f8e88dca56617a6742ff030",
+    "trial/amode_manual_trial/live_pose.py": "e3b9a593e798f13472b1208f916ff3e9c4ea84bdb06c0cd996845b3744f28c68",
+    "trial/amode_manual_trial/manager_node.py": "3eabe1a2fed97fa6b45fd33614b27b46c994de37f9cdd82e280412610bf7f95a",
+    "trial/amode_manual_trial/nav_config.py": "3667e3680537178e29345435e965d8b3c75a6eb8fda759b920944f06746acd70",
+    "trial/amode_manual_trial/operator_inputs.py": "04d30b3c3e5746de410d75095d30e8eb30311444d6bc7855d9fa032ae67c248c",
+    "trial/amode_manual_trial/path_checks.py": "152f0188e639db982d07993ae23a84c7ed8a1cdb01562cf3313c9a957e2aef84",
+    "trial/amode_manual_trial/planning.py": "866c6fd3491223f085b22a2e881791dd07c828accddbc684057028033cff07c1",
+    "trial/amode_manual_trial/progress.py": "d3949a810c976664babee12e7e82286ecd1cbe04687173c384d385b37650aba7",
+    "trial/amode_manual_trial/road_boundaries.py": "47a5732739ca3ccf16a634149e1afae4b50d74ed6ecc336de7b7f229d5d4b58c",
+    "trial/amode_manual_trial/route_actions.py": "ed2dfaeb94e27e982f253fb0e6aeb5fb4374082c88df90477f40f9c230ab753c",
+    "trial/amode_manual_trial/runtime_graph.py": "793d20d3efc53922c5eb369b70707a352dee4b61f8f1d7ba005a973c8a51bee2",
+    "trial/amode_manual_trial/rviz_io.py": "d1ac869093fcd0e606c5de8040c12b88599eecba58f6df0b01d8a01692f31e28",
+    "trial/amode_manual_trial/safety.py": "6a7a06098a8d1cc2e4141b3a1bd7d69a9d5ad81e2474ea8beb15f4625537f7aa",
+    "trial/amode_manual_trial/scan_projector.py": "3faa0ca5090c21700739c4147626d767b200ecd93636a526cc66bc05b20bd102",
+    "trial/amode_manual_trial/session.py": "18189769fba78ef5db7a01112aec29f5d5c1c9be8367a8dbc3066e927a3ed246",
+    "trial/amode_manual_trial/stop_command.py": "21dcd08be6b0ce5193b265d40e4e0ff751fb49d906abd6ef6a5343044a8bca4f",
+    "trial/config/manual_trial.rviz": "b832545157546a9bdd0d8d9838109b5665f17cacb48681c75e4a2b72efc6f499",
+    "trial/launch/hardware.launch.py": "55a5977772a61926f02d032805c7425ad6271998f5ff5493ddb29da0c8e9a3c0",
+    "trial/launch/manual_trial.launch.py": "dba4802137971af7e673d87b4a69cadc3248309028af4310cdad56985466a25d"
+  },
+  "packaging_changes": [
+    "Remove unused web assets from setup.py",
+    "Package deployed sensor dependency subset without unused lane planner or test map",
+    "Declare directly used ROS launch dependencies",
+    "Adjust two test fixture paths for bundle layout"
+  ],
+  "map_sha256": {
+    "road_mask.png": "d6fcd97508d0fea9e430ebf8cc13dcf9144fc6b9833137ecc0269864b417858c",
+    "map_transform.json": "03630a9f80723e99336f21feb463987c488c579d61472905b0c0e5a12f2bccb9",
+    "all_lanes_drawing_odom.geojson": "2b61d2ccc21f3d61da8972d37c979eec3cdfb5b51c91665e510e078266dd8d75",
+    "all_lanes_drawing_odom.json": "2fa4962190e8abe8a381b2ea67e7281f75f17d98ad0ba3ac055e4c11960450a6",
+    "nav2_simulation_reference.yaml": "03d6811934d5cdfacb67b9360d5224533ced0f27137fdb985054134ad510a660"
+  }
+}

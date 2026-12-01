@@ -1,0 +1,122 @@
+{
+  "source": "map_source.png",
+  "source_size_px": [
+    748,
+    699
+  ],
+  "crop_source_px": [
+    20,
+    41,
+    719,
+    678
+  ],
+  "aligned_size_px": [
+    699,
+    637
+  ],
+  "width_m": 2.44,
+  "height_m": 2.225,
+  "metres_per_pixel_x": 0.003490701001430615,
+  "metres_per_pixel_y": 0.0034929356357927786,
+  "frame": "odom",
+  "origin": "aligned image bottom left",
+  "x_positive": "right",
+  "y_positive": "up",
+  "coordinate_formula": {
+    "x_m": "(source_x - 20) * 2.440 / 699",
+    "y_m": "2.225 - (source_y - 41) * 2.225 / 637"
+  },
+  "physical_size_basis": "User/project dimensions, not newly measured from screenshot",
+  "mask": "road_mask.png",
+  "mask_white": "driveable",
+  "method": "manual geometric island envelopes; markings are not obstacles",
+  "islands": [
+    {
+      "name": "north_west",
+      "box": [
+        80,
+        100,
+        309,
+        305
+      ],
+      "radius_px": 43
+    },
+    {
+      "name": "north_east",
+      "box": [
+        421,
+        101,
+        658,
+        248
+      ],
+      "radius_px": 43
+    },
+    {
+      "name": "south_west",
+      "box": [
+        80,
+        532,
+        309,
+        618
+      ],
+      "radius_px": 43
+    },
+    {
+      "name": "south_east",
+      "box": [
+        421,
+        475,
+        658,
+        618
+      ],
+      "radius_px": 43
+    }
+  ],
+  "facilities": [
+    {
+      "name": "P1_P4_parking_bays",
+      "box": [
+        108,
+        100,
+        282,
+        164
+      ]
+    },
+    {
+      "name": "cargo_G",
+      "box": [
+        499,
+        100,
+        558,
+        170
+      ]
+    },
+    {
+      "name": "unloading_H",
+      "box": [
+        446,
+        573,
+        546,
+        618
+      ]
+    },
+    {
+      "name": "inspection_gate",
+      "box": [
+        594,
+        520,
+        659,
+        579
+      ]
+    }
+  ],
+  "not_modelled": [
+    "traffic-light stop permissions",
+    "pedestrians",
+    "moving obstacles",
+    "parking trajectories",
+    "G/H docking trajectories"
+  ],
+  "approximate_registration": true,
+  "north_east_island_note": "New screenshot corner is ~150mm, earlier road image used 300mm"
+}

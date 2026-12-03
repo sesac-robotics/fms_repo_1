@@ -43,5 +43,4 @@ uv run --locked --project experiments/deepfleet python -m unittest discover -s e
 uv run --locked --project experiments/deepfleet ruff check experiments/deepfleet
 uv run --locked --project experiments/deepfleet ruff format --check experiments/deepfleet
 uv run --locked --project experiments/deepfleet mypy --strict experiments/deepfleet/src experiments/deepfleet/tests
-python3 tests/integration/check_source_lines.py
 ```

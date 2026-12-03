@@ -1,0 +1,470 @@
+[
+  {
+    "frame_id": 4270,
+    "pairs": [
+      [
+        3,
+        2
+      ]
+    ],
+    "ground_truth": [
+      {
+        "box": [
+          220.0,
+          165.0,
+          251.0,
+          175.0
+        ],
+        "class_id": 3
+      }
+    ],
+    "predictions": [
+      {
+        "box": [
+          220.0965576171875,
+          164.478515625,
+          252.78831481933594,
+          176.64443969726562
+        ],
+        "class_id": 2,
+        "state": "left_yellow",
+        "confidence": 0.6788375973701477,
+        "detection_source": "yolo",
+        "photometry": {
+          "red_fraction": 0.0,
+          "left_minus_right_v": -26.671590909090895,
+          "overexposed_fraction": 0.31671554252199413,
+          "aspect": 2.5384615384615383
+        },
+        "track_id": 5,
+        "tail_evidence": "temporally_supported",
+        "vehicle_confirmed": false,
+        "verification": {
+          "dark_surround_fraction": 0.5155195681511471,
+          "edge_fraction": 0.23346828609986506,
+          "history_duration_s": 1.7333333333333485
+        },
+        "observed_light_state": "left_yellow",
+        "temporal_state": "left_yellow"
+      },
+      {
+        "box": [
+          0.0,
+          20.63934326171875,
+          99.308837890625,
+          64.35550689697266
+        ],
+        "class_id": 3,
+        "state": "right_yellow",
+        "confidence": 0.002413034439086914,
+        "detection_source": "yolo",
+        "photometry": {
+          "red_fraction": 0.0,
+          "left_minus_right_v": -18.614059648249537,
+          "overexposed_fraction": 0.015338194619059593,
+          "aspect": 2.302325581395349
+        },
+        "track_id": 1,
+        "tail_evidence": "temporally_supported",
+        "vehicle_confirmed": false,
+        "verification": {
+          "dark_surround_fraction": 0.8337215320910973,
+          "edge_fraction": 0.12021221532091098,
+          "history_duration_s": 4.600000000000023
+        },
+        "observed_light_state": "right_yellow",
+        "temporal_state": "unknown"
+      }
+    ]
+  },
+  {
+    "frame_id": 4274,
+    "pairs": [
+      [
+        3,
+        2
+      ]
+    ],
+    "ground_truth": [
+      {
+        "box": [
+          216.0,
+          165.0,
+          249.0,
+          177.0
+        ],
+        "class_id": 3
+      }
+    ],
+    "predictions": [
+      {
+        "box": [
+          216.45828247070312,
+          164.3856201171875,
+          249.1057891845703,
+          176.54156494140625
+        ],
+        "class_id": 2,
+        "state": "left_yellow",
+        "confidence": 0.6001318097114563,
+        "detection_source": "yolo",
+        "photometry": {
+          "red_fraction": 0.0,
+          "left_minus_right_v": -48.12386363636364,
+          "overexposed_fraction": 0.31671554252199413,
+          "aspect": 2.5384615384615383
+        },
+        "track_id": 5,
+        "tail_evidence": "temporally_supported",
+        "vehicle_confirmed": false,
+        "verification": {
+          "dark_surround_fraction": 0.5465587044534413,
+          "edge_fraction": 0.22807017543859648,
+          "history_duration_s": 2.0
+        },
+        "observed_light_state": "left_yellow",
+        "temporal_state": "left_yellow"
+      },
+      {
+        "box": [
+          0.0,
+          20.339813232421875,
+          100.08430480957031,
+          64.03744506835938
+        ],
+        "class_id": 3,
+        "state": "right_yellow",
+        "confidence": 0.002843141555786133,
+        "detection_source": "yolo",
+        "photometry": {
+          "red_fraction": 0.0,
+          "left_minus_right_v": -17.000485908649168,
+          "overexposed_fraction": 0.016034985422740525,
+          "aspect": 2.272727272727273
+        },
+        "track_id": 1,
+        "tail_evidence": "temporally_supported",
+        "vehicle_confirmed": false,
+        "verification": {
+          "dark_surround_fraction": 0.8396965865992415,
+          "edge_fraction": 0.11997471554993679,
+          "history_duration_s": 4.866666666666674
+        },
+        "observed_light_state": "right_yellow",
+        "temporal_state": "unknown"
+      }
+    ]
+  },
+  {
+    "frame_id": 4301,
+    "pairs": [
+      [
+        3,
+        2
+      ]
+    ],
+    "ground_truth": [
+      {
+        "box": [
+          196.0,
+          165.0,
+          229.0,
+          177.0
+        ],
+        "class_id": 3
+      }
+    ],
+    "predictions": [
+      {
+        "box": [
+          195.5118865966797,
+          164.19580078125,
+          227.78074645996094,
+          176.07957458496094
+        ],
+        "class_id": 2,
+        "state": "left_yellow",
+        "confidence": 0.6122195720672607,
+        "detection_source": "yolo",
+        "photometry": {
+          "red_fraction": 0.0,
+          "left_minus_right_v": -56.52000000000001,
+          "overexposed_fraction": 0.37666666666666665,
+          "aspect": 2.6666666666666665
+        },
+        "track_id": 5,
+        "tail_evidence": "temporally_supported",
+        "vehicle_confirmed": false,
+        "verification": {
+          "dark_surround_fraction": 0.5380116959064327,
+          "edge_fraction": 0.1871345029239766,
+          "history_duration_s": 3.8000000000000114
+        },
+        "observed_light_state": "left_yellow",
+        "temporal_state": "right_yellow"
+      },
+      {
+        "box": [
+          0.0,
+          20.943359375,
+          99.6865234375,
+          64.74017333984375
+        ],
+        "class_id": 3,
+        "state": "right_yellow",
+        "confidence": 0.0015578866004943848,
+        "detection_source": "yolo",
+        "photometry": {
+          "red_fraction": 0.0,
+          "left_minus_right_v": -17.82847424684158,
+          "overexposed_fraction": 0.015306122448979591,
+          "aspect": 2.272727272727273
+        },
+        "track_id": 1,
+        "tail_evidence": "temporally_supported",
+        "vehicle_confirmed": false,
+        "verification": {
+          "dark_surround_fraction": 0.8446270543615676,
+          "edge_fraction": 0.11782553729456384,
+          "history_duration_s": 6.666666666666686
+        },
+        "observed_light_state": "right_yellow",
+        "temporal_state": "unknown"
+      }
+    ]
+  },
+  {
+    "frame_id": 4309,
+    "pairs": [
+      [
+        3,
+        4
+      ]
+    ],
+    "ground_truth": [
+      {
+        "box": [
+          191.0,
+          166.0,
+          221.0,
+          176.0
+        ],
+        "class_id": 3
+      }
+    ],
+    "predictions": [
+      {
+        "box": [
+          191.68447875976562,
+          165.931884765625,
+          221.39988708496094,
+          177.4861297607422
+        ],
+        "class_id": 2,
+        "state": "left_yellow",
+        "confidence": 0.3625584840774536,
+        "detection_source": "yolo",
+        "photometry": {
+          "red_fraction": 0.0,
+          "left_minus_right_v": -51.7032967032967,
+          "overexposed_fraction": 0.4156378600823045,
+          "aspect": 2.6363636363636362
+        },
+        "track_id": 5,
+        "tail_evidence": "temporally_supported",
+        "vehicle_confirmed": false,
+        "verification": {
+          "dark_surround_fraction": 0.5394957983193277,
+          "edge_fraction": 0.226890756302521,
+          "history_duration_s": 4.333333333333314
+        },
+        "observed_light_state": "left_yellow",
+        "temporal_state": "right_yellow"
+      },
+      {
+        "box": [
+          0.0,
+          20.471817016601562,
+          100.0535888671875,
+          64.6264419555664
+        ],
+        "class_id": 3,
+        "state": "right_yellow",
+        "confidence": 0.00201261043548584,
+        "detection_source": "yolo",
+        "photometry": {
+          "red_fraction": 0.0,
+          "left_minus_right_v": -16.615567157095384,
+          "overexposed_fraction": 0.01400094921689606,
+          "aspect": 2.2222222222222223
+        },
+        "track_id": 1,
+        "tail_evidence": "temporally_supported",
+        "vehicle_confirmed": false,
+        "verification": {
+          "dark_surround_fraction": 0.8453197058456936,
+          "edge_fraction": 0.11404711454568117,
+          "history_duration_s": 7.199999999999989
+        },
+        "observed_light_state": "right_yellow",
+        "temporal_state": "unknown"
+      }
+    ]
+  },
+  {
+    "frame_id": 4312,
+    "pairs": [
+      [
+        3,
+        2
+      ]
+    ],
+    "ground_truth": [
+      {
+        "box": [
+          189.0,
+          166.0,
+          218.0,
+          176.0
+        ],
+        "class_id": 3
+      }
+    ],
+    "predictions": [
+      {
+        "box": [
+          188.19728088378906,
+          165.47262573242188,
+          218.18080139160156,
+          176.7129669189453
+        ],
+        "class_id": 2,
+        "state": "left_yellow",
+        "confidence": 0.6333912014961243,
+        "detection_source": "yolo",
+        "photometry": {
+          "red_fraction": 0.0,
+          "left_minus_right_v": -63.650000000000006,
+          "overexposed_fraction": 0.35,
+          "aspect": 2.5
+        },
+        "track_id": 5,
+        "tail_evidence": "temporally_supported",
+        "vehicle_confirmed": false,
+        "verification": {
+          "dark_surround_fraction": 0.595679012345679,
+          "edge_fraction": 0.22530864197530864,
+          "history_duration_s": 4.533333333333303
+        },
+        "observed_light_state": "left_yellow",
+        "temporal_state": "right_yellow"
+      },
+      {
+        "box": [
+          0.0,
+          20.885986328125,
+          99.81312561035156,
+          64.60159301757812
+        ],
+        "class_id": 3,
+        "state": "right_yellow",
+        "confidence": 0.002000868320465088,
+        "detection_source": "yolo",
+        "photometry": {
+          "red_fraction": 0.0,
+          "left_minus_right_v": -17.530126336248784,
+          "overexposed_fraction": 0.014334305150631681,
+          "aspect": 2.272727272727273
+        },
+        "track_id": 1,
+        "tail_evidence": "temporally_supported",
+        "vehicle_confirmed": false,
+        "verification": {
+          "dark_surround_fraction": 0.8448798988621997,
+          "edge_fraction": 0.1190897597977244,
+          "history_duration_s": 7.399999999999977
+        },
+        "observed_light_state": "right_yellow",
+        "temporal_state": "unknown"
+      }
+    ]
+  },
+  {
+    "frame_id": 4315,
+    "pairs": [
+      [
+        3,
+        4
+      ]
+    ],
+    "ground_truth": [
+      {
+        "box": [
+          187.0,
+          166.0,
+          215.0,
+          176.0
+        ],
+        "class_id": 3
+      }
+    ],
+    "predictions": [
+      {
+        "box": [
+          185.8238525390625,
+          165.93927001953125,
+          215.02000427246094,
+          176.9898223876953
+        ],
+        "class_id": 2,
+        "state": "left_yellow",
+        "confidence": 0.39641064405441284,
+        "detection_source": "yolo",
+        "photometry": {
+          "red_fraction": 0.0,
+          "left_minus_right_v": -57.61355311355311,
+          "overexposed_fraction": 0.345679012345679,
+          "aspect": 2.6363636363636362
+        },
+        "track_id": 5,
+        "tail_evidence": "temporally_supported",
+        "vehicle_confirmed": false,
+        "verification": {
+          "dark_surround_fraction": 0.5798319327731093,
+          "edge_fraction": 0.2235294117647059,
+          "history_duration_s": 4.7333333333333485
+        },
+        "observed_light_state": "left_yellow",
+        "temporal_state": "right_yellow"
+      },
+      {
+        "box": [
+          0.0,
+          20.848297119140625,
+          99.65626525878906,
+          64.41522216796875
+        ],
+        "class_id": 3,
+        "state": "right_yellow",
+        "confidence": 0.00198519229888916,
+        "detection_source": "yolo",
+        "photometry": {
+          "red_fraction": 0.0,
+          "left_minus_right_v": -18.18118466898956,
+          "overexposed_fraction": 0.015430562468889995,
+          "aspect": 2.3255813953488373
+        },
+        "track_id": 1,
+        "tail_evidence": "temporally_supported",
+        "vehicle_confirmed": false,
+        "verification": {
+          "dark_surround_fraction": 0.8442990893933564,
+          "edge_fraction": 0.12235475182762601,
+          "history_duration_s": 7.600000000000023
+        },
+        "observed_light_state": "right_yellow",
+        "temporal_state": "unknown"
+      }
+    ]
+  }
+]

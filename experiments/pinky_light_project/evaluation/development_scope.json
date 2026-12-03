@@ -1,0 +1,8 @@
+{
+  "first_frozen_test": "evaluation/first_frozen_test",
+  "final_comparison_status": "development retest on the same held-out frames after inspecting the first failure cases; not a new independent test",
+  "smalltarget_training": "interrupted before a completed epoch/checkpoint; not used in any exported model",
+  "selected_input": 640,
+  "validation_960_mAP50_95": 0.6394094846198226,
+  "reason_960_rejected": "validation mAP50-95 lower than the selected 640 model"
+}

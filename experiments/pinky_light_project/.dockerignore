@@ -1,0 +1,10 @@
+**
+!Dockerfile
+!requirements.txt
+!scripts/
+!scripts/*.py
+!temporal/
+!temporal/*.py
+!models/
+!models/pinky_light.onnx
+!models/runtime_config.json

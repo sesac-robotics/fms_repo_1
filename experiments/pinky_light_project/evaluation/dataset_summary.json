@@ -1,0 +1,48 @@
+{
+  "nominal_frame_split": {
+    "train": 0.7,
+    "val": 0.2,
+    "test": 0.1
+  },
+  "block_size_frames": 150,
+  "embargo_frames_each_side": 15,
+  "counts": {
+    "train": {
+      "no_tail": 214,
+      "right_yellow": 35,
+      "red_light": 154,
+      "left_yellow": 32,
+      "light_off": 30
+    },
+    "val": {
+      "right_yellow": 58,
+      "no_tail": 36,
+      "left_yellow": 15,
+      "red_light": 29,
+      "light_off": 13
+    },
+    "test": {
+      "left_yellow": 18,
+      "red_light": 3,
+      "light_off": 7,
+      "no_tail": 5,
+      "right_yellow": 15
+    }
+  },
+  "selected": {
+    "train": 465,
+    "val": 151,
+    "test": 48
+  },
+  "selection_reasons": {
+    "selected_transition": 50,
+    "not_selected_15fps": 1369,
+    "selected_5fps": 614,
+    "unresolved_review": 2084,
+    "temporal_embargo_1s_each_side": 262,
+    "near_duplicate": 76
+  },
+  "evaluation_scope": "same-source video internal test; automatic labels, assistant-reviewed seeds; no independent human-labelled scenario",
+  "source_manifest_from_computer_a": false,
+  "class_balance_adjustment": "off episode train/val boundary moved to frame 2200; temporal embargo retained; split frozen before final training"
+}

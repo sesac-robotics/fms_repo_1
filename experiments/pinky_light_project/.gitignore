@@ -1,0 +1,20 @@
+# Local environments and generated caches
+.venv*/
+__pycache__/
+*.py[cod]
+*.cache
+.config/
+.pytest_cache/
+.ruff_cache/
+# Original capture, review copies, recordings and local outputs
+/raw/
+/review/
+/local_outputs/
+/evaluation/local_*/
+/preview/full_sequence/
+*.mp4
+*.zip
+# Reproducible local training products; approved final weights remain in models/.
+/training/**/weights/
+/manifests/data_local*.yaml
+/manifests/train_balanced.txt

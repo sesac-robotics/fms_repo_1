@@ -1,0 +1,9 @@
+{
+  "python": "3.12.3",
+  "torch": "2.11.0+cu128",
+  "cuda": "12.8",
+  "ultralytics": "8.4.215",
+  "cv2": "5.1.0",
+  "gpu": "NVIDIA GeForce RTX 3050 Ti Laptop GPU",
+  "torch_device_properties": "_CudaDeviceProperties(name='NVIDIA GeForce RTX 3050 Ti Laptop GPU', major=8, minor=6, total_memory=3770MB, multi_processor_count=20, uuid=33506074-76ca-60a8-d3a4-49ca48f1f2ee, pci_bus_id=1, pci_device_id=0, pci_domain_id=0, L2_cache_size=2MB)"
+}

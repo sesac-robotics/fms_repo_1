@@ -1,0 +1,6 @@
+{
+  "method": "temporal",
+  "selection": "validation macro-F1, lower mean runtime breaks ties",
+  "confidence": 0.5,
+  "test_not_used_for_selection": true
+}

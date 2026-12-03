@@ -1,0 +1,453 @@
+[
+  {
+    "frame_id": 1,
+    "box": [
+      101.0,
+      48.0,
+      258.0,
+      89.0
+    ],
+    "light_class": "right_yellow",
+    "source": "assistant_visual_review"
+  },
+  {
+    "frame_id": 31,
+    "box": [
+      85.0,
+      48.0,
+      231.0,
+      86.0
+    ],
+    "light_class": "right_yellow",
+    "source": "assistant_visual_review"
+  },
+  {
+    "frame_id": 61,
+    "box": [
+      129.0,
+      59.0,
+      257.0,
+      94.0
+    ],
+    "light_class": "right_yellow",
+    "source": "assistant_visual_review"
+  },
+  {
+    "frame_id": 541,
+    "box": [
+      334.0,
+      74.0,
+      466.0,
+      106.0
+    ],
+    "light_class": "right_yellow",
+    "source": "assistant_visual_review"
+  },
+  {
+    "frame_id": 571,
+    "box": [
+      424.0,
+      73.0,
+      531.0,
+      109.0
+    ],
+    "light_class": "red_light",
+    "source": "assistant_visual_review"
+  },
+  {
+    "frame_id": 601,
+    "box": [
+      346.0,
+      72.0,
+      470.0,
+      113.0
+    ],
+    "light_class": "red_light",
+    "source": "assistant_visual_review"
+  },
+  {
+    "frame_id": 631,
+    "box": [
+      403.0,
+      72.0,
+      519.0,
+      110.0
+    ],
+    "light_class": "red_light",
+    "source": "assistant_visual_review"
+  },
+  {
+    "frame_id": 1141,
+    "box": [
+      211.0,
+      110.0,
+      301.0,
+      135.0
+    ],
+    "light_class": "right_yellow",
+    "source": "assistant_visual_review"
+  },
+  {
+    "frame_id": 1171,
+    "box": [
+      180.0,
+      112.0,
+      249.0,
+      134.0
+    ],
+    "light_class": "right_yellow",
+    "source": "assistant_visual_review"
+  },
+  {
+    "frame_id": 1381,
+    "box": [
+      123.0,
+      122.0,
+      198.0,
+      143.0
+    ],
+    "light_class": "left_yellow",
+    "source": "assistant_visual_review"
+  },
+  {
+    "frame_id": 1621,
+    "box": [
+      213.0,
+      124.0,
+      278.0,
+      144.0
+    ],
+    "light_class": "left_yellow",
+    "source": "assistant_visual_review"
+  },
+  {
+    "frame_id": 1681,
+    "box": [
+      125.0,
+      122.0,
+      199.0,
+      143.0
+    ],
+    "light_class": "left_yellow",
+    "source": "assistant_visual_review"
+  },
+  {
+    "frame_id": 1711,
+    "box": [
+      118.0,
+      123.0,
+      180.0,
+      149.0
+    ],
+    "light_class": "red_light",
+    "source": "assistant_visual_review"
+  },
+  {
+    "frame_id": 1741,
+    "box": [
+      183.0,
+      132.0,
+      240.0,
+      155.0
+    ],
+    "light_class": "red_light",
+    "source": "assistant_visual_review"
+  },
+  {
+    "frame_id": 1771,
+    "box": [
+      235.0,
+      135.0,
+      300.0,
+      155.0
+    ],
+    "light_class": "red_light",
+    "source": "assistant_visual_review"
+  },
+  {
+    "frame_id": 1801,
+    "box": [
+      292.0,
+      134.0,
+      340.0,
+      156.0
+    ],
+    "light_class": "red_light",
+    "source": "assistant_visual_review"
+  },
+  {
+    "frame_id": 1921,
+    "box": [
+      376.0,
+      119.0,
+      441.0,
+      143.0
+    ],
+    "light_class": "red_light",
+    "source": "assistant_visual_review"
+  },
+  {
+    "frame_id": 1951,
+    "box": [
+      306.0,
+      119.0,
+      380.0,
+      146.0
+    ],
+    "light_class": "red_light",
+    "source": "assistant_visual_review"
+  },
+  {
+    "frame_id": 2011,
+    "box": [
+      324.0,
+      119.0,
+      402.0,
+      145.0
+    ],
+    "light_class": "red_light",
+    "source": "assistant_visual_review"
+  },
+  {
+    "frame_id": 2041,
+    "box": [
+      368.0,
+      121.0,
+      434.0,
+      145.0
+    ],
+    "light_class": "red_light",
+    "source": "assistant_visual_review"
+  },
+  {
+    "frame_id": 2131,
+    "box": [
+      272.0,
+      147.0,
+      320.0,
+      158.0
+    ],
+    "light_class": "light_off",
+    "source": "assistant_visual_review"
+  },
+  {
+    "frame_id": 2161,
+    "box": [
+      217.0,
+      147.0,
+      257.0,
+      162.0
+    ],
+    "light_class": "light_off",
+    "source": "assistant_visual_review"
+  },
+  {
+    "frame_id": 2191,
+    "box": [
+      224.0,
+      147.0,
+      267.0,
+      162.0
+    ],
+    "light_class": "light_off",
+    "source": "assistant_visual_review"
+  },
+  {
+    "frame_id": 2221,
+    "box": [
+      255.0,
+      147.0,
+      311.0,
+      158.0
+    ],
+    "light_class": "light_off",
+    "source": "assistant_visual_review"
+  },
+  {
+    "frame_id": 2251,
+    "box": [
+      294.0,
+      147.0,
+      336.0,
+      158.0
+    ],
+    "light_class": "light_off",
+    "source": "assistant_visual_review"
+  },
+  {
+    "frame_id": 2371,
+    "box": [
+      200.0,
+      146.0,
+      253.0,
+      159.0
+    ],
+    "light_class": "right_yellow",
+    "source": "assistant_visual_review"
+  },
+  {
+    "frame_id": 2401,
+    "box": [
+      170.0,
+      148.0,
+      213.0,
+      163.0
+    ],
+    "light_class": "right_yellow",
+    "source": "assistant_visual_review"
+  },
+  {
+    "frame_id": 2581,
+    "box": [
+      253.0,
+      151.0,
+      295.0,
+      166.0
+    ],
+    "light_class": "right_yellow",
+    "source": "assistant_visual_review"
+  },
+  {
+    "frame_id": 2611,
+    "box": [
+      256.0,
+      150.0,
+      300.0,
+      165.0
+    ],
+    "light_class": "right_yellow",
+    "source": "assistant_visual_review"
+  },
+  {
+    "frame_id": 2791,
+    "box": [
+      248.0,
+      149.0,
+      297.0,
+      166.0
+    ],
+    "light_class": "red_light",
+    "source": "assistant_visual_review"
+  },
+  {
+    "frame_id": 2851,
+    "box": [
+      237.0,
+      155.0,
+      282.0,
+      171.0
+    ],
+    "light_class": "red_light",
+    "source": "assistant_visual_review"
+  },
+  {
+    "frame_id": 2881,
+    "box": [
+      221.0,
+      155.0,
+      258.0,
+      171.0
+    ],
+    "light_class": "red_light",
+    "source": "assistant_visual_review"
+  },
+  {
+    "frame_id": 3151,
+    "box": [
+      326.0,
+      152.0,
+      364.0,
+      167.0
+    ],
+    "light_class": "red_light",
+    "source": "assistant_visual_review"
+  },
+  {
+    "frame_id": 3181,
+    "box": [
+      301.0,
+      154.0,
+      342.0,
+      169.0
+    ],
+    "light_class": "red_light",
+    "source": "assistant_visual_review"
+  },
+  {
+    "frame_id": 3241,
+    "box": [
+      294.0,
+      158.0,
+      333.0,
+      162.0
+    ],
+    "light_class": "right_yellow",
+    "source": "assistant_visual_review"
+  },
+  {
+    "frame_id": 3481,
+    "box": [
+      199.0,
+      160.0,
+      235.0,
+      171.0
+    ],
+    "light_class": "left_yellow",
+    "source": "assistant_visual_review"
+  },
+  {
+    "frame_id": 3511,
+    "box": [
+      185.0,
+      159.0,
+      227.0,
+      172.0
+    ],
+    "light_class": "left_yellow",
+    "source": "assistant_visual_review"
+  },
+  {
+    "frame_id": 3751,
+    "box": [
+      255.0,
+      161.0,
+      289.0,
+      175.0
+    ],
+    "light_class": "red_light",
+    "source": "assistant_visual_review"
+  },
+  {
+    "frame_id": 3781,
+    "box": [
+      283.0,
+      161.0,
+      318.0,
+      172.0
+    ],
+    "light_class": "light_off",
+    "source": "assistant_visual_review"
+  },
+  {
+    "frame_id": 4291,
+    "box": [
+      204.0,
+      165.0,
+      237.0,
+      177.0
+    ],
+    "light_class": "right_yellow",
+    "source": "assistant_visual_review"
+  },
+  {
+    "frame_id": 4381,
+    "box": [
+      211.0,
+      165.0,
+      243.0,
+      176.0
+    ],
+    "light_class": "left_yellow",
+    "source": "assistant_visual_review"
+  }
+]

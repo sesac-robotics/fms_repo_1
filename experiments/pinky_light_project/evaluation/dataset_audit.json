@@ -1,0 +1,18 @@
+{
+  "zip_unmodified": true,
+  "raw_image_dimensions": {
+    "(640, 480)": 4455
+  },
+  "all_label_boxes_valid": true,
+  "selected_count": 664,
+  "exact_duplicate_groups_cross_split": [],
+  "minimum_frame_gap_between_different_splits": 30,
+  "minimum_derived_time_gap_s": 2.0,
+  "review_status_counts": {
+    "assistant_visual_review": 40,
+    "auto_propagated": 1387,
+    "needs_review": 2084,
+    "visual_orientation_negative": 944
+  },
+  "human_independent_ground_truth": false
+}

@@ -1,0 +1,33 @@
+{
+  "criterion": "validation mAP50-95; no test-based checkpoint selection",
+  "runs": {
+    "natural": {
+      "results": {
+        "metrics/precision(B)": 0.9210459827459712,
+        "metrics/recall(B)": 0.9181143408621459,
+        "metrics/mAP50(B)": 0.9914983918128656,
+        "metrics/mAP50-95(B)": 0.7542687554008534,
+        "fitness": 0.7542687554008534
+      },
+      "best": "/home/zxy/dev_ws/ros/autodrive_vision/pinky_light_project/training/yolov8n_640/weights/best.pt",
+      "epochs_completed": 34,
+      "cuda_peak_allocated_bytes": 567227904
+    },
+    "balanced": {
+      "results": {
+        "metrics/precision(B)": 0.8949592474948797,
+        "metrics/recall(B)": 0.9838230824816798,
+        "metrics/mAP50(B)": 0.9939406779661016,
+        "metrics/mAP50-95(B)": 0.7521128061946895,
+        "fitness": 0.7521128061946895
+      },
+      "best": "/home/zxy/dev_ws/ros/autodrive_vision/pinky_light_project/training/yolov8n_balanced_640/weights/best.pt",
+      "epochs_completed": 12,
+      "cuda_peak_allocated_bytes": 568276480
+    }
+  },
+  "selected": "natural",
+  "selected_checkpoint": "/home/zxy/dev_ws/ros/autodrive_vision/pinky_light_project/training/yolov8n_640/weights/best.pt",
+  "frozen_model_sha256": "d4e7b799932f0781ff77b2ef2fa50e177e887e4d272ef7d4f8524ca3bd0e4e7c",
+  "split_manifest_sha256": "a465f33b88358dbce382b73f245523ae8d3d6b2c98e6ae116dbb75c719beb189"
+}

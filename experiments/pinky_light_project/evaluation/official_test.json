@@ -1,0 +1,50 @@
+{
+  "results": {
+    "metrics/precision(B)": 0.981201697654599,
+    "metrics/recall(B)": 0.5,
+    "metrics/mAP50(B)": 0.6253659335172492,
+    "metrics/mAP50-95(B)": 0.5045494320127544,
+    "fitness": 0.5045494320127544
+  },
+  "speed": {
+    "preprocess": 1.8191019793600087,
+    "inference": 5.6223290622862505,
+    "loss": 0.001144125008067931,
+    "postprocess": 0.5068057917772725
+  },
+  "per_class": [
+    {
+      "class": "red_light",
+      "precision": 0.9933423941296089,
+      "recall": 1.0,
+      "f1": 0.9966600791263971,
+      "AP50": 0.995,
+      "AP50_95": 0.8625
+    },
+    {
+      "class": "light_off",
+      "precision": 1.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "AP50": 0.06837719298245613,
+      "AP50_95": 0.03571491228070175
+    },
+    {
+      "class": "left_yellow",
+      "precision": 0.9314643964887871,
+      "recall": 1.0,
+      "f1": 0.9645162480676299,
+      "AP50": 0.995,
+      "AP50_95": 0.8089388888888891
+    },
+    {
+      "class": "right_yellow",
+      "precision": 1.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "AP50": 0.443086541086541,
+      "AP50_95": 0.31104392688142685
+    }
+  ],
+  "scope": "same-video held-out automatic labels; Ultralytics reported P/R use its curve-selected operating point"
+}

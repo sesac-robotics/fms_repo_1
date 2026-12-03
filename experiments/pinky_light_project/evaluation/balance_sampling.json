@@ -1,0 +1,11 @@
+{
+  "repeats": {
+    "red_light": 1,
+    "light_off": 3,
+    "left_yellow": 3,
+    "right_yellow": 3,
+    "no_tail": 1
+  },
+  "effective_training_entries": 659,
+  "new_unique_frames_added": 0
+}

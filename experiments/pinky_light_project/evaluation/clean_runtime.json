@@ -1,0 +1,14 @@
+{
+  "python": "3.12.3 (main, Nov 25 2026, 18:13:16) [GCC 13.3.0]",
+  "torch_installed": false,
+  "ROS_required": false,
+  "numpy": "1.26.4",
+  "opencv": "4.10.0",
+  "onnxruntime": "1.26.0",
+  "providers": [
+    "AzureExecutionProvider",
+    "CPUExecutionProvider"
+  ],
+  "timestamp_state_expiry": "passed",
+  "optional_blink_hold": "passed"
+}

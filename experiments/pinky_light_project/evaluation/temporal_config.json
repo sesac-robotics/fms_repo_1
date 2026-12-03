@@ -1,0 +1,7 @@
+{
+  "confirm_s": 0.1,
+  "expiry_s": 0.6,
+  "allow_blink_hold": false,
+  "reason": "no verified repeated blink cycle in the conservatively labelled intervals; no synthetic blinking created",
+  "timestamp_source": "(frame_id-1)/15, reconstructed rather than hardware timestamps"
+}

@@ -1,0 +1,16 @@
+{
+  "metrics": {
+    "metrics/precision(B)": 0.843041887042968,
+    "metrics/recall(B)": 0.8902212393433439,
+    "metrics/mAP50(B)": 0.8903481323315074,
+    "metrics/mAP50-95(B)": 0.6394094846198226,
+    "fitness": 0.6394094846198226
+  },
+  "speed": {
+    "preprocess": 3.2246504701503986,
+    "inference": 8.987500350991732,
+    "loss": 0.00094119207382307,
+    "postprocess": 0.8252385032994655
+  },
+  "peak_cuda_allocated_bytes": 202363392
+}

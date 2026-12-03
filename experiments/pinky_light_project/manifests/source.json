@@ -1,0 +1,10 @@
+{
+  "source_zip": "raw/source.zip",
+  "sha256": "de0ef1acd228a1bcabbcfebbbecf9da47ed443346055cc1ec9c1fbdf5152119d",
+  "frame_count": 4455,
+  "frame_id_min": 1,
+  "frame_id_max": 4455,
+  "fps_assumed_from_capture_name_and_user": 15,
+  "timestamps_original_available": false,
+  "local_capture_import": "python scripts/import_raw_zip.py /path/to/pinky_capture_15fps.zip"
+}

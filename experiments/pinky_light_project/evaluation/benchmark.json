@@ -1,0 +1,138 @@
+{
+  "cpu": {
+    "provider": [
+      "CPUExecutionProvider"
+    ],
+    "samples": 100,
+    "mean_ms": 47.90557465999882,
+    "p50_ms": 47.91555200063158,
+    "p95_ms": 48.69430834896775,
+    "fps_from_mean": 20.87439733470102,
+    "input": "1x3x640x640 FP32",
+    "scope": "preprocess + blocking session.run + postprocess, excluding disk IO/drawing"
+  },
+  "cuda": {
+    "provider": [
+      "CUDAExecutionProvider",
+      "CPUExecutionProvider"
+    ],
+    "samples": 100,
+    "mean_ms": 13.234867920291435,
+    "p50_ms": 12.935716002175468,
+    "p95_ms": 19.07941155204753,
+    "fps_from_mean": 75.55798864201886,
+    "input": "1x3x640x640 FP32",
+    "scope": "preprocess + blocking session.run + postprocess, excluding disk IO/drawing"
+  },
+  "body_occlusion_stress": {
+    "synthetic": true,
+    "procedure": "zero all pixels outside tail bbox plus six-pixel margin; no images added to training",
+    "metrics": {
+      "confidence_threshold": 0.25,
+      "iou_match_threshold": 0.5,
+      "frames": 43,
+      "ground_truth_objects": 43,
+      "per_class": [
+        {
+          "class": "red_light",
+          "support": 3,
+          "tp": 3,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "ap50": 1.0,
+          "ap50_95": 0.7666666666666666
+        },
+        {
+          "class": "light_off",
+          "support": 7,
+          "tp": 0,
+          "fp": 0,
+          "fn": 7,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "ap50": 0.0,
+          "ap50_95": 0.0
+        },
+        {
+          "class": "left_yellow",
+          "support": 18,
+          "tp": 18,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "ap50": 1.0,
+          "ap50_95": 0.6778799308502279
+        },
+        {
+          "class": "right_yellow",
+          "support": 15,
+          "tp": 0,
+          "fp": 0,
+          "fn": 15,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "ap50": 0.0,
+          "ap50_95": 0.0
+        }
+      ],
+      "macro_f1": 0.5,
+      "mAP50": 0.5,
+      "mAP50_95": 0.36113664937922363,
+      "confusion_matrix": [
+        [
+          3,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          7
+        ],
+        [
+          0,
+          0,
+          18,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          15
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "matrix_axes": "rows=true, columns=predicted; red_light/light_off/left_yellow/right_yellow/background",
+      "left_right_confusion": {
+        "wrong": 0,
+        "denominator_all_true_yellow": 33,
+        "rate": 0.0
+      },
+      "red_yellow_confusion": {
+        "wrong": 0,
+        "denominator_all_true_colored": 36,
+        "rate": 0.0
+      }
+    }
+  }
+}

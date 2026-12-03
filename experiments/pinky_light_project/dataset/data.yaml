@@ -1,0 +1,8 @@
+train: images/train
+val: images/val
+test: images/test
+names:
+  0: red_light
+  1: light_off
+  2: left_yellow
+  3: right_yellow

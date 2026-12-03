@@ -1,0 +1,9 @@
+# Reviewed experiment snapshot: all included binaries are below 50 MiB.
+*.jpg -filter -diff -merge
+*.png -filter -diff -merge
+*.pt -filter -diff -merge
+*.onnx -filter -diff -merge
+*.py text eol=lf
+*.md text eol=lf
+*.csv text eol=lf
+*.yaml text eol=lf

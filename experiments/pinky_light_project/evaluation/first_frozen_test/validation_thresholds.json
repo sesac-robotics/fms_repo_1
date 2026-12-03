@@ -1,0 +1,6 @@
+{
+  "opencv": 0.15,
+  "yolo": 0.15,
+  "fusion": 0.5,
+  "temporal": 0.5
+}

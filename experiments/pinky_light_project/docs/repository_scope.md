@@ -1,0 +1,11 @@
+# Repository scope and provenance
+
+This is an isolated offline Vision experiment imported under experiments/pinky_light_project. It does not change Main Control, FMS/Admin clients, shared driving contracts, robot addresses, or motion commands. The optional ROS adapter consumes sensor_msgs/Image and publishes std_msgs/String JSON on relative topics. It is not a new colcon package or an approved operational IF contract.
+
+Read for this import: root AGENTS.md, root README and .gitignore, Git Workflow section 2.1, AMoDE Agent prompts, engineering standards 01–06, Python and ROS 2 standards, System Architecture and State Architecture index pages, UR, affected SR items, Interface Specification and System Scenario references. Linked Drive drawing internals were not revalidated for this offline packaging task; no integration changes depend on them. SR-022/029 are future consumers of perception evidence, not requirements proven complete by this snapshot.
+
+User scope on 2026-12-03 explicitly requests GitHub-ready training data and a new feature branch. Only the curated 664-image train/validation/test dataset and final weights are included for that requested sharing scope. Raw capture, review duplicates, videos, environments and optimizer checkpoints are excluded by confirmed local directory paths. No data was uploaded as part of preparation. The target repository is public.
+
+The snapshot follows Python 3.12/Ruff 0.14.4. The observed training and CPU-runtime interpreter was 3.12.3; the team's Python 3.12.8 interpreter was not installed or separately certified here. Existing experimental APIs retain their original research typing coverage; this is not a claim of a strict-type or production-contract release. Only standalone experiment checks are in scope. Server/client build and integration suites are unaffected and were not rerun.
+
+README explanations are Korean; comments and this scope record are English. The final report explicitly retains the first frozen test and labels subsequent results as a development retest on reused frames. Automatic references are not independent human ground truth. Historical measured values are copied from the original local experiment without relabelling or retraining.

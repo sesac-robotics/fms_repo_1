@@ -1,0 +1,1346 @@
+{
+  "opencv": {
+    "confidence_threshold": 0.15,
+    "iou_match_threshold": 0.5,
+    "frames": 48,
+    "ground_truth_objects": 43,
+    "per_class": [
+      {
+        "class": "red_light",
+        "support": 3,
+        "tp": 2,
+        "fp": 0,
+        "fn": 1,
+        "precision": 1.0,
+        "recall": 0.6666666666666666,
+        "f1": 0.8,
+        "ap50": 0.6633663366336634,
+        "ap50_95": 0.4811881188118813
+      },
+      {
+        "class": "light_off",
+        "support": 7,
+        "tp": 1,
+        "fp": 5,
+        "fn": 6,
+        "precision": 0.16666666666666666,
+        "recall": 0.14285714285714285,
+        "f1": 0.15384615384615383,
+        "ap50": 0.024752475247524754,
+        "ap50_95": 0.014851485148514854
+      },
+      {
+        "class": "left_yellow",
+        "support": 18,
+        "tp": 6,
+        "fp": 0,
+        "fn": 12,
+        "precision": 1.0,
+        "recall": 0.3333333333333333,
+        "f1": 0.5,
+        "ap50": 0.33663366336633666,
+        "ap50_95": 0.28184818481848184
+      },
+      {
+        "class": "right_yellow",
+        "support": 15,
+        "tp": 0,
+        "fp": 0,
+        "fn": 15,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "ap50": 0.0,
+        "ap50_95": 0.0
+      }
+    ],
+    "macro_f1": 0.3634615384615385,
+    "mAP50": 0.2561881188118812,
+    "mAP50_95": 0.1944719471947195,
+    "confusion_matrix": [
+      [
+        2,
+        0,
+        0,
+        0,
+        1
+      ],
+      [
+        0,
+        1,
+        0,
+        0,
+        6
+      ],
+      [
+        0,
+        0,
+        6,
+        0,
+        12
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        15
+      ],
+      [
+        0,
+        5,
+        0,
+        0,
+        0
+      ]
+    ],
+    "matrix_axes": "rows=true, columns=predicted; red_light/light_off/left_yellow/right_yellow/background",
+    "left_right_confusion": {
+      "wrong": 0,
+      "denominator_all_true_yellow": 33,
+      "rate": 0.0
+    },
+    "red_yellow_confusion": {
+      "wrong": 0,
+      "denominator_all_true_colored": 36,
+      "rate": 0.0
+    },
+    "validation_macro_f1": 0.3769467878001298,
+    "timing_gpu_or_cpu_baseline": {
+      "mean_ms": 1.5824115103197962,
+      "p50_ms": 1.5708200007793494,
+      "p95_ms": 1.999264997721184,
+      "frames_measured": 1401,
+      "includes": "preprocess/inference/postprocess; excludes image decode and drawing",
+      "yolo_provider": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "baseline_device": "CPU"
+    },
+    "subsets": {
+      "overexposed": {
+        "confidence_threshold": 0.15,
+        "iou_match_threshold": 0.5,
+        "frames": 36,
+        "ground_truth_objects": 36,
+        "per_class": [
+          {
+            "class": "red_light",
+            "support": 3,
+            "tp": 2,
+            "fp": 0,
+            "fn": 1,
+            "precision": 1.0,
+            "recall": 0.6666666666666666,
+            "f1": 0.8,
+            "ap50": 0.6633663366336634,
+            "ap50_95": 0.4811881188118813
+          },
+          {
+            "class": "light_off",
+            "support": 0,
+            "tp": 0,
+            "fp": 5,
+            "fn": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "ap50": 0.0,
+            "ap50_95": 0.0
+          },
+          {
+            "class": "left_yellow",
+            "support": 18,
+            "tp": 6,
+            "fp": 0,
+            "fn": 12,
+            "precision": 1.0,
+            "recall": 0.3333333333333333,
+            "f1": 0.5,
+            "ap50": 0.33663366336633666,
+            "ap50_95": 0.28184818481848184
+          },
+          {
+            "class": "right_yellow",
+            "support": 15,
+            "tp": 0,
+            "fp": 0,
+            "fn": 15,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "ap50": 0.0,
+            "ap50_95": 0.0
+          }
+        ],
+        "macro_f1": 0.325,
+        "mAP50": 0.25,
+        "mAP50_95": 0.19075907590759078,
+        "confusion_matrix": [
+          [
+            2,
+            0,
+            0,
+            0,
+            1
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            6,
+            0,
+            12
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            15
+          ],
+          [
+            0,
+            5,
+            0,
+            0,
+            0
+          ]
+        ],
+        "matrix_axes": "rows=true, columns=predicted; red_light/light_off/left_yellow/right_yellow/background",
+        "left_right_confusion": {
+          "wrong": 0,
+          "denominator_all_true_yellow": 33,
+          "rate": 0.0
+        },
+        "red_yellow_confusion": {
+          "wrong": 0,
+          "denominator_all_true_colored": 36,
+          "rate": 0.0
+        }
+      },
+      "small_pixel_target": {
+        "confidence_threshold": 0.15,
+        "iou_match_threshold": 0.5,
+        "frames": 43,
+        "ground_truth_objects": 43,
+        "per_class": [
+          {
+            "class": "red_light",
+            "support": 3,
+            "tp": 2,
+            "fp": 0,
+            "fn": 1,
+            "precision": 1.0,
+            "recall": 0.6666666666666666,
+            "f1": 0.8,
+            "ap50": 0.6633663366336634,
+            "ap50_95": 0.4811881188118813
+          },
+          {
+            "class": "light_off",
+            "support": 7,
+            "tp": 1,
+            "fp": 5,
+            "fn": 6,
+            "precision": 0.16666666666666666,
+            "recall": 0.14285714285714285,
+            "f1": 0.15384615384615383,
+            "ap50": 0.024752475247524754,
+            "ap50_95": 0.014851485148514854
+          },
+          {
+            "class": "left_yellow",
+            "support": 18,
+            "tp": 6,
+            "fp": 0,
+            "fn": 12,
+            "precision": 1.0,
+            "recall": 0.3333333333333333,
+            "f1": 0.5,
+            "ap50": 0.33663366336633666,
+            "ap50_95": 0.28184818481848184
+          },
+          {
+            "class": "right_yellow",
+            "support": 15,
+            "tp": 0,
+            "fp": 0,
+            "fn": 15,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "ap50": 0.0,
+            "ap50_95": 0.0
+          }
+        ],
+        "macro_f1": 0.3634615384615385,
+        "mAP50": 0.2561881188118812,
+        "mAP50_95": 0.1944719471947195,
+        "confusion_matrix": [
+          [
+            2,
+            0,
+            0,
+            0,
+            1
+          ],
+          [
+            0,
+            1,
+            0,
+            0,
+            6
+          ],
+          [
+            0,
+            0,
+            6,
+            0,
+            12
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            15
+          ],
+          [
+            0,
+            5,
+            0,
+            0,
+            0
+          ]
+        ],
+        "matrix_axes": "rows=true, columns=predicted; red_light/light_off/left_yellow/right_yellow/background",
+        "left_right_confusion": {
+          "wrong": 0,
+          "denominator_all_true_yellow": 33,
+          "rate": 0.0
+        },
+        "red_yellow_confusion": {
+          "wrong": 0,
+          "denominator_all_true_colored": 36,
+          "rate": 0.0
+        }
+      }
+    }
+  },
+  "yolo": {
+    "confidence_threshold": 0.15,
+    "iou_match_threshold": 0.5,
+    "frames": 48,
+    "ground_truth_objects": 43,
+    "per_class": [
+      {
+        "class": "red_light",
+        "support": 3,
+        "tp": 3,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "ap50": 1.0,
+        "ap50_95": 0.8663366336633663
+      },
+      {
+        "class": "light_off",
+        "support": 7,
+        "tp": 0,
+        "fp": 0,
+        "fn": 7,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "ap50": 0.7128712871287128,
+        "ap50_95": 0.3564356435643564
+      },
+      {
+        "class": "left_yellow",
+        "support": 18,
+        "tp": 18,
+        "fp": 15,
+        "fn": 0,
+        "precision": 0.5454545454545454,
+        "recall": 1.0,
+        "f1": 0.7058823529411764,
+        "ap50": 1.0,
+        "ap50_95": 0.8132123212321233
+      },
+      {
+        "class": "right_yellow",
+        "support": 15,
+        "tp": 0,
+        "fp": 0,
+        "fn": 15,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "ap50": 0.0,
+        "ap50_95": 0.0
+      }
+    ],
+    "macro_f1": 0.4264705882352941,
+    "mAP50": 0.6782178217821782,
+    "mAP50_95": 0.5089961496149615,
+    "confusion_matrix": [
+      [
+        3,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        7
+      ],
+      [
+        0,
+        0,
+        18,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        15,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "matrix_axes": "rows=true, columns=predicted; red_light/light_off/left_yellow/right_yellow/background",
+    "left_right_confusion": {
+      "wrong": 15,
+      "denominator_all_true_yellow": 33,
+      "rate": 0.45454545454545453
+    },
+    "red_yellow_confusion": {
+      "wrong": 0,
+      "denominator_all_true_colored": 36,
+      "rate": 0.0
+    },
+    "validation_macro_f1": 0.9506493506493506,
+    "timing_gpu_or_cpu_baseline": {
+      "mean_ms": 13.484082239805403,
+      "p50_ms": 13.470278001477709,
+      "p95_ms": 14.755909000086831,
+      "frames_measured": 1401,
+      "includes": "preprocess/inference/postprocess; excludes image decode and drawing",
+      "yolo_provider": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "baseline_device": "CPU"
+    },
+    "subsets": {
+      "overexposed": {
+        "confidence_threshold": 0.15,
+        "iou_match_threshold": 0.5,
+        "frames": 36,
+        "ground_truth_objects": 36,
+        "per_class": [
+          {
+            "class": "red_light",
+            "support": 3,
+            "tp": 3,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "ap50": 1.0,
+            "ap50_95": 0.8663366336633663
+          },
+          {
+            "class": "light_off",
+            "support": 0,
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "ap50": 0.0,
+            "ap50_95": 0.0
+          },
+          {
+            "class": "left_yellow",
+            "support": 18,
+            "tp": 18,
+            "fp": 15,
+            "fn": 0,
+            "precision": 0.5454545454545454,
+            "recall": 1.0,
+            "f1": 0.7058823529411764,
+            "ap50": 1.0,
+            "ap50_95": 0.8132123212321233
+          },
+          {
+            "class": "right_yellow",
+            "support": 15,
+            "tp": 0,
+            "fp": 0,
+            "fn": 15,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "ap50": 0.0,
+            "ap50_95": 0.0
+          }
+        ],
+        "macro_f1": 0.4264705882352941,
+        "mAP50": 0.5,
+        "mAP50_95": 0.4198872387238724,
+        "confusion_matrix": [
+          [
+            3,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            18,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            15,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "matrix_axes": "rows=true, columns=predicted; red_light/light_off/left_yellow/right_yellow/background",
+        "left_right_confusion": {
+          "wrong": 15,
+          "denominator_all_true_yellow": 33,
+          "rate": 0.45454545454545453
+        },
+        "red_yellow_confusion": {
+          "wrong": 0,
+          "denominator_all_true_colored": 36,
+          "rate": 0.0
+        }
+      },
+      "small_pixel_target": {
+        "confidence_threshold": 0.15,
+        "iou_match_threshold": 0.5,
+        "frames": 43,
+        "ground_truth_objects": 43,
+        "per_class": [
+          {
+            "class": "red_light",
+            "support": 3,
+            "tp": 3,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "ap50": 1.0,
+            "ap50_95": 0.8663366336633663
+          },
+          {
+            "class": "light_off",
+            "support": 7,
+            "tp": 0,
+            "fp": 0,
+            "fn": 7,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "ap50": 0.7128712871287128,
+            "ap50_95": 0.3564356435643564
+          },
+          {
+            "class": "left_yellow",
+            "support": 18,
+            "tp": 18,
+            "fp": 15,
+            "fn": 0,
+            "precision": 0.5454545454545454,
+            "recall": 1.0,
+            "f1": 0.7058823529411764,
+            "ap50": 1.0,
+            "ap50_95": 0.8132123212321233
+          },
+          {
+            "class": "right_yellow",
+            "support": 15,
+            "tp": 0,
+            "fp": 0,
+            "fn": 15,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "ap50": 0.0,
+            "ap50_95": 0.0
+          }
+        ],
+        "macro_f1": 0.4264705882352941,
+        "mAP50": 0.6782178217821782,
+        "mAP50_95": 0.5089961496149615,
+        "confusion_matrix": [
+          [
+            3,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            7
+          ],
+          [
+            0,
+            0,
+            18,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            15,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "matrix_axes": "rows=true, columns=predicted; red_light/light_off/left_yellow/right_yellow/background",
+        "left_right_confusion": {
+          "wrong": 15,
+          "denominator_all_true_yellow": 33,
+          "rate": 0.45454545454545453
+        },
+        "red_yellow_confusion": {
+          "wrong": 0,
+          "denominator_all_true_colored": 36,
+          "rate": 0.0
+        }
+      }
+    }
+  },
+  "fusion": {
+    "confidence_threshold": 0.5,
+    "iou_match_threshold": 0.5,
+    "frames": 48,
+    "ground_truth_objects": 43,
+    "per_class": [
+      {
+        "class": "red_light",
+        "support": 3,
+        "tp": 3,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "ap50": 1.0,
+        "ap50_95": 0.8663366336633663
+      },
+      {
+        "class": "light_off",
+        "support": 7,
+        "tp": 7,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "ap50": 1.0,
+        "ap50_95": 0.35508550855085513
+      },
+      {
+        "class": "left_yellow",
+        "support": 18,
+        "tp": 18,
+        "fp": 4,
+        "fn": 0,
+        "precision": 0.8181818181818182,
+        "recall": 1.0,
+        "f1": 0.9,
+        "ap50": 1.0,
+        "ap50_95": 0.8066242338519567
+      },
+      {
+        "class": "right_yellow",
+        "support": 15,
+        "tp": 9,
+        "fp": 0,
+        "fn": 6,
+        "precision": 1.0,
+        "recall": 0.6,
+        "f1": 0.7499999999999999,
+        "ap50": 0.6039603960396039,
+        "ap50_95": 0.45668316831683164
+      }
+    ],
+    "macro_f1": 0.9125,
+    "mAP50": 0.900990099009901,
+    "mAP50_95": 0.6211823860957524,
+    "confusion_matrix": [
+      [
+        3,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        7,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        18,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        4,
+        9,
+        2
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "matrix_axes": "rows=true, columns=predicted; red_light/light_off/left_yellow/right_yellow/background",
+    "left_right_confusion": {
+      "wrong": 4,
+      "denominator_all_true_yellow": 33,
+      "rate": 0.12121212121212122
+    },
+    "red_yellow_confusion": {
+      "wrong": 0,
+      "denominator_all_true_colored": 36,
+      "rate": 0.0
+    },
+    "validation_macro_f1": 0.9591557017543859,
+    "timing_gpu_or_cpu_baseline": {
+      "mean_ms": 14.31743145540875,
+      "p50_ms": 14.073670001380378,
+      "p95_ms": 15.840898999158526,
+      "frames_measured": 1401,
+      "includes": "preprocess/inference/postprocess; excludes image decode and drawing",
+      "yolo_provider": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "baseline_device": "CPU"
+    },
+    "subsets": {
+      "overexposed": {
+        "confidence_threshold": 0.5,
+        "iou_match_threshold": 0.5,
+        "frames": 36,
+        "ground_truth_objects": 36,
+        "per_class": [
+          {
+            "class": "red_light",
+            "support": 3,
+            "tp": 3,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "ap50": 1.0,
+            "ap50_95": 0.8663366336633663
+          },
+          {
+            "class": "light_off",
+            "support": 0,
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "ap50": 0.0,
+            "ap50_95": 0.0
+          },
+          {
+            "class": "left_yellow",
+            "support": 18,
+            "tp": 18,
+            "fp": 4,
+            "fn": 0,
+            "precision": 0.8181818181818182,
+            "recall": 1.0,
+            "f1": 0.9,
+            "ap50": 1.0,
+            "ap50_95": 0.8066242338519567
+          },
+          {
+            "class": "right_yellow",
+            "support": 15,
+            "tp": 9,
+            "fp": 0,
+            "fn": 6,
+            "precision": 1.0,
+            "recall": 0.6,
+            "f1": 0.7499999999999999,
+            "ap50": 0.6039603960396039,
+            "ap50_95": 0.45668316831683164
+          }
+        ],
+        "macro_f1": 0.6625,
+        "mAP50": 0.650990099009901,
+        "mAP50_95": 0.5324110089580386,
+        "confusion_matrix": [
+          [
+            3,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            18,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            4,
+            9,
+            2
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "matrix_axes": "rows=true, columns=predicted; red_light/light_off/left_yellow/right_yellow/background",
+        "left_right_confusion": {
+          "wrong": 4,
+          "denominator_all_true_yellow": 33,
+          "rate": 0.12121212121212122
+        },
+        "red_yellow_confusion": {
+          "wrong": 0,
+          "denominator_all_true_colored": 36,
+          "rate": 0.0
+        }
+      },
+      "small_pixel_target": {
+        "confidence_threshold": 0.5,
+        "iou_match_threshold": 0.5,
+        "frames": 43,
+        "ground_truth_objects": 43,
+        "per_class": [
+          {
+            "class": "red_light",
+            "support": 3,
+            "tp": 3,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "ap50": 1.0,
+            "ap50_95": 0.8663366336633663
+          },
+          {
+            "class": "light_off",
+            "support": 7,
+            "tp": 7,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "ap50": 1.0,
+            "ap50_95": 0.35508550855085513
+          },
+          {
+            "class": "left_yellow",
+            "support": 18,
+            "tp": 18,
+            "fp": 4,
+            "fn": 0,
+            "precision": 0.8181818181818182,
+            "recall": 1.0,
+            "f1": 0.9,
+            "ap50": 1.0,
+            "ap50_95": 0.8066242338519567
+          },
+          {
+            "class": "right_yellow",
+            "support": 15,
+            "tp": 9,
+            "fp": 0,
+            "fn": 6,
+            "precision": 1.0,
+            "recall": 0.6,
+            "f1": 0.7499999999999999,
+            "ap50": 0.6039603960396039,
+            "ap50_95": 0.45668316831683164
+          }
+        ],
+        "macro_f1": 0.9125,
+        "mAP50": 0.900990099009901,
+        "mAP50_95": 0.6211823860957524,
+        "confusion_matrix": [
+          [
+            3,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            7,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            18,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            4,
+            9,
+            2
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "matrix_axes": "rows=true, columns=predicted; red_light/light_off/left_yellow/right_yellow/background",
+        "left_right_confusion": {
+          "wrong": 4,
+          "denominator_all_true_yellow": 33,
+          "rate": 0.12121212121212122
+        },
+        "red_yellow_confusion": {
+          "wrong": 0,
+          "denominator_all_true_colored": 36,
+          "rate": 0.0
+        }
+      }
+    }
+  },
+  "temporal": {
+    "confidence_threshold": 0.5,
+    "iou_match_threshold": 0.5,
+    "frames": 48,
+    "ground_truth_objects": 43,
+    "per_class": [
+      {
+        "class": "red_light",
+        "support": 3,
+        "tp": 3,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "ap50": 1.0,
+        "ap50_95": 0.8663366336633663
+      },
+      {
+        "class": "light_off",
+        "support": 7,
+        "tp": 7,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "ap50": 1.0,
+        "ap50_95": 0.35508550855085513
+      },
+      {
+        "class": "left_yellow",
+        "support": 18,
+        "tp": 18,
+        "fp": 4,
+        "fn": 0,
+        "precision": 0.8181818181818182,
+        "recall": 1.0,
+        "f1": 0.9,
+        "ap50": 1.0,
+        "ap50_95": 0.8066242338519567
+      },
+      {
+        "class": "right_yellow",
+        "support": 15,
+        "tp": 9,
+        "fp": 0,
+        "fn": 6,
+        "precision": 1.0,
+        "recall": 0.6,
+        "f1": 0.7499999999999999,
+        "ap50": 0.6039603960396039,
+        "ap50_95": 0.45668316831683164
+      }
+    ],
+    "macro_f1": 0.9125,
+    "mAP50": 0.900990099009901,
+    "mAP50_95": 0.6211823860957524,
+    "confusion_matrix": [
+      [
+        3,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        7,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        18,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        4,
+        9,
+        2
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "matrix_axes": "rows=true, columns=predicted; red_light/light_off/left_yellow/right_yellow/background",
+    "left_right_confusion": {
+      "wrong": 4,
+      "denominator_all_true_yellow": 33,
+      "rate": 0.12121212121212122
+    },
+    "red_yellow_confusion": {
+      "wrong": 0,
+      "denominator_all_true_colored": 36,
+      "rate": 0.0
+    },
+    "validation_macro_f1": 0.9591557017543859,
+    "timing_gpu_or_cpu_baseline": {
+      "mean_ms": 14.143845640917231,
+      "p50_ms": 13.958545001514722,
+      "p95_ms": 15.408987997943768,
+      "frames_measured": 1401,
+      "includes": "preprocess/inference/postprocess; excludes image decode and drawing",
+      "yolo_provider": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "baseline_device": "CPU"
+    },
+    "subsets": {
+      "overexposed": {
+        "confidence_threshold": 0.5,
+        "iou_match_threshold": 0.5,
+        "frames": 36,
+        "ground_truth_objects": 36,
+        "per_class": [
+          {
+            "class": "red_light",
+            "support": 3,
+            "tp": 3,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "ap50": 1.0,
+            "ap50_95": 0.8663366336633663
+          },
+          {
+            "class": "light_off",
+            "support": 0,
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "ap50": 0.0,
+            "ap50_95": 0.0
+          },
+          {
+            "class": "left_yellow",
+            "support": 18,
+            "tp": 18,
+            "fp": 4,
+            "fn": 0,
+            "precision": 0.8181818181818182,
+            "recall": 1.0,
+            "f1": 0.9,
+            "ap50": 1.0,
+            "ap50_95": 0.8066242338519567
+          },
+          {
+            "class": "right_yellow",
+            "support": 15,
+            "tp": 9,
+            "fp": 0,
+            "fn": 6,
+            "precision": 1.0,
+            "recall": 0.6,
+            "f1": 0.7499999999999999,
+            "ap50": 0.6039603960396039,
+            "ap50_95": 0.45668316831683164
+          }
+        ],
+        "macro_f1": 0.6625,
+        "mAP50": 0.650990099009901,
+        "mAP50_95": 0.5324110089580386,
+        "confusion_matrix": [
+          [
+            3,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            18,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            4,
+            9,
+            2
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "matrix_axes": "rows=true, columns=predicted; red_light/light_off/left_yellow/right_yellow/background",
+        "left_right_confusion": {
+          "wrong": 4,
+          "denominator_all_true_yellow": 33,
+          "rate": 0.12121212121212122
+        },
+        "red_yellow_confusion": {
+          "wrong": 0,
+          "denominator_all_true_colored": 36,
+          "rate": 0.0
+        }
+      },
+      "small_pixel_target": {
+        "confidence_threshold": 0.5,
+        "iou_match_threshold": 0.5,
+        "frames": 43,
+        "ground_truth_objects": 43,
+        "per_class": [
+          {
+            "class": "red_light",
+            "support": 3,
+            "tp": 3,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "ap50": 1.0,
+            "ap50_95": 0.8663366336633663
+          },
+          {
+            "class": "light_off",
+            "support": 7,
+            "tp": 7,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "ap50": 1.0,
+            "ap50_95": 0.35508550855085513
+          },
+          {
+            "class": "left_yellow",
+            "support": 18,
+            "tp": 18,
+            "fp": 4,
+            "fn": 0,
+            "precision": 0.8181818181818182,
+            "recall": 1.0,
+            "f1": 0.9,
+            "ap50": 1.0,
+            "ap50_95": 0.8066242338519567
+          },
+          {
+            "class": "right_yellow",
+            "support": 15,
+            "tp": 9,
+            "fp": 0,
+            "fn": 6,
+            "precision": 1.0,
+            "recall": 0.6,
+            "f1": 0.7499999999999999,
+            "ap50": 0.6039603960396039,
+            "ap50_95": 0.45668316831683164
+          }
+        ],
+        "macro_f1": 0.9125,
+        "mAP50": 0.900990099009901,
+        "mAP50_95": 0.6211823860957524,
+        "confusion_matrix": [
+          [
+            3,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            7,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            18,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            4,
+            9,
+            2
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "matrix_axes": "rows=true, columns=predicted; red_light/light_off/left_yellow/right_yellow/background",
+        "left_right_confusion": {
+          "wrong": 4,
+          "denominator_all_true_yellow": 33,
+          "rate": 0.12121212121212122
+        },
+        "red_yellow_confusion": {
+          "wrong": 0,
+          "denominator_all_true_colored": 36,
+          "rate": 0.0
+        }
+      }
+    }
+  }
+}

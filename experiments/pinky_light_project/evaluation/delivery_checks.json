@@ -1,0 +1,12 @@
+{
+  "passed": true,
+  "raw_frames": 4455,
+  "reference_timeline_rows": 4455,
+  "prediction_timeline_rows": 4455,
+  "uncertain_review_images": 2084,
+  "source_zip_unchanged": true,
+  "onnx_parity": true,
+  "ROS2_smoke": true,
+  "Docker_offline_smoke": true,
+  "note": "stale generated review links from earlier annotation passes removed; raw images unchanged"
+}

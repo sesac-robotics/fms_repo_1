@@ -1,0 +1,14 @@
+{
+  "method": "temporal",
+  "confidence": 0.5,
+  "fps": 15,
+  "input_size": 640,
+  "allow_blink_hold": false,
+  "class_names": [
+    "red_light",
+    "light_off",
+    "left_yellow",
+    "right_yellow"
+  ],
+  "vehicle_confirmed_without_body_detection": false
+}

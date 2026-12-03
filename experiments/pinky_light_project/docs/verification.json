@@ -1,0 +1,12 @@
+{
+  "snapshot_smoke_passed": true,
+  "image": "dataset/images/train/frame_00000542.jpg",
+  "expected": "red_light",
+  "torch_required": false,
+  "used_clean_cpu_runtime": true,
+  "dataset_integrity": "664 images; train465/val151/test48",
+  "format_lint": "Ruff 0.14.4 passed",
+  "user_push_executed": false,
+  "source_capture_import": "optional; original ZIP not included in Git snapshot",
+  "note": "Historical model/evaluation results are not newly retrained or independently remeasured during packaging"
+}

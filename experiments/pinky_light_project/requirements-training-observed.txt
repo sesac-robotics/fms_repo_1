@@ -1,0 +1,9 @@
+torch==2.11.0+cu128
+torchvision==0.26.0+cu128
+ultralytics==8.4.215
+numpy==2.5.4
+opencv-python==5.1.0.95
+onnx==1.20.1
+onnxruntime-gpu==1.26.0
+PyYAML==6.0.3
+matplotlib==3.11.2

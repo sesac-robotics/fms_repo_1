@@ -1,0 +1,12 @@
+{
+  "results": {
+    "metrics/precision(B)": 0.9210459827459712,
+    "metrics/recall(B)": 0.9181143408621459,
+    "metrics/mAP50(B)": 0.9914983918128656,
+    "metrics/mAP50-95(B)": 0.7542687554008534,
+    "fitness": 0.7542687554008534
+  },
+  "best": "/home/zxy/dev_ws/ros/autodrive_vision/pinky_light_project/training/yolov8n_640/weights/best.pt",
+  "epochs_completed": 34,
+  "cuda_peak_allocated_bytes": 567227904
+}

@@ -1,0 +1,44 @@
+{
+  "passed": true,
+  "domain": 179,
+  "source": "provided frame 569, no real camera or robot control",
+  "messages_received": 2,
+  "last_message": {
+    "timestamp": 1796286492.021241,
+    "detections": [
+      {
+        "box": [
+          410.8406982421875,
+          72.88780212402344,
+          524.0023193359375,
+          109.32475280761719
+        ],
+        "class_id": 0,
+        "state": "red_light",
+        "confidence": 0.9625459666023446,
+        "detection_source": "yolo",
+        "photometry": {
+          "red_fraction": 0.8810280869104399,
+          "left_minus_right_v": 6.135895721925124,
+          "overexposed_fraction": 0.6875993640699523,
+          "aspect": 3.138888888888889
+        },
+        "yolo_state": "red_light",
+        "track_id": 1,
+        "tail_evidence": "temporally_supported",
+        "vehicle_confirmed": false,
+        "verification": {
+          "dark_surround_fraction": 0.48764769065520946,
+          "edge_fraction": 0.13198174006444682,
+          "history_duration_s": 0.1747605800628662
+        },
+        "observed_light_state": "red_light",
+        "temporal_state": "red_light"
+      }
+    ],
+    "unobserved_tracks": [],
+    "vehicle_confirmed": false,
+    "frame_id": "provided_test_image",
+    "timestamp_source": "header"
+  }
+}

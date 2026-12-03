@@ -1,0 +1,7 @@
+{
+  "mirror": false,
+  "key_3_is_vehicle_physical_left": true,
+  "source": "user confirmation in conversation",
+  "fps": 15,
+  "timestamps": "derived (frame_id-1)/15, no hardware capture timestamps in ZIP"
+}

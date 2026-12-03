@@ -1,0 +1,4 @@
+{
+  "image": "dataset/images/train/frame_00000542.jpg",
+  "expected_state": "red_light"
+}

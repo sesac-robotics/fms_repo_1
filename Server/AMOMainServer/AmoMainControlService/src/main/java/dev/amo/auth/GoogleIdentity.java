@@ -21,7 +21,7 @@ import org.springframework.web.client.RestTemplate;
 
 /** Verifies a Google ID token for an explicitly configured OAuth client audience. */
 @Component
-class GoogleIdentity {
+class GoogleIdentity implements GoogleCredentials {
   private final String webClientId;
   private final Set<String> audiences;
   private final JwtDecoder decoder;
@@ -62,16 +62,19 @@ class GoogleIdentity {
     decoder = google;
   }
 
-  String webClientId() {
+  @Override
+  public String webClientId() {
     return webClientId;
   }
 
-  VerifiedGoogle verify(String token) {
+  @Override
+  public VerifiedGoogle verify(String token) {
     return verify(token, false);
   }
 
   /** Accept only the Web client as the authorized presenter for a new staff session. */
-  VerifiedGoogle verifyStaff(String token) {
+  @Override
+  public VerifiedGoogle verifyStaff(String token) {
     return verify(token, true);
   }
 
@@ -102,6 +105,4 @@ class GoogleIdentity {
       throw new AuthFailure(Reason.INVALID_GOOGLE_IDENTITY);
     }
   }
-
-  record VerifiedGoogle(String subject, String email, String name) {}
 }

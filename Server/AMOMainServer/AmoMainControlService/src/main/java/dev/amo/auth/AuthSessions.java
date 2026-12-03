@@ -11,4 +11,7 @@ interface AuthSessions {
   boolean lockActive(UUID sessionId, long accountId);
 
   void revoke(UUID sessionId, long accountId);
+
+  /** Revokes all sessions for an account after its staff access changes. */
+  void revokeAccount(long accountId);
 }

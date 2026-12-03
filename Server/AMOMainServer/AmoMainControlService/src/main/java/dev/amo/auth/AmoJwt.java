@@ -30,7 +30,7 @@ import org.springframework.stereotype.Component;
 
 /** Issues profile-scoped AMO access tokens and verifies the signed token contract. */
 @Component
-public class AmoJwt {
+public class AmoJwt implements AccessIssuer {
   private static final Duration STANDARD_TTL = Duration.ofMinutes(20);
   private static final Duration DEMO_TTL = Duration.ofHours(12);
   private static final String ISSUER = "https://amo.local";
@@ -64,7 +64,8 @@ public class AmoJwt {
     return ttl;
   }
 
-  Access issue(Account account) {
+  @Override
+  public Access issue(Account account) {
     Instant now = Instant.now();
     Instant expiration = now.plus(ttl);
     UUID sessionId = UUID.randomUUID();

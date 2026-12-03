@@ -8,7 +8,7 @@ import org.springframework.stereotype.Repository;
 
 /** Persists separately approved staff accounts bound to an existing Google passenger identity. */
 @Repository
-class GoogleOperators {
+class GoogleOperators implements StaffIdentityLookup, GoogleOperatorProvisioning {
   private static final String ISSUER = "https://accounts.google.com";
   private final JdbcClient db;
 
@@ -16,7 +16,8 @@ class GoogleOperators {
     this.db = db;
   }
 
-  Optional<Member> add(long passengerId) {
+  @Override
+  public Optional<Member> add(long passengerId) {
     return db.sql(
             """
             INSERT INTO amo_accounts (email, name, role, status, google_passenger_id)
@@ -32,7 +33,8 @@ class GoogleOperators {
         .map(Account::member);
   }
 
-  Optional<Member> companion(long passengerId) {
+  @Override
+  public Optional<Member> companion(long passengerId) {
     return db.sql("SELECT * FROM amo_accounts WHERE google_passenger_id = ?")
         .param(passengerId)
         .query(AccountRepository::account)
@@ -40,15 +42,18 @@ class GoogleOperators {
         .map(Account::member);
   }
 
-  boolean isCompanion(long id) {
+  @Override
+  public boolean isCompanion(long id) {
     return db.sql(
-            "SELECT EXISTS (SELECT 1 FROM amo_accounts WHERE id = ? AND google_passenger_id IS NOT NULL)")
+            "SELECT EXISTS (SELECT 1 FROM amo_accounts WHERE id = ? AND google_passenger_id IS NOT"
+                + " NULL)")
         .param(id)
         .query(Boolean.class)
         .single();
   }
 
-  Optional<Account> staffIdentity(String subject, String email) {
+  @Override
+  public Optional<Account> staffIdentity(String subject, String email) {
     return db.sql(
             """
             SELECT a.* FROM amo_accounts a

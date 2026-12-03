@@ -15,7 +15,7 @@ import org.springframework.stereotype.Repository;
 
 /** PostgreSQL account and provider identity adapter. */
 @Repository
-class AccountRepository implements AuthAccounts {
+class AccountRepository implements AuthAccounts, StaffAccounts {
   private final JdbcClient db;
 
   AccountRepository(JdbcClient jdbc) {
@@ -42,10 +42,10 @@ class AccountRepository implements AuthAccounts {
   public Optional<Account> lockActiveStaff(long id) {
     return db.sql(
             """
-        SELECT * FROM amo_accounts
-        WHERE id = ? AND status = 'ACTIVE' AND role IN ('ADMIN', 'OPERATOR')
-        FOR UPDATE
-        """)
+            SELECT * FROM amo_accounts
+            WHERE id = ? AND status = 'ACTIVE' AND role IN ('ADMIN', 'OPERATOR')
+            FOR UPDATE
+            """)
         .param(id)
         .query(AccountRepository::account)
         .optional();
@@ -55,10 +55,10 @@ class AccountRepository implements AuthAccounts {
   public Optional<Account> findGoogle(String subject) {
     return db.sql(
             """
-        SELECT a.* FROM amo_accounts a
-        JOIN amo_provider_links p ON a.id = p.account_id
-        WHERE p.issuer = 'https://accounts.google.com' AND p.subject = ?
-        """)
+            SELECT a.* FROM amo_accounts a
+            JOIN amo_provider_links p ON a.id = p.account_id
+            WHERE p.issuer = 'https://accounts.google.com' AND p.subject = ?
+            """)
         .param(subject)
         .query(AccountRepository::account)
         .optional();
@@ -68,9 +68,9 @@ class AccountRepository implements AuthAccounts {
   public long createPassengerProfile(String name, String email) {
     return db.sql(
             """
-        INSERT INTO users (id, name, contact, registered_at)
-        VALUES (nextval('amo_record_id'), ?, ?, CURRENT_TIMESTAMP) RETURNING id
-        """)
+            INSERT INTO users (id, name, contact, registered_at)
+            VALUES (nextval('amo_record_id'), ?, ?, CURRENT_TIMESTAMP) RETURNING id
+            """)
         .param(name)
         .param(email)
         .query(Long.class)
@@ -83,9 +83,9 @@ class AccountRepository implements AuthAccounts {
     try {
       return db.sql(
               """
-        INSERT INTO amo_accounts (email, name, password_hash, role, status, profile_user_id)
-        VALUES (?, ?, ?, ?, ?, ?) RETURNING *
-        """)
+              INSERT INTO amo_accounts (email, name, password_hash, role, status, profile_user_id)
+              VALUES (?, ?, ?, ?, ?, ?) RETURNING *
+              """)
           .param(email)
           .param(name)
           .param(hash)
@@ -104,9 +104,9 @@ class AccountRepository implements AuthAccounts {
     try {
       db.sql(
               """
-        INSERT INTO amo_provider_links (issuer, subject, account_id)
-        VALUES ('https://accounts.google.com', ?, ?)
-        """)
+              INSERT INTO amo_provider_links (issuer, subject, account_id)
+              VALUES ('https://accounts.google.com', ?, ?)
+              """)
           .param(subject)
           .param(accountId)
           .update();
@@ -115,7 +115,8 @@ class AccountRepository implements AuthAccounts {
     }
   }
 
-  List<Member> members() {
+  @Override
+  public List<Member> members() {
     return db
         .sql("SELECT * FROM amo_accounts ORDER BY id LIMIT 250")
         .query(AccountRepository::account)
@@ -125,7 +126,8 @@ class AccountRepository implements AuthAccounts {
         .toList();
   }
 
-  List<Member> memberPage(String search, int offset, int rows, boolean newest) {
+  @Override
+  public List<Member> memberPage(String search, int offset, int rows, boolean newest) {
     var order = newest ? "DESC" : "ASC";
     return db.sql(
             """
@@ -143,19 +145,22 @@ class AccountRepository implements AuthAccounts {
         .list();
   }
 
-  void lockActiveAdmins() {
+  @Override
+  public void lockActiveAdmins() {
     db.sql(
-            "SELECT id FROM amo_accounts WHERE role = 'ADMIN' AND status = 'ACTIVE' ORDER BY id FOR UPDATE")
+            "SELECT id FROM amo_accounts WHERE role = 'ADMIN' AND status = 'ACTIVE' ORDER BY id FOR"
+                + " UPDATE")
         .query(Long.class)
         .list();
   }
 
-  Optional<Member> changeStaff(long id, Role role, Status status) {
+  @Override
+  public Optional<Member> changeStaff(long id, Role role, Status status) {
     return db.sql(
             """
-        UPDATE amo_accounts SET role = ?, status = ?
-        WHERE id = ? AND role <> 'PASSENGER' RETURNING *
-        """)
+            UPDATE amo_accounts SET role = ?, status = ?
+            WHERE id = ? AND role <> 'PASSENGER' RETURNING *
+            """)
         .param(role.name())
         .param(status.name())
         .param(id)
@@ -164,7 +169,8 @@ class AccountRepository implements AuthAccounts {
         .map(Account::member);
   }
 
-  void audit(long actorId, long memberId, String action) {
+  @Override
+  public void audit(long actorId, long memberId, String action) {
     db.sql("INSERT INTO amo_admin_audit (actor_id, member_id, action) VALUES (?, ?, ?)")
         .param(actorId)
         .param(memberId)

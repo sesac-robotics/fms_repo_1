@@ -19,14 +19,15 @@ class DesktopAuthService {
   private final DesktopCodes codes;
   private final AuthAccounts accounts;
   private final AuthSessions sessions;
-  private final AmoJwt jwt;
+  private final AccessIssuer issuer;
   private final SecureRandom random = new SecureRandom();
 
-  DesktopAuthService(DesktopCodes codes, AuthAccounts accounts, AuthSessions sessions, AmoJwt jwt) {
+  DesktopAuthService(
+      DesktopCodes codes, AuthAccounts accounts, AuthSessions sessions, AccessIssuer issuer) {
     this.codes = codes;
     this.accounts = accounts;
     this.sessions = sessions;
-    this.jwt = jwt;
+    this.issuer = issuer;
   }
 
   /** Issues a single-use code for a live staff session, loopback port and S256 challenge. */
@@ -55,7 +56,7 @@ class DesktopAuthService {
         || !codes.consume(digest, port, challenge)) {
       throw invalidCode();
     }
-    return jwt.issue(account);
+    return issuer.issue(account);
   }
 
   static String challenge(String verifier) {

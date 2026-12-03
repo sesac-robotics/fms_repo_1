@@ -16,24 +16,24 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AuthService {
   private final AuthAccounts accounts;
-  private final GoogleOperators operators;
+  private final StaffIdentityLookup operators;
   private final AuthSessions sessions;
-  private final AmoJwt jwt;
-  private final GoogleIdentity google;
+  private final AccessIssuer issuer;
+  private final GoogleCredentials google;
   private final PasswordEncoder passwords;
   private final String absentHash;
 
   AuthService(
       AuthAccounts accounts,
-      GoogleOperators operators,
+      StaffIdentityLookup operators,
       AuthSessions sessions,
-      AmoJwt jwt,
-      GoogleIdentity google,
+      AccessIssuer issuer,
+      GoogleCredentials google,
       PasswordEncoder passwords) {
     this.accounts = accounts;
     this.operators = operators;
     this.sessions = sessions;
-    this.jwt = jwt;
+    this.issuer = issuer;
     this.google = google;
     this.passwords = passwords;
     absentHash = passwords.encode(java.util.UUID.randomUUID().toString());
@@ -101,7 +101,7 @@ public class AuthService {
 
   @Transactional
   public Access loginGoogle(String credential) {
-    GoogleIdentity.VerifiedGoogle identity = google.verify(credential);
+    var identity = google.verify(credential);
     Account prior = accounts.findGoogle(identity.subject()).orElse(null);
     if (prior != null) {
       return activate(prior);
@@ -134,7 +134,7 @@ public class AuthService {
 
   @Transactional
   public void linkGoogle(long accountId, String credential) {
-    GoogleIdentity.VerifiedGoogle identity = google.verify(credential);
+    var identity = google.verify(credential);
     Account account = account(accountId);
     if (!account.member().email().equals(Registration.email(identity.email()))) {
       throw new AuthFailure(Reason.GOOGLE_EMAIL_MISMATCH);
@@ -192,7 +192,7 @@ public class AuthService {
               ? Reason.ACCOUNT_PENDING
               : Reason.ACCOUNT_SUSPENDED);
     }
-    return jwt.issue(account);
+    return issuer.issue(account);
   }
 
   private String hash(String password) {

@@ -30,14 +30,21 @@ class ApiExceptionHandler {
               DESKTOP_CODE_INVALID,
               SESSION_INACTIVE ->
               HttpStatus.UNAUTHORIZED;
-          case STAFF_ACCOUNT_REQUIRED, PASSENGER_REQUIRED, ACCOUNT_PENDING, ACCOUNT_SUSPENDED ->
+          case STAFF_ACCOUNT_REQUIRED,
+              PASSENGER_REQUIRED,
+              ACCOUNT_PENDING,
+              ACCOUNT_SUSPENDED,
+              ADMIN_REQUIRED ->
               HttpStatus.FORBIDDEN;
           case SIGN_IN_AND_LINK_GOOGLE,
               GOOGLE_EMAIL_MISMATCH,
               GOOGLE_ALREADY_LINKED,
-              EMAIL_IN_USE ->
+              EMAIL_IN_USE,
+              GOOGLE_PASSENGER_REQUIRED ->
               HttpStatus.CONFLICT;
-          case INVALID_NAME, INVALID_PASSWORD_LENGTH -> HttpStatus.BAD_REQUEST;
+          case INVALID_NAME, INVALID_PASSWORD_LENGTH, INVALID_STAFF_ROLE_CHANGE ->
+              HttpStatus.BAD_REQUEST;
+          case STAFF_NOT_FOUND -> HttpStatus.NOT_FOUND;
           case GOOGLE_LOGIN_NOT_CONFIGURED -> HttpStatus.SERVICE_UNAVAILABLE;
         };
     return ResponseEntity.status(status).body(new ErrorBody(failure.reason().name()));

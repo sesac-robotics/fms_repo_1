@@ -1,23 +1,22 @@
 package dev.amo.auth;
 
-import dev.amo.ApiError;
+import dev.amo.auth.AuthFailure.Reason;
 import dev.amo.auth.Identity.Member;
 import dev.amo.auth.Identity.Role;
 import dev.amo.auth.Identity.Status;
 import java.util.List;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Changes staff authorization and revokes sessions that carry the previous authorization. */
 @Service
 public class StaffAdministration {
-  private final AccountRepository accounts;
-  private final SessionRepository sessions;
-  private final GoogleOperators operators;
+  private final StaffAccounts accounts;
+  private final AuthSessions sessions;
+  private final GoogleOperatorProvisioning operators;
 
   StaffAdministration(
-      AccountRepository accounts, SessionRepository sessions, GoogleOperators operators) {
+      StaffAccounts accounts, AuthSessions sessions, GoogleOperatorProvisioning operators) {
     this.accounts = accounts;
     this.sessions = sessions;
     this.operators = operators;
@@ -35,7 +34,7 @@ public class StaffAdministration {
   @Transactional
   public Member approve(long actorId, long memberId, boolean approved, Role requested) {
     if (actorId == memberId || requested == Role.PASSENGER) {
-      throw new ApiError(HttpStatus.BAD_REQUEST, "INVALID_STAFF_ROLE_CHANGE");
+      throw new AuthFailure(Reason.INVALID_STAFF_ROLE_CHANGE);
     }
     requireAdmin(actorId);
     Role existing =
@@ -43,13 +42,13 @@ public class StaffAdministration {
             .findById(memberId)
             .map(account -> account.member().role())
             .filter(role -> role != Role.PASSENGER)
-            .orElseThrow(() -> new ApiError(HttpStatus.NOT_FOUND, "STAFF_NOT_FOUND"));
+            .orElseThrow(() -> new AuthFailure(Reason.STAFF_NOT_FOUND));
     Role role = approved && requested != null ? requested : existing;
     Status status = approved ? Status.ACTIVE : Status.SUSPENDED;
     Member updated =
         accounts
             .changeStaff(memberId, role, status)
-            .orElseThrow(() -> new ApiError(HttpStatus.NOT_FOUND, "STAFF_NOT_FOUND"));
+            .orElseThrow(() -> new AuthFailure(Reason.STAFF_NOT_FOUND));
     sessions.revokeAccount(memberId);
     accounts.audit(actorId, memberId, approved ? "APPROVE_" + role.name() : "SUSPEND_STAFF");
     return updated;
@@ -66,7 +65,7 @@ public class StaffAdministration {
     }
     return operators
         .companion(passengerId)
-        .orElseThrow(() -> new ApiError(HttpStatus.CONFLICT, "GOOGLE_PASSENGER_REQUIRED"));
+        .orElseThrow(() -> new AuthFailure(Reason.GOOGLE_PASSENGER_REQUIRED));
   }
 
   private void requireAdmin(long actorId) {
@@ -80,7 +79,7 @@ public class StaffAdministration {
                         && account.member().status() == Status.ACTIVE)
             .orElse(false);
     if (!actorActive) {
-      throw new ApiError(HttpStatus.FORBIDDEN, "ADMIN_REQUIRED");
+      throw new AuthFailure(Reason.ADMIN_REQUIRED);
     }
   }
 }

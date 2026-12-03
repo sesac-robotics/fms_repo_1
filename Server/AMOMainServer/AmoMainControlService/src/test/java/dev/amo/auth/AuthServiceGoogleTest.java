@@ -10,7 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import dev.amo.auth.GoogleIdentity.VerifiedGoogle;
+import dev.amo.auth.GoogleCredentials.VerifiedGoogle;
 import dev.amo.auth.Identity.Access;
 import dev.amo.auth.Identity.Account;
 import dev.amo.auth.Identity.Member;
@@ -29,9 +29,9 @@ class AuthServiceGoogleTest {
       new Account(new Member(1, "Admin", STAFF_EMAIL, Role.ADMIN, Status.ACTIVE), "hash", null);
 
   private final AuthAccounts accounts = mock(AuthAccounts.class);
-  private final GoogleOperators operators = mock(GoogleOperators.class);
-  private final AmoJwt jwt = mock(AmoJwt.class);
-  private final GoogleIdentity google = mock(GoogleIdentity.class);
+  private final StaffIdentityLookup operators = mock(StaffIdentityLookup.class);
+  private final AccessIssuer jwt = mock(AccessIssuer.class);
+  private final GoogleCredentials google = mock(GoogleCredentials.class);
   private final AuthService auth =
       new AuthService(
           accounts, operators, mock(AuthSessions.class), jwt, google, mock(PasswordEncoder.class));

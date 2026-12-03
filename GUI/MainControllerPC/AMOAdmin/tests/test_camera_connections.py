@@ -84,6 +84,21 @@ class CameraConnectionTest(TestCase):
                 }
             )
 
+    def test_camera_target_applies_only_a_valid_configured_ros_domain(self) -> None:
+        config = {
+            'destination': 'operator@camera.test',
+            'robot_id': 'camera_02',
+            'setup': '/tmp/setup',
+        }
+        self.assertNotIn(
+            'ROS_DOMAIN_ID', CameraTarget.parse(config).ssh_arguments()[-1]
+        )
+        target = CameraTarget.parse({**config, 'ros_domain_id': 31})
+        self.assertIn('env ROS_DOMAIN_ID=31 ros2 run', target.ssh_arguments()[-1])
+        for invalid in (True, -1, 233, '31'):
+            with self.subTest(domain=invalid), self.assertRaises(ValueError):
+                CameraTarget.parse({**config, 'ros_domain_id': invalid})
+
     def test_askpass_only_accepts_owner_private_password_files(self) -> None:
         with TemporaryDirectory() as directory:
             credential = Path(directory) / 'test-password'

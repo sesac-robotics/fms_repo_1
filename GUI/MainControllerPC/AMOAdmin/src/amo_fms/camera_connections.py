@@ -21,6 +21,7 @@ class CameraTarget:
     destination: str
     robot_id: str
     setup: str
+    ros_domain_id: int | None = None
 
     @classmethod
     def parse(cls, value: object) -> 'CameraTarget':
@@ -30,6 +31,7 @@ class CameraTarget:
         destination, robot, setup = (
             value.get(key) for key in ('destination', 'robot_id', 'setup')
         )
+        domain = value.get('ros_domain_id')
         if (
             not isinstance(destination, str)
             or not re.fullmatch(r'[a-zA-Z0-9_][\w.-]*@[a-zA-Z0-9][\w.-]*', destination)
@@ -38,15 +40,25 @@ class CameraTarget:
             or not isinstance(setup, str)
             or not setup.startswith('/')
             or any(char in setup for char in '\r\n\x00')
+            or (
+                domain is not None
+                and (type(domain) is not int or not 0 <= domain <= 232)
+            )
         ):
             raise ValueError('Invalid camera target.')
-        return cls(destination, robot, setup)
+        return cls(destination, robot, setup, domain)
 
     def ssh_arguments(self) -> list[str]:
         """Build the fixed capture-only command for a known SSH host."""
         script = shlex.join(['source', self.setup])
+        environment = (
+            ['env', f'ROS_DOMAIN_ID={self.ros_domain_id}']
+            if self.ros_domain_id is not None
+            else []
+        )
         camera = shlex.join(
-            [
+            environment
+            + [
                 'ros2',
                 'run',
                 'amo_camera_streamer',

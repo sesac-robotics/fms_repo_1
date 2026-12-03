@@ -1,5 +1,6 @@
 """Keep reported settings separate from missing dispatch assessments."""
 
+from datetime import UTC, datetime
 from unittest import TestCase
 
 from amo_fms.i18n import Text
@@ -27,7 +28,15 @@ class VehicleDetailsTests(TestCase):
                         },
                     }
                 )
-                details = vehicle_details(vehicle, (), Text('en'))
+                details = vehicle_details(
+                    vehicle,
+                    (),
+                    Text('en'),
+                    now=datetime(2026, 11, 25, 23, 0, 12, tzinfo=UTC),
+                )
                 self.assertEqual(details['dispatch_setting'], 'Enabled')
                 self.assertEqual(details['dispatch_eligibility'], 'Unknown')
-                self.assertEqual(details['observation_received_at'], '11-26 08:00:00')
+                receipt = '11-26 08:00:00'
+                if connection == 'DISCONNECTED':
+                    receipt += ' · 12 s ago'
+                self.assertEqual(details['observation_received_at'], receipt)

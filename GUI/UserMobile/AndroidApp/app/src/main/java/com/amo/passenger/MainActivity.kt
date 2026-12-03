@@ -12,9 +12,12 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.amo.passenger.application.AmoUiState
 import com.amo.passenger.application.AmoViewModel
 import com.amo.passenger.application.Screen
+import com.amo.passenger.data.AmoApi
 import com.amo.passenger.data.AppSettings
 import com.amo.passenger.ui.AccountPanel
 import com.amo.passenger.ui.AmoPalette
@@ -25,11 +28,16 @@ import com.amo.passenger.ui.GoogleFlow
 import com.amo.passenger.ui.RidePanels
 import com.amo.passenger.ui.SettingsPanel
 import com.amo.passenger.ui.Tutorial
+import java.time.Instant
 import kotlinx.coroutines.launch
 
 /** Binds native Android controls to the application state and Android account chooser. */
 class MainActivity : ComponentActivity() {
-    private val model: AmoViewModel by viewModels()
+    private val model: AmoViewModel by viewModels {
+        viewModelFactory {
+            initializer { AmoViewModel(AmoApi(BuildConfig.API_BASE_URL), Instant::now) }
+        }
+    }
     private lateinit var settings: AppSettings
     private lateinit var widgets: AmoWidgets
     private lateinit var shell: AmoShell

@@ -1,5 +1,6 @@
 package com.amo.passenger.data
 
+import com.amo.passenger.application.PassengerService
 import com.amo.passenger.domain.Passenger
 import com.amo.passenger.domain.Ride
 import com.amo.passenger.domain.RideRequest
@@ -8,41 +9,44 @@ import java.time.Instant
 import org.json.JSONObject
 
 /** Translates the passenger API to domain data. Authenticated calls require an AMO access token. */
-internal class AmoApi(base: String) {
+internal class AmoApi(base: String) : PassengerService {
     private val http = JsonHttp(base)
-    val fares = PassengerFareApi(http)
+    override val fares = PassengerFareApi(http)
 
-    suspend fun health() {
+    override suspend fun health() {
         http.send("/api/health")
     }
 
-    suspend fun signIn(email: String, password: String): Session =
+    override suspend fun signIn(email: String, password: String): Session =
         parseSession(http.send("/api/auth/login", body = credentials(email, password)))
 
-    suspend fun register(name: String, email: String, password: String): Session {
+    override suspend fun register(name: String, email: String, password: String): Session {
         val body = credentials(email, password).put("name", name)
         return parseSession(http.send("/api/auth/register", body = body))
     }
 
-    suspend fun googleClientId(): String = parseGoogleClientId(http.send("/api/auth/google/config"))
+    override suspend fun googleClientId(): String =
+        parseGoogleClientId(http.send("/api/auth/google/config"))
 
-    suspend fun signInGoogle(credential: String): Session = parseSession(
+    override suspend fun signInGoogle(credential: String): Session = parseSession(
         http.send("/api/auth/google", body = JSONObject().put("credential", credential))
     )
 
-    suspend fun linkGoogle(token: String, credential: String) {
+    override suspend fun linkGoogle(token: String, credential: String) {
         http.send("/api/auth/google/link", token, JSONObject().put("credential", credential))
     }
 
-    suspend fun profile(token: String): Passenger = parsePassenger(http.send("/api/auth/me", token))
+    override suspend fun profile(token: String): Passenger =
+        parsePassenger(http.send("/api/auth/me", token))
 
-    suspend fun signOut(token: String) {
+    override suspend fun signOut(token: String) {
         http.send("/api/auth/logout", token, post = true)
     }
 
-    suspend fun trips(token: String): List<Ride> = parseRides(http.send("/api/me/trips", token))
+    override suspend fun trips(token: String): List<Ride> =
+        parseRides(http.send("/api/me/trips", token))
 
-    suspend fun requestRide(
+    override suspend fun requestRide(
         token: String,
         ride: RideRequest,
         key: String,

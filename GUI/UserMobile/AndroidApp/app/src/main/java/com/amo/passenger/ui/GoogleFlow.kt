@@ -4,6 +4,7 @@ import android.app.Activity
 import androidx.credentials.exceptions.ClearCredentialException
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
 import com.amo.passenger.application.AmoViewModel
 import com.amo.passenger.application.UiIssue
 import com.amo.passenger.data.ApiFailure
@@ -21,6 +22,8 @@ internal class GoogleFlow(activity: Activity, private val model: AmoViewModel) {
             onToken(login.request(clientId))
         } catch (_: GetCredentialCancellationException) {
             return
+        } catch (_: NoCredentialException) {
+            model.report(UiIssue.GOOGLE_FAILED)
         } catch (_: GetCredentialException) {
             model.report(UiIssue.GOOGLE_FAILED)
         } catch (_: ContractFailure) {

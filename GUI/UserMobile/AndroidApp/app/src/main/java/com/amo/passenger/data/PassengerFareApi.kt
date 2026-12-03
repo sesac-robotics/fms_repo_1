@@ -1,5 +1,6 @@
 package com.amo.passenger.data
 
+import com.amo.passenger.application.PassengerService
 import com.amo.passenger.domain.FareReceipt
 import com.amo.passenger.domain.FareTerms
 import com.amo.passenger.domain.InitialFare
@@ -9,8 +10,8 @@ import com.amo.passenger.domain.Stop
 import org.json.JSONObject
 
 /** Reads server-authoritative fare evidence and submits only passenger intents. */
-internal class PassengerFareApi(private val http: JsonHttp) {
-    suspend fun load(token: String, rideId: String): RideFares? {
+internal class PassengerFareApi(private val http: JsonHttp) : PassengerService.Fares {
+    override suspend fun load(token: String, rideId: String): RideFares? {
         val initial = unsupported {
             initial(http.send(path(rideId, "fare"), token))
         } ?: return null
@@ -20,17 +21,27 @@ internal class PassengerFareApi(private val http: JsonHttp) {
         return RideFares(rideId, initial, route)
     }
 
-    suspend fun quote(token: String, rideId: String): InitialFare? = unsupported {
+    override suspend fun quote(token: String, rideId: String): InitialFare? = unsupported {
         initial(http.send(path(rideId, "mock-quote"), token, JSONObject()))
     }
 
-    suspend fun prepay(token: String, rideId: String, quoteId: Long, key: String): InitialFare =
+    override suspend fun prepay(
+        token: String,
+        rideId: String,
+        quoteId: Long,
+        key: String
+    ): InitialFare =
         initial(http.send(path(rideId, "mock-prepayment"), token, payment(quoteId, key)))
 
-    suspend fun accept(token: String, rideId: String, quoteId: Long, key: String): RouteFare =
+    override suspend fun accept(
+        token: String,
+        rideId: String,
+        quoteId: Long,
+        key: String
+    ): RouteFare =
         route(http.send(path(rideId, "mock-change-accept"), token, payment(quoteId, key)))
 
-    suspend fun propose(token: String, rideId: String, stop: Stop): RouteFare = route(
+    override suspend fun propose(token: String, rideId: String, stop: Stop): RouteFare = route(
         http.send(
             path(rideId, "mock-change-propose"),
             token,

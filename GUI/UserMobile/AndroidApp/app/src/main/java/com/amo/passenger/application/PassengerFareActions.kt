@@ -1,6 +1,5 @@
 package com.amo.passenger.application
 
-import com.amo.passenger.data.PassengerFareApi
 import com.amo.passenger.domain.RideFares
 import com.amo.passenger.domain.Stop
 import java.util.UUID
@@ -9,7 +8,7 @@ import kotlinx.coroutines.flow.update
 
 /** Routes the local quote, replay-safe payment and destination intents from the ride screen. */
 internal class PassengerFareActions(
-    private val api: PassengerFareApi,
+    private val api: PassengerService.Fares,
     private val state: MutableStateFlow<AmoUiState>,
     private val perform: (suspend () -> Unit) -> Unit
 ) {

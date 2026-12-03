@@ -17,10 +17,10 @@ internal class TripFeed(
     private val loadTrips: suspend (String) -> List<Ride>,
     private val loadFare: suspend (String, String) -> RideFares?
 ) {
-    suspend fun follow() {
+    suspend fun follow(now: () -> Instant) {
         while (currentCoroutineContext().isActive) {
             delay(5_000)
-            poll(Instant.now())
+            poll(now())
         }
     }
 

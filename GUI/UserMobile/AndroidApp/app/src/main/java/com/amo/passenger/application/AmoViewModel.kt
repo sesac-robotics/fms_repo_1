@@ -2,8 +2,6 @@ package com.amo.passenger.application
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.amo.passenger.BuildConfig
-import com.amo.passenger.data.AmoApi
 import com.amo.passenger.data.ApiFailure
 import com.amo.passenger.data.ContractFailure
 import com.amo.passenger.data.RoleFailure
@@ -19,8 +17,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** Owns passenger UI state and coordinates use cases with the API. */
-internal class AmoViewModel : ViewModel() {
-    private val api = AmoApi(BuildConfig.API_BASE_URL)
+internal class AmoViewModel(private val api: PassengerService, private val now: () -> Instant) :
+    ViewModel() {
     private val mutable = MutableStateFlow(AmoUiState())
     val state = mutable.asStateFlow()
     val fares = PassengerFareActions(api.fares, mutable, ::perform)
@@ -84,7 +82,7 @@ internal class AmoViewModel : ViewModel() {
         }
     }
 
-    suspend fun followServerUpdates() = tracking.follow()
+    suspend fun followServerUpdates() = tracking.follow(now)
 
     fun report(issue: UiIssue) {
         mutable.update { it.copy(issue = issue) }
@@ -98,7 +96,7 @@ internal class AmoViewModel : ViewModel() {
             return report(UiIssue.INVALID_RIDE)
         }
         val request = RideRequest(pickup, destination)
-        val calledAt = Instant.now()
+        val calledAt = now()
         perform {
             val submission = pending.submissionFor(request, calledAt)
             val ride = api.requestRide(token, request, submission.key, submission.calledAt)
@@ -146,7 +144,7 @@ internal class AmoViewModel : ViewModel() {
     }
 
     private suspend fun accept(session: Session) {
-        if (session.hasExpired(Instant.now())) return report(UiIssue.EXPIRED)
+        if (session.hasExpired(now())) return report(UiIssue.EXPIRED)
         mutable.update { it.copy(session = session, screen = Screen.HOME) }
         loadTrips(session.token)
     }
@@ -159,7 +157,7 @@ internal class AmoViewModel : ViewModel() {
 
     private fun activeSession(): Session? {
         val session = mutable.value.session ?: return null
-        if (session.hasExpired(Instant.now())) {
+        if (session.hasExpired(now())) {
             expire()
             return null
         }

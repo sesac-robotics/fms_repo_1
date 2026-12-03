@@ -1,0 +1,107 @@
+{
+  "scope": "One clockwise outer lap returning to the starting point; MuJoCo wheel dynamics",
+  "scenario": {
+    "start_px": [
+      240.0,
+      46.0
+    ],
+    "start_heading_deg": 0.0,
+    "goal_px": [
+      240.0,
+      46.0
+    ],
+    "camera_only_initialisation": false
+  },
+  "truth_usage": "Only for evaluation and display during driving; initial scene placement is separate",
+  "route_map": "final_map_clockwise_visual_navigation",
+  "nodes": [
+    "amode_visual_sim_bridge",
+    "amode_visual_localizer",
+    "amode_visual_goal_controller",
+    "amode_visual_global_map"
+  ],
+  "namespace": "/visual_nav/pinky_1",
+  "video_frames": 999,
+  "duration_s": 83.25,
+  "simulation_s_per_video_s": 1.56,
+  "max_planned_progress_m": 8.003273186196566,
+  "atlas_reference_count": 64,
+  "road_network_lanes": [
+    "north",
+    "north_corner",
+    "east",
+    "east_corner",
+    "south",
+    "south_corner",
+    "west",
+    "west_corner"
+  ],
+  "body_off_road_frames": 0,
+  "goal_events": [
+    {
+      "time_s": 1.06,
+      "clicked_xy_m": [
+        0.5727422007758621,
+        2.1134076289361703
+      ],
+      "accepted": true,
+      "start_estimate_m_rad": [
+        0.5718268366330845,
+        2.1147896663035977,
+        -0.002319077749707414
+      ],
+      "goal_xy_m": [
+        0.5727422007758621,
+        2.1142857106638115
+      ],
+      "path_m": 8.019263729826545
+    }
+  ],
+  "missions": [
+    {
+      "mission": 1,
+      "arrived_elapsed_s": 129.0899999998921,
+      "route_length_m": 8.019263729826545,
+      "lanes": [
+        "north",
+        "north_corner",
+        "east",
+        "east_corner",
+        "south",
+        "south_corner",
+        "west",
+        "west_corner",
+        "north"
+      ],
+      "true_error_cm": 0.9044962043417769,
+      "estimated_error_cm": 1.6578121467385445
+    }
+  ],
+  "localisation_modes": {
+    "NO TRUSTED POSE": 2,
+    "CAMERA + WHEELS": 1,
+    "PAINT MAP + WHEELS": 857,
+    "PAINT LATERAL + WHEELS": 139
+  },
+  "control_states": {
+    "WAITING FOR MAP CLICK": 2,
+    "TRACKING CLICKED GOAL": 991,
+    "ARRIVED": 6
+  },
+  "fused_position_error_p95_cm": 1.3486076935878752,
+  "fused_heading_error_p95_deg": 0.44386730185500867,
+  "localisation_within_3cm_5deg_frames": 997,
+  "camera_block_stop_frames": 0,
+  "camera_block_stop_command_zero": false,
+  "lap": {
+    "clockwise_heading_change_deg": 361.1734778590511,
+    "start_to_stop_cm": 0.772161555406983,
+    "travel_distance_m": 7.970068164360768,
+    "planned_corners": [
+      "north_corner",
+      "east_corner",
+      "south_corner",
+      "west_corner"
+    ]
+  }
+}

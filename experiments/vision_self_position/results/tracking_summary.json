@@ -1,0 +1,136 @@
+{
+  "total": 1261,
+  "correct": 1259,
+  "incorrect": 0,
+  "withheld": 2,
+  "coverage_pct": 99.84139571768438,
+  "correct_of_all_pct": 99.84139571768438,
+  "correct_when_reported_pct": 100.0,
+  "position_error_cm": {
+    "p50": 0.6798932198486369,
+    "p95": 1.3517168820700134,
+    "p100": 1.7343511591437415
+  },
+  "heading_error_deg": {
+    "p50": 0.1343281421033953,
+    "p95": 0.48673703019015335,
+    "p100": 1.0194796625689413
+  },
+  "thresholds_of_all_pct": {
+    "1cm_5deg": 79.06423473433783,
+    "2cm_5deg": 99.84139571768438,
+    "3cm_5deg": 99.84139571768438,
+    "5cm_5deg": 99.84139571768438
+  },
+  "input": "Saved MuJoCo camera frames and synchronized wheel odometry, using the registered map atlas",
+  "atlas_references": 64,
+  "modes": {
+    "NO TRUSTED POSE": 2,
+    "CAMERA + WHEELS": 4,
+    "PAINT MAP + WHEELS": 1086,
+    "PAINT LATERAL + WHEELS": 140,
+    "WHEEL COAST": 29
+  },
+  "missions": {
+    "0": {
+      "total": 6,
+      "correct": 4,
+      "incorrect": 0,
+      "withheld": 2,
+      "coverage_pct": 66.66666666666667,
+      "correct_of_all_pct": 66.66666666666667,
+      "correct_when_reported_pct": 100.0,
+      "position_error_cm": {
+        "p50": 0.39920140278022526,
+        "p95": 0.6104801392836747,
+        "p100": 0.6254515410885183
+      },
+      "heading_error_deg": {
+        "p50": 0.1338187464535071,
+        "p95": 0.13381874645350755,
+        "p100": 0.1338187464535076
+      },
+      "thresholds_of_all_pct": {
+        "1cm_5deg": 66.66666666666667,
+        "2cm_5deg": 66.66666666666667,
+        "3cm_5deg": 66.66666666666667,
+        "5cm_5deg": 66.66666666666667
+      }
+    },
+    "1": {
+      "total": 503,
+      "correct": 503,
+      "incorrect": 0,
+      "withheld": 0,
+      "coverage_pct": 100.0,
+      "correct_of_all_pct": 100.0,
+      "correct_when_reported_pct": 100.0,
+      "position_error_cm": {
+        "p50": 0.6442504518593162,
+        "p95": 1.4772796220985225,
+        "p100": 1.656549552009064
+      },
+      "heading_error_deg": {
+        "p50": 0.10692512354380204,
+        "p95": 0.32547870246016775,
+        "p100": 0.44575658721037603
+      },
+      "thresholds_of_all_pct": {
+        "1cm_5deg": 81.70974155069582,
+        "2cm_5deg": 100.0,
+        "3cm_5deg": 100.0,
+        "5cm_5deg": 100.0
+      }
+    },
+    "2": {
+      "total": 483,
+      "correct": 483,
+      "incorrect": 0,
+      "withheld": 0,
+      "coverage_pct": 100.0,
+      "correct_of_all_pct": 100.0,
+      "correct_when_reported_pct": 100.0,
+      "position_error_cm": {
+        "p50": 0.6820298235034503,
+        "p95": 1.3506316616601721,
+        "p100": 1.7343511591437415
+      },
+      "heading_error_deg": {
+        "p50": 0.19597137674447312,
+        "p95": 0.5095037227675192,
+        "p100": 1.0194796625689413
+      },
+      "thresholds_of_all_pct": {
+        "1cm_5deg": 74.74120082815735,
+        "2cm_5deg": 100.0,
+        "3cm_5deg": 100.0,
+        "5cm_5deg": 100.0
+      }
+    },
+    "3": {
+      "total": 269,
+      "correct": 269,
+      "incorrect": 0,
+      "withheld": 0,
+      "coverage_pct": 100.0,
+      "correct_of_all_pct": 100.0,
+      "correct_when_reported_pct": 100.0,
+      "position_error_cm": {
+        "p50": 0.7285170571801843,
+        "p95": 1.2638985421197038,
+        "p100": 1.5199359477434884
+      },
+      "heading_error_deg": {
+        "p50": 0.25268695459226254,
+        "p95": 0.525992281111307,
+        "p100": 0.8804367362765928
+      },
+      "thresholds_of_all_pct": {
+        "1cm_5deg": 82.15613382899629,
+        "2cm_5deg": 100.0,
+        "3cm_5deg": 100.0,
+        "5cm_5deg": 100.0
+      }
+    }
+  }
+}

@@ -1,0 +1,212 @@
+{
+  "results": [
+    {
+      "name": "north_continuation",
+      "truth_evaluation_only": [
+        1.0709098671297075,
+        2.120284996810372,
+        0.08377580409572752
+      ]
+    },
+    {
+      "name": "north_corner",
+      "truth_evaluation_only": [
+        2.2648976229253597,
+        2.0218258593224188,
+        -0.9527269623695133
+      ]
+    },
+    {
+      "name": "east_2",
+      "truth_evaluation_only": [
+        2.3345707165371854,
+        1.5590561174307598,
+        -1.4870205226991684
+      ]
+    },
+    {
+      "name": "east_4",
+      "truth_evaluation_only": [
+        2.3225721442440648,
+        0.8695663226935286,
+        -1.6545721308906252
+      ]
+    },
+    {
+      "name": "east_corner",
+      "truth_evaluation_only": [
+        2.3070594492807377,
+        0.24407312788221489,
+        -1.954917301897416
+      ]
+    },
+    {
+      "name": "south_entry_2",
+      "truth_evaluation_only": [
+        1.1648044203312298,
+        0.11552309548274865,
+        3.057816849494065
+      ]
+    },
+    {
+      "name": "south_corner",
+      "truth_evaluation_only": [
+        0.2440731285084993,
+        0.13103579037363436,
+        2.7574716804953496
+      ]
+    },
+    {
+      "name": "west_entry_2",
+      "truth_evaluation_only": [
+        0.11552309575593527,
+        0.49284864095896336,
+        1.4870205226991684
+      ]
+    },
+    {
+      "name": "west_entry_4",
+      "truth_evaluation_only": [
+        0.10352452346281472,
+        0.9771173476123751,
+        1.6545721308906252
+      ]
+    },
+    {
+      "name": "west_corner",
+      "truth_evaluation_only": [
+        0.20198366116046504,
+        2.0506119033364167,
+        0.618069361965821
+      ]
+    },
+    {
+      "name": "center_southbound_entry",
+      "truth_evaluation_only": [
+        1.1155230965371876,
+        1.7459544440089183,
+        -1.4870205226991686
+      ]
+    },
+    {
+      "name": "northwest_exit",
+      "truth_evaluation_only": [
+        0.5857227872257587,
+        1.205999284090888,
+        3.057816849494065
+      ]
+    },
+    {
+      "name": "center_southbound",
+      "truth_evaluation_only": [
+        1.1155230965371876,
+        1.2371683628801329,
+        -1.4870205226991686
+      ]
+    },
+    {
+      "name": "center_southbound_3",
+      "truth_evaluation_only": [
+        1.1035245242440626,
+        0.3666751670924285,
+        -1.6545721308906252
+      ]
+    },
+    {
+      "name": "west_left_approach_corner",
+      "truth_evaluation_only": [
+        0.12873262291445986,
+        0.8819766533484472,
+        1.1866753516923496
+      ]
+    },
+    {
+      "name": "west_straight_approach_corner",
+      "truth_evaluation_only": [
+        0.1943899722593639,
+        0.7461526918354979,
+        0.6180693619658155
+      ]
+    },
+    {
+      "name": "west_right_approach_corner",
+      "truth_evaluation_only": [
+        0.12873262291445992,
+        0.4915004635411668,
+        1.186675351692348
+      ]
+    },
+    {
+      "name": "east_right_approach_corner",
+      "truth_evaluation_only": [
+        2.2437052677406366,
+        1.434799685380777,
+        -2.523523291623961
+      ]
+    },
+    {
+      "name": "east_straight_approach_corner",
+      "truth_evaluation_only": [
+        2.3093626170855397,
+        1.3275471523903122,
+        -1.954917301897456
+      ]
+    },
+    {
+      "name": "east_left_approach_corner",
+      "truth_evaluation_only": [
+        2.243705267740636,
+        1.0633711145884859,
+        -2.52352329162395
+      ]
+    },
+    {
+      "name": "west_left_to_north",
+      "truth_evaluation_only": [
+        1.1718032734900408,
+        1.0346796680595427,
+        0.5516725812859038
+      ]
+    },
+    {
+      "name": "west_right_to_south",
+      "truth_evaluation_only": [
+        1.0509145987175863,
+        0.529419550774171,
+        -0.9527269623694947
+      ]
+    },
+    {
+      "name": "east_straight_to_west",
+      "truth_evaluation_only": [
+        1.3051835749349296,
+        1.197389239667998,
+        -3.05000450845345
+      ]
+    },
+    {
+      "name": "south_to_northbound_entry",
+      "truth_evaluation_only": [
+        1.3586092126886633,
+        0.19438997179542142,
+        2.1888656912202853
+      ]
+    },
+    {
+      "name": "center_northbound",
+      "truth_evaluation_only": [
+        1.2940007148690624,
+        0.6090140542938003,
+        1.6545721308906252
+      ]
+    },
+    {
+      "name": "center_northbound_3",
+      "truth_evaluation_only": [
+        1.3059992871621875,
+        1.7569359403808031,
+        1.4870205226991686
+      ]
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+# Training-only reconstruction from the user-provided final diagram (1024 × 934).
+# Scale estimated from the two 80 cm / 336 px islands. Planning is disabled.
+schema_version: 1
+map_id: final_arrow_training_20261126
+layout:
+  version: final_diagram_manual_reconstruction_v1
+  width_m: 2.43809524
+  height_m: 2.22380952
+  size_is_estimated: true
+  reference_bounds_px: [0, 0, 1024, 934]
+  default_speed_limit: 40
+  lane_width_m: 0.19
+  spawn_points: [{at: [122, 44], yaw_deg: 0}]
+  facility_dimensions: {wall_height_m: 0.024, wall_thickness_m: 0.005}
+  training_islands:
+    - {rect_px: [88, 88, 424, 389], radii_px: [64, 64, 64, 64]}
+    - {rect_px: [587, 88, 936, 305], radii_px: [63, 126, 63, 63]}
+    - {rect_px: [88, 720, 424, 846], radii_px: [63, 63, 63, 63]}
+    - {rect_px: [587, 636, 936, 846], radii_px: [63, 63, 63, 63]}
+  training_yellow_lines:
+    - [[6, 6], [1018, 6], [1018, 928], [6, 928], [6, 6]]
+    - [[506, 157], [506, 389]]
+    - [[506, 636], [506, 846]]
+    - [[88, 470], [424, 470]]
+    - [[587, 554], [936, 554]]
+  training_dashed_lines:
+    - [[139, 554], [397, 554]]
+    - [[139, 638], [397, 638]]
+    - [[615, 386], [924, 386]]
+    - [[615, 470], [924, 470]]
+  stop_lines:
+    - {id: top, a: [402, 8], b: [402, 88]}
+    - {id: center_north_east, a: [510, 178], b: [587, 178]}
+    - {id: center_north_west, a: [424, 366], b: [505, 366]}
+    - {id: outside_east, a: [936, 241], b: [1016, 241]}
+    - {id: parking_west, a: [110, 389], b: [110, 468]}
+    - {id: left_internal, a: [401, 472], b: [401, 720]}
+    - {id: right_internal, a: [610, 305], b: [610, 552]}
+    - {id: right_lower, a: [914, 557], b: [914, 635]}
+    - {id: center_south_east, a: [509, 670], b: [587, 670]}
+    - {id: center_south_west, a: [424, 824], b: [503, 824]}
+    - {id: outside_west, a: [8, 741], b: [88, 741]}
+    - {id: bottom, a: [610, 846], b: [610, 926]}
+  crosswalks:
+    - {id: top_crossing, rect_px: [427, 91, 586, 151], direction: vertical_bars, count: 8}
+  arrows:
+    - {id: outside_north, at: [320, 41], direction: east, branches: [straight, right]}
+    - {id: outside_east, at: [978, 154], direction: south, branches: [straight, right]}
+    - {id: top_south, at: [468, 284], direction: south, branches: [straight, right]}
+    - {id: top_north, at: [538, 252], direction: north, branches: [right]}
+    - {id: upper_left_exit, at: [197, 438], direction: west, branches: [right]}
+    - {id: left_upper, at: [304, 519], direction: east, branches: [left]}
+    - {id: left_middle, at: [304, 596], direction: east, branches: [straight]}
+    - {id: left_lower, at: [304, 673], direction: east, branches: [right]}
+    - {id: right_upper, at: [699, 356], direction: west, branches: [right]}
+    - {id: right_middle, at: [699, 426], direction: west, branches: [straight]}
+    - {id: right_lower, at: [699, 501], direction: west, branches: [left]}
+    - {id: lower_right_exit, at: [819, 587], direction: east, branches: [right]}
+    - {id: lower_south, at: [470, 747], direction: south, branches: [right]}
+    - {id: lower_north, at: [540, 757], direction: north, branches: [straight, right]}
+    - {id: outside_south, at: [692, 893], direction: west, branches: [straight, right]}
+    - {id: outside_west, at: [41, 831], direction: north, branches: [straight, right]}
+network:
+  planning_ready: false
+  drivable_polygons_px: [[[6, 6], [1018, 6], [1018, 928], [6, 928]]]
+  nodes_px: {preview_a: [110, 43], preview_b: [260, 43]}
+  edges: [{id: preview_only, start: preview_a, end: preview_b, road: visual_reference, maneuver: follow}]

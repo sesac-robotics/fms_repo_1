@@ -1,0 +1,9 @@
+**
+!Dockerfile
+!requirements.txt
+!source/
+!source/localization_runtime.zip
+!src/
+!src/evaluate_localization_docker.py
+!fixtures/
+!fixtures/**

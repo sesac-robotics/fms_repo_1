@@ -1,0 +1,5 @@
+<mujoco>
+  <worldbody>
+    <camera name="map_preview" pos="1.21904762 1.11190476 3.34" xyaxes="1 0 0 0 1 0" fovy="38" />
+  </worldbody>
+</mujoco>

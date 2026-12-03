@@ -44,39 +44,39 @@ if it is still in use.
 
 ## Team laptop setup
 
-Use the HTTPS origin supplied by the presenter. If there is no OAuth-approved
-HTTPS hostname, run the Admin Web frontend locally from
-`Server/WebServer/AmoWebService/frontend/admin` using Node.js 24 and npm.
-Run `npm ci` once and keep the frontend terminal open.
+On Ubuntu 24.04 with Docker Engine, run the FMS and Admin desktop clients from
+the shared client image. Run the launcher in the local desktop session with
+`xauth` and `xdg-open` available. The clients use the presenter’s server and
+public CA certificate. Build the image from the repository root with the
+following command.
 
 ```bash
-export NODE_EXTRA_CA_CERTS=/absolute/path/to/classroom-ca.pem
-export AMO_STAFF_API_URL='https://<presenter-wifi-ip>:9444'
-npm run dev -- --port 5175 --strictPort
+bash docker/classroom-desktop.sh build
 ```
 
-Configure the existing Google Web OAuth client to allow
-`http://localhost:5175` for this workflow. Google excludes non-loopback IP
-addresses from allowed JavaScript origins. The local frontend sends API
-requests directly to the presenter over HTTPS. With an approved, trusted
-HTTPS hostname, use that origin for both Web and API and skip the local
-frontend. Register the exact browser origin with Google in either mode.
-
-From the PyQt application directory, start each app in its own terminal
-with the relevant settings. The following is the IP-only setup with the local browser development page.
+Set these values in each client terminal. Use the browser sign-in origin
+supplied by the presenter. The host browser must trust the CA for a private
+HTTPS origin. Run `fms` and `admin` in separate terminals.
 
 ```bash
-export AMO_FMS_API='https://<presenter-wifi-ip>:9443'
-export AMO_STAFF_SIGN_IN_URL=http://localhost:5175
-export AMO_ADMIN_TCP_HOST=<presenter-wifi-ip>
-export AMO_ADMIN_TCP_PORT=18489
+export AMO_SERVER_HOST='<presenter-hostname-or-wifi-ip>'
 export AMO_LAN_CA_FILE=/absolute/path/to/classroom-ca.pem
-export AMO_FMS_TCP_PORT=18487
-export AMO_SCENARIO_REVIEW=1
-uv run --locked amo-fms
-# In the other terminal, with the same environment:
-uv run --locked amo-admin
+export AMO_STAFF_SIGN_IN_URL='https://<approved-staff-hostname>:9444'
+bash docker/classroom-desktop.sh fms
+# In a separate terminal, set the three variables again and run:
+bash docker/classroom-desktop.sh admin
 ```
+
+For Google sign-in with an IP-only server, register `http://localhost:5175`
+as the browser origin with the existing Google OAuth client. In a third terminal
+with the server host and public CA file set, run `bash docker/classroom-desktop.sh login`.
+Set `AMO_STAFF_SIGN_IN_URL=http://localhost:5175` in both client terminals.
+The local login frontend sends API requests to the presenter over HTTPS on
+port 9444. The launcher opens the host browser and the desktop app receives
+the login callback through the host's loopback network.
+
+Set `AMO_SCENARIO_REVIEW=1` before starting a client when using the scenario
+review controls. Closing the application stops its client container.
 
 The FMS obtains the IF-03 hostname from the API origin. Qt verifies the TLS
 certificate before sending the staff bearer token. The local development defaults use plain TCP on IPv4 loopback. For an approved HTTPS staff hostname, set the staff sign-in origin to its port 9444 URL. Set `AMO_ADMIN_WEB_ENABLED=true` in the Main Control deployment to enable the management Web UI. The staff browser uses one session on its configured origin, with

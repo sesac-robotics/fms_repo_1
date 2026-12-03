@@ -2,6 +2,16 @@
 !maps/
 !maps/*.png
 !maps/*.svg
+!GUI/
+!GUI/MainControllerPC/
+!GUI/MainControllerPC/AMOAdmin/
+!GUI/MainControllerPC/AMOAdmin/pyproject.toml
+!GUI/MainControllerPC/AMOAdmin/requirements.txt
+!GUI/MainControllerPC/AMOAdmin/src/
+!GUI/MainControllerPC/AMOAdmin/src/amo_fms/
+!GUI/MainControllerPC/AMOAdmin/src/amo_fms/**
+!docker/
+!docker/open-desktop-browser.sh
 !Server/
 !Server/AMOMainServer/
 !Server/AMOMainServer/AmoDB/
@@ -33,6 +43,7 @@
 **/client_secret_*.json
 **/google-services.json
 **/.git
+**/__pycache__
 **/target
 **/build
 **/.vite

@@ -193,3 +193,10 @@ class Application(QMainWindow):
         self._api.cancel_login()
         self._timer.stop()
         super().closeEvent(event)
+
+
+def main() -> int:
+    """Launch the FMS from the console script or Python module."""
+    from .fms_entry import run
+
+    return run()

@@ -6,11 +6,10 @@ import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
 import com.amo.passenger.application.AmoViewModel
+import com.amo.passenger.application.PassengerFailure
+import com.amo.passenger.application.Rejection
 import com.amo.passenger.application.UiIssue
-import com.amo.passenger.data.ApiFailure
-import com.amo.passenger.data.ContractFailure
 import com.amo.passenger.data.GoogleLogin
-import java.io.IOException
 
 /** Connects the Android account chooser to the passenger sign-in use case. */
 internal class GoogleFlow(activity: Activity, private val model: AmoViewModel) {
@@ -26,11 +25,11 @@ internal class GoogleFlow(activity: Activity, private val model: AmoViewModel) {
             model.report(UiIssue.GOOGLE_FAILED)
         } catch (_: GetCredentialException) {
             model.report(UiIssue.GOOGLE_FAILED)
-        } catch (_: ContractFailure) {
+        } catch (_: PassengerFailure.InvalidResponse) {
             model.report(UiIssue.GOOGLE_UNAVAILABLE)
-        } catch (error: ApiFailure) {
+        } catch (error: PassengerFailure.Rejected) {
             model.report(
-                if (error.status in
+                if (error.reason in
                     disabledResponses
                 ) {
                     UiIssue.GOOGLE_UNAVAILABLE
@@ -38,7 +37,7 @@ internal class GoogleFlow(activity: Activity, private val model: AmoViewModel) {
                     UiIssue.SERVER
                 }
             )
-        } catch (_: IOException) {
+        } catch (_: PassengerFailure.Connection) {
             model.report(UiIssue.NETWORK)
         } catch (_: IllegalArgumentException) {
             model.report(UiIssue.GOOGLE_FAILED)
@@ -54,6 +53,7 @@ internal class GoogleFlow(activity: Activity, private val model: AmoViewModel) {
     }
 
     private companion object {
-        val disabledResponses = setOf(403, 404, 503)
+        val disabledResponses =
+            setOf(Rejection.FORBIDDEN, Rejection.NOT_FOUND, Rejection.UNAVAILABLE)
     }
 }

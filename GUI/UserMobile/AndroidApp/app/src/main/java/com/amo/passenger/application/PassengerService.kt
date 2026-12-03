@@ -10,7 +10,7 @@ import com.amo.passenger.domain.Session
 import com.amo.passenger.domain.Stop
 import java.time.Instant
 
-/** Server operations needed by the passenger workspace. Requests are cancellable. */
+/** Passenger operations that propagate cancellation and report service failures as [PassengerFailure]. */
 internal interface PassengerService {
     val fares: Fares
     suspend fun health()

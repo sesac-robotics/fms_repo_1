@@ -1,6 +1,6 @@
 package com.amo.passenger
 
-import com.amo.passenger.data.ContractFailure
+import com.amo.passenger.application.PassengerFailure
 import com.amo.passenger.data.readBoundedUtf8
 import java.io.ByteArrayInputStream
 import org.junit.Assert.assertEquals
@@ -14,7 +14,7 @@ class BoundedResponseTest {
         assertEquals(json, ByteArrayInputStream(body).readBoundedUtf8(body.size) {})
     }
 
-    @Test(expected = ContractFailure::class)
+    @Test(expected = PassengerFailure.InvalidResponse::class)
     fun rejectsMoreThanTheByteLimit() {
         ByteArrayInputStream(ByteArray(10_001)).readBoundedUtf8(10_000) {}
     }

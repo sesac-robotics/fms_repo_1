@@ -1,6 +1,8 @@
 package com.amo.passenger.data
 
+import com.amo.passenger.application.PassengerFailure
 import com.amo.passenger.application.PassengerService
+import com.amo.passenger.application.Rejection
 import com.amo.passenger.domain.FareReceipt
 import com.amo.passenger.domain.FareTerms
 import com.amo.passenger.domain.InitialFare
@@ -53,14 +55,14 @@ internal class PassengerFareApi(private val http: JsonHttp) : PassengerService.F
         JSONObject().put("quoteId", quoteId).put("key", key)
 
     private fun path(rideId: String, action: String): String {
-        if (rideId.toLongOrNull()?.let { it > 0 } != true) throw ContractFailure()
+        if (rideId.toLongOrNull()?.let { it > 0 } != true) throw PassengerFailure.InvalidResponse()
         return "/api/rides/$rideId/$action"
     }
 
     private suspend fun <T> unsupported(read: suspend () -> T): T? = try {
         read()
-    } catch (failure: ApiFailure) {
-        if (failure.status != 404) throw failure
+    } catch (failure: PassengerFailure.Rejected) {
+        if (failure.reason != Rejection.NOT_FOUND) throw failure
         null
     }
 
@@ -83,8 +85,10 @@ internal class PassengerFareApi(private val http: JsonHttp) : PassengerService.F
         val json = JSONObject(payload)
         RouteFare(
             terms(json.getJSONObject("quote")),
-            Stop.parse(json.getString("proposedDestination")) ?: throw ContractFailure(),
-            Stop.parse(json.getString("effectiveDestination")) ?: throw ContractFailure(),
+            Stop.parse(json.getString("proposedDestination"))
+                ?: throw PassengerFailure.InvalidResponse(),
+            Stop.parse(json.getString("effectiveDestination"))
+                ?: throw PassengerFailure.InvalidResponse(),
             json.getString("status"),
             json.getLong("deltaMinor"),
             json.getString("paymentStatus")

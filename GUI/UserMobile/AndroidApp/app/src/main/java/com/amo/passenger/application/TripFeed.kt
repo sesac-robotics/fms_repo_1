@@ -1,9 +1,7 @@
 package com.amo.passenger.application
 
-import com.amo.passenger.data.ApiFailure
 import com.amo.passenger.domain.Ride
 import com.amo.passenger.domain.RideFares
-import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -45,9 +43,9 @@ internal class TripFeed(
                     current
                 }
             }
-        } catch (failure: ApiFailure) {
-            if (failure.status == 401) expire(snapshot)
-        } catch (_: IOException) {
+        } catch (failure: PassengerFailure.Rejected) {
+            if (failure.reason == Rejection.UNAUTHENTICATED) expire(snapshot)
+        } catch (_: PassengerFailure) {
             state.update { current ->
                 if (current.canApplyPoll(snapshot)) current.copy(online = false) else current
             }

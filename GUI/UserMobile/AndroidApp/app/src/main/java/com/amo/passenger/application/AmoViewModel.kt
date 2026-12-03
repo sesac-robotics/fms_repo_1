@@ -2,13 +2,9 @@ package com.amo.passenger.application
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.amo.passenger.data.ApiFailure
-import com.amo.passenger.data.ContractFailure
-import com.amo.passenger.data.RoleFailure
 import com.amo.passenger.domain.RideRequest
 import com.amo.passenger.domain.Session
 import com.amo.passenger.domain.Stop
-import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,7 +26,7 @@ internal class AmoViewModel(private val api: PassengerService, private val now: 
             try {
                 api.health()
                 mutable.update { it.copy(online = true) }
-            } catch (_: IOException) {
+            } catch (_: PassengerFailure) {
                 mutable.update { it.copy(online = false) }
             }
         }
@@ -179,14 +175,14 @@ internal class AmoViewModel(private val api: PassengerService, private val now: 
                 mutable.update { it.copy(online = true) }
             } catch (error: CancellationException) {
                 throw error
-            } catch (error: ApiFailure) {
-                val issue = httpIssue(error, mutable.value)
+            } catch (error: PassengerFailure.Rejected) {
+                val issue = rejectionIssue(error, mutable.value)
                 if (issue == UiIssue.EXPIRED) expire() else report(issue)
-            } catch (_: RoleFailure) {
+            } catch (_: PassengerFailure.WrongRole) {
                 report(UiIssue.NOT_ALLOWED)
-            } catch (_: ContractFailure) {
+            } catch (_: PassengerFailure.InvalidResponse) {
                 report(UiIssue.SERVER)
-            } catch (_: IOException) {
+            } catch (_: PassengerFailure.Connection) {
                 mutable.update { it.copy(online = false, issue = UiIssue.NETWORK) }
             } finally {
                 mutable.update { it.copy(busy = false) }

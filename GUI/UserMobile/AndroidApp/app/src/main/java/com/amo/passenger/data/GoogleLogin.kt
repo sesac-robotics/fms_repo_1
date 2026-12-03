@@ -5,6 +5,7 @@ import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
+import com.amo.passenger.application.PassengerFailure
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 
@@ -20,7 +21,7 @@ internal class GoogleLogin(private val activity: Activity) {
             credential !is CustomCredential ||
             credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
         ) {
-            throw ContractFailure()
+            throw PassengerFailure.InvalidResponse()
         }
         return GoogleIdTokenCredential.createFrom(credential.data).idToken
     }

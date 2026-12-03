@@ -12,6 +12,19 @@
 - **Web 게이트웨이**는 HTTP 요청을 받아 IF-02를 통해 관제 서버에 전달합니다. **Admin(Web)**은 선택형 보조 화면입니다. Main Control의 관리자 HTTPS 접점에서 기본 관리자 앱과 같은 업무 기능과 권한을 사용합니다. [Web 게이트웨이](Server/WebServer/AmoWebService/backend) · [Admin(Web)](Server/WebServer/AmoWebService/frontend/admin)
 - **공용 지도**에는 확정 도로 배치, v0.2 이력·재생용 지도와 로고가 있습니다. **통합 모의 시험**은 편도 운행부터 취소·경로 변경, 렌트·Cargo·분실물까지 확인합니다. [공용 지도](maps) · [모의 시험](tests/integration/README.md)
 
+## 핑키프로 연결 식별자
+
+관제 DB의 `pinky_vehicle_identity`는 등록된 FMS 차량 번호에 실물 본체 번호, 호스트명, ROS 도메인을 연결합니다. 배포별 접속 주소와 SSH 설정은 저장소 밖에서 관리합니다.
+
+| FMS 차량 | 본체 번호 | 호스트명 | ROS 도메인 |
+| --- | --- | --- | --- |
+| PINKY-01 | PP_26141 | pinky-de7b | 30 |
+| PINKY-02 | PP_26137 | pinky-e039 | 31 |
+| PINKY-03 | PP_26142 | pinky-e086 | 32 |
+| PINKY-04 | PP_26135 | pinky-e10b | 33 |
+
+Vision은 차량별로 해당 ROS 도메인과 FMS 차량 번호를 지정합니다. 로봇 ID는 실제 송신 토픽과 일치해야 합니다. 신호등은 공유 설비 도메인 16을 사용합니다. [Discord 배정 공지](https://discord.com/channels/1570690544726704209/1572068791091859577/1577228279243612293)
+
 ## 개발 환경에서 실행하기
 
 서버 두 개를 빌드하려면 JDK 21과 Maven이 필요합니다. 데모를 시작하기 전에 비어 있는 **개발용 PostgreSQL**을 준비하세요. 아래 예제는 각 단계에서 별도 터미널을 열고 저장소 루트에서 시작하는 방식입니다.

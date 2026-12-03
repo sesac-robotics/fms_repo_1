@@ -12,8 +12,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import dev.amo.ApiError;
-import dev.amo.auth.DesktopCodeRepository.Source;
+import dev.amo.auth.DesktopCodes.Source;
 import dev.amo.auth.Identity.Access;
 import dev.amo.auth.Identity.Account;
 import dev.amo.auth.Identity.Member;
@@ -26,7 +25,6 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.springframework.security.oauth2.jwt.Jwt;
 
 class DesktopAuthServiceTest {
   // RFC 7636 Appendix B, S256 example.
@@ -41,9 +39,9 @@ class DesktopAuthServiceTest {
           null,
           null);
 
-  private final DesktopCodeRepository codes = mock(DesktopCodeRepository.class);
-  private final AccountRepository accounts = mock(AccountRepository.class);
-  private final SessionRepository sessions = mock(SessionRepository.class);
+  private final DesktopCodes codes = mock(DesktopCodes.class);
+  private final AuthAccounts accounts = mock(AuthAccounts.class);
+  private final AuthSessions sessions = mock(AuthSessions.class);
   private final AmoJwt jwt = mock(AmoJwt.class);
   private final DesktopAuthService desktop = new DesktopAuthService(codes, accounts, sessions, jwt);
 
@@ -54,15 +52,9 @@ class DesktopAuthServiceTest {
 
   @Test
   void persistsOnlyTheRandomCodesDigest() throws Exception {
-    var browser =
-        Jwt.withTokenValue("browser")
-            .header("alg", "HS256")
-            .claim("jti", SOURCE.sessionId().toString())
-            .subject(Long.toString(SOURCE.accountId()))
-            .build();
     when(codes.create(any(byte[].class), eq(PORT), eq(CHALLENGE), eq(SOURCE))).thenReturn(true);
 
-    String code = desktop.authorize(browser, PORT, CHALLENGE);
+    String code = desktop.authorize(SOURCE, PORT, CHALLENGE);
 
     assertTrue(code.matches("[A-Za-z0-9_-]{43}"));
     var digest = ArgumentCaptor.forClass(byte[].class);
@@ -84,7 +76,9 @@ class DesktopAuthServiceTest {
     assertEquals(access, desktop.exchange(PORT, CODE, VERIFIER));
     assertEquals(
         "DESKTOP_CODE_INVALID",
-        assertThrows(ApiError.class, () -> desktop.exchange(PORT, CODE, VERIFIER)).code());
+        assertThrows(AuthFailure.class, () -> desktop.exchange(PORT, CODE, VERIFIER))
+            .reason()
+            .name());
 
     var order = inOrder(codes, accounts, sessions, jwt);
     order.verify(codes).find(any(byte[].class), eq(PORT), eq(CHALLENGE));
@@ -102,7 +96,9 @@ class DesktopAuthServiceTest {
 
     assertEquals(
         "DESKTOP_CODE_INVALID",
-        assertThrows(ApiError.class, () -> desktop.exchange(PORT, CODE, VERIFIER)).code());
+        assertThrows(AuthFailure.class, () -> desktop.exchange(PORT, CODE, VERIFIER))
+            .reason()
+            .name());
     verifyNoInteractions(jwt);
   }
 }

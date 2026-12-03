@@ -1,15 +1,13 @@
 package dev.amo.auth;
 
-import dev.amo.ApiError;
-import dev.amo.auth.DesktopCodeRepository.Source;
+import dev.amo.auth.AuthFailure.Reason;
+import dev.amo.auth.DesktopCodes.Source;
 import dev.amo.auth.Identity.Access;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.Base64;
-import org.springframework.http.HttpStatus;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,36 +16,33 @@ import org.springframework.transaction.annotation.Transactional;
 class DesktopAuthService {
   private static final Base64.Encoder BASE64_URL = Base64.getUrlEncoder().withoutPadding();
 
-  private final DesktopCodeRepository codes;
-  private final AccountRepository accounts;
-  private final SessionRepository sessions;
+  private final DesktopCodes codes;
+  private final AuthAccounts accounts;
+  private final AuthSessions sessions;
   private final AmoJwt jwt;
   private final SecureRandom random = new SecureRandom();
 
-  DesktopAuthService(
-      DesktopCodeRepository codes,
-      AccountRepository accounts,
-      SessionRepository sessions,
-      AmoJwt jwt) {
+  DesktopAuthService(DesktopCodes codes, AuthAccounts accounts, AuthSessions sessions, AmoJwt jwt) {
     this.codes = codes;
     this.accounts = accounts;
     this.sessions = sessions;
     this.jwt = jwt;
   }
 
+  /** Issues a single-use code for a live staff session, loopback port and S256 challenge. */
   @Transactional
-  public String authorize(Jwt browser, int port, String challenge) {
-    var source = new Source(AmoJwt.sessionId(browser), Long.parseLong(browser.getSubject()));
+  public String authorize(Source source, int port, String challenge) {
     byte[] entropy = new byte[32];
     random.nextBytes(entropy);
     String code = BASE64_URL.encodeToString(entropy);
     codes.deleteExpired();
     if (!codes.create(digest(code), port, challenge, source)) {
-      throw new ApiError(HttpStatus.UNAUTHORIZED, "SESSION_INACTIVE");
+      throw new AuthFailure(Reason.SESSION_INACTIVE);
     }
     return code;
   }
 
+  /** Consumes the code and issues an independent native session for the same active account. */
   @Transactional
   public Access exchange(int port, String code, String verifier) {
     byte[] digest = digest(code);
@@ -75,7 +70,7 @@ class DesktopAuthService {
     }
   }
 
-  private static ApiError invalidCode() {
-    return new ApiError(HttpStatus.UNAUTHORIZED, "DESKTOP_CODE_INVALID");
+  private static AuthFailure invalidCode() {
+    return new AuthFailure(Reason.DESKTOP_CODE_INVALID);
   }
 }

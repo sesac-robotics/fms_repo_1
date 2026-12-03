@@ -17,6 +17,9 @@ services:
       AMO_DB_USER: ${AMO_DB_USER:?Set the external test database user}
       AMO_WEB_TCP_PORT: ${AMO_WEB_TCP_PORT:-18086}
       AMO_FMS_TCP_PORT: ${AMO_FMS_TCP_PORT:-18087}
+      AMO_ADMIN_TCP_BACKEND_PORT: ${AMO_ADMIN_TCP_BACKEND_PORT:-18089}
+      AMO_STAFF_HTTP_PORT: ${AMO_STAFF_HTTP_PORT:-18090}
+      AMO_ADMIN_WEB_ENABLED: ${AMO_ADMIN_WEB_ENABLED:-false}
       AMO_GOOGLE_CLIENT_ID: ${AMO_GOOGLE_CLIENT_ID:-}
       AMO_GOOGLE_ALLOWED_AUDIENCES: ${AMO_GOOGLE_ALLOWED_AUDIENCES:-}
       # Fixed loopback HTTP port for the SignalKit ROS 2 bridge.
@@ -43,17 +46,6 @@ services:
       AMO_WEB_TCP_PORT: ${AMO_WEB_TCP_PORT:-18086}
     depends_on:
       - main-control
-  admin-web:
-    <<: *local-service
-    build:
-      context: .
-      dockerfile: docker/Dockerfile
-      target: admin-web
-    depends_on:
-      - gateway
-    environment:
-      AMO_API_URL: http://127.0.0.1:${AMO_GATEWAY_PORT:-18085}
-    command: ["npm", "run", "dev", "--", "--port", "${AMO_ADMIN_WEB_PORT:-5175}", "--strictPort"]
 
 secrets:
   postgres_password:

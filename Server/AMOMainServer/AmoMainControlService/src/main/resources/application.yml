@@ -25,3 +25,8 @@ amo:
   tcp:
     web-port: ${AMO_WEB_TCP_PORT:18086}
     admin-port: ${AMO_FMS_TCP_PORT:18087}
+  staff:
+    tcp-port: ${AMO_ADMIN_TCP_BACKEND_PORT:18089}
+    http-port: ${AMO_STAFF_HTTP_PORT:18090}
+    browser-root: ${AMO_STAFF_BROWSER_ROOT:../../WebServer/AmoWebService/frontend/admin/dist}
+    web-enabled: ${AMO_ADMIN_WEB_ENABLED:false}

@@ -36,11 +36,11 @@ class AdminApplication(QMainWindow):
     """Own an independent staff session and pull operational views on demand."""
 
     def __init__(self, config: Config, prefs: Preferences) -> None:
-        """Create the Web-only desktop window and its browser login bridge."""
+        """Create the native TCP staff application with browser authorization support."""
         super().__init__()
         self._config = config
         self._prefs = prefs
-        self._api = StaffApi(config.endpoint, self)
+        self._api = StaffApi(config.endpoint, self, tcp=config.admin_tcp)
         self._browser = DesktopSignIn(config.admin_web, self)
         self._operator: Operator | None = None
         self._login: LoginPage | None = None
@@ -70,8 +70,9 @@ class AdminApplication(QMainWindow):
         self.setStyleSheet(stylesheet(palette(self._prefs.theme)))
         if self._operator is None:
             self._workspace = None
-            self._login = LoginPage(self.text, self._config, self._prefs)
+            self._login = LoginPage(self.text, self._config, self._prefs, native=True)
             self._login.login_requested.connect(self._sign_in)
+            self._login.credentials_entered.connect(self._sign_in_native)
             self._login.cancel_requested.connect(self._cancel_sign_in)
             self._login.preference_changed.connect(self._change_preference)
             self.setCentralWidget(self._login)
@@ -142,6 +143,10 @@ class AdminApplication(QMainWindow):
     def _sign_in(self) -> None:
         self._tell_login('browser_wait', pending=True)
         self._browser.start(self.text('admin_browser_return'))
+
+    def _sign_in_native(self, email: str, password: str) -> None:
+        self._tell_login('working', pending=True)
+        self._api.login(email, password)
 
     def _redeem(self, port: int, code: str, verifier: str) -> None:
         self._tell_login('working', pending=True)

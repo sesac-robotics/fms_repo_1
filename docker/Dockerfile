@@ -16,9 +16,6 @@ WORKDIR /app
 USER 10001:10001
 ENTRYPOINT ["java", "-jar", "/app/service.jar"]
 
-FROM java-runtime AS main-control
-COPY --from=main-build /build/Server/AMOMainServer/AmoMainControlService/target/amo-main-control-0.1.0-SNAPSHOT.jar /app/service.jar
-
 FROM java-runtime AS gateway
 COPY --from=gateway-build /build/Server/WebServer/AmoWebService/backend/target/amo-web-service-0.1.0-SNAPSHOT.jar /app/service.jar
 
@@ -32,3 +29,8 @@ COPY --chown=node:node Server/WebServer/AmoWebService/frontend/admin/ ./
 COPY --chown=node:node maps/ /maps/
 RUN npm test && npm run build
 CMD ["npm", "run", "dev", "--", "--strictPort"]
+
+FROM java-runtime AS main-control
+COPY --from=main-build /build/Server/AMOMainServer/AmoMainControlService/target/amo-main-control-0.1.0-SNAPSHOT.jar /app/service.jar
+COPY --from=admin-web /app/dist /app/staff-browser
+ENV AMO_STAFF_BROWSER_ROOT=/app/staff-browser

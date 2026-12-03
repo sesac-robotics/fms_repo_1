@@ -1,6 +1,7 @@
 package dev.amo.web;
 
 import dev.amo.ApiError;
+import dev.amo.auth.AuthFailure;
 import dev.amo.fares.application.FareFailure;
 import dev.amo.maincontrol.MainControlFailure;
 import dev.amo.replay.application.TripReplayService.ReplayFailure;
@@ -18,6 +19,28 @@ class ApiExceptionHandler {
   @ExceptionHandler(ApiError.class)
   ResponseEntity<ErrorBody> known(ApiError failure) {
     return ResponseEntity.status(failure.status()).body(new ErrorBody(failure.code()));
+  }
+
+  @ExceptionHandler(AuthFailure.class)
+  ResponseEntity<ErrorBody> authRejected(AuthFailure failure) {
+    var status =
+        switch (failure.reason()) {
+          case INVALID_CREDENTIALS,
+              INVALID_GOOGLE_IDENTITY,
+              DESKTOP_CODE_INVALID,
+              SESSION_INACTIVE ->
+              HttpStatus.UNAUTHORIZED;
+          case STAFF_ACCOUNT_REQUIRED, PASSENGER_REQUIRED, ACCOUNT_PENDING, ACCOUNT_SUSPENDED ->
+              HttpStatus.FORBIDDEN;
+          case SIGN_IN_AND_LINK_GOOGLE,
+              GOOGLE_EMAIL_MISMATCH,
+              GOOGLE_ALREADY_LINKED,
+              EMAIL_IN_USE ->
+              HttpStatus.CONFLICT;
+          case INVALID_NAME, INVALID_PASSWORD_LENGTH -> HttpStatus.BAD_REQUEST;
+          case GOOGLE_LOGIN_NOT_CONFIGURED -> HttpStatus.SERVICE_UNAVAILABLE;
+        };
+    return ResponseEntity.status(status).body(new ErrorBody(failure.reason().name()));
   }
 
   @ExceptionHandler(MainControlFailure.class)

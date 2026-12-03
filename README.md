@@ -6,10 +6,10 @@
 
 기본 앱은 **FMS(PyQt)**, **Admin(PyQt)**, **사용자 앱(Android)**입니다. **Admin(Web)**은 비공식 보조 앱입니다. Admin(PyQt) 기능을 추가하거나 변경할 때 Admin(Web)에도 같은 동작을 반영하고 두 앱에서 각각 검증합니다.
 
-- **AMO FMS(PyQt)**는 관제 서버에서 차량·호출·이벤트의 최신 기록을 IF-03 TCP로 읽습니다. **AMO Admin(PyQt)**은 별도 프로세스에서 Web 게이트웨이의 HTTP API로 운영 이력과 관리 화면을 엽니다. [PyQt 안내](GUI/MainControllerPC/AMOAdmin/README.md)
-- **사용자 앱(Android)**은 승객이 한국어·영어·중국어로 로그인하고, 편도 호출을 요청하고, 본인 이력을 보는 앱입니다. SW 도면의 승객 접점은 Web Browser로 표시되며, Android의 운영 연결 계약은 팀에서 정합니다. [Android 안내](GUI/UserMobile/AndroidApp/README.md)
+- **AMO FMS(PyQt)**는 관제 서버에서 차량·호출·이벤트의 최신 기록을 IF-03 TCP로 읽습니다. **AMO Admin(PyQt)**은 별도 프로세스에서 Main Control의 관리자 TCP 접점에 직접 연결합니다. [PyQt 안내](GUI/MainControllerPC/AMOAdmin/README.md)
+- **사용자 앱(Android)**은 승객이 한국어·영어·중국어로 로그인하고, 편도 호출을 요청하고, 본인 이력을 보는 앱입니다. SW 도면의 승객 접점은 User Mobile의 User App이며, 앱 요청은 Amo Web Service를 거칩니다. [Android 안내](GUI/UserMobile/AndroidApp/README.md)
 - **관제 서버**는 회원·권한, 호출 접수, 운영 조회를 처리합니다. 이 서버에서만 PostgreSQL에 접근합니다. Flyway는 번호가 붙은 SQL을 순서대로 실행해 DB 구조를 준비합니다. [관제 서버](Server/AMOMainServer/AmoMainControlService) · [DB 변경 파일](Server/AMOMainServer/AmoDB/migrations)
-- **Web 게이트웨이**는 HTTP 요청을 받아 IF-02를 통해 관제 서버에 전달합니다. **Admin(Web)**은 Vue로 구현한 관리자 화면이며 운영 상태, 운행 이력, 시험 결과를 보여 줍니다. [Web 게이트웨이](Server/WebServer/AmoWebService/backend) · [Admin(Web)](Server/WebServer/AmoWebService/frontend/admin)
+- **Web 게이트웨이**는 HTTP 요청을 받아 IF-02를 통해 관제 서버에 전달합니다. **Admin(Web)**은 선택형 보조 화면입니다. Main Control의 관리자 HTTPS 접점에서 기본 관리자 앱과 같은 업무 기능과 권한을 사용합니다. [Web 게이트웨이](Server/WebServer/AmoWebService/backend) · [Admin(Web)](Server/WebServer/AmoWebService/frontend/admin)
 - **공용 지도**에는 확정 도로 배치, v0.2 이력·재생용 지도와 로고가 있습니다. **통합 모의 시험**은 편도 운행부터 취소·경로 변경, 렌트·Cargo·분실물까지 확인합니다. [공용 지도](maps) · [모의 시험](tests/integration/README.md)
 
 ## 개발 환경에서 실행하기
@@ -34,16 +34,17 @@ mvn spotless:check verify
 java -jar target/amo-web-service-0.1.0-SNAPSHOT.jar
 ```
 
-### 3. 기존 관리자 Web과 브라우저 로그인
+### 3. 직원 브라우저 로그인과 선택형 Admin Web
 
 ```sh
 cd Server/WebServer/AmoWebService/frontend/admin
 npm ci
 npm run check && npm test && npm run build
-npm run dev -- --port 5175
 ```
 
-게이트웨이의 기본 HTTP 포트는 `18085`입니다. 관제 서버의 개발용 IF-02와 IF-03은 `demo` 설정에서 각각 `18086`, `18087`로 열립니다. 가상 계정은 `DemoAccounts.java`에 있습니다. Google 로그인과 계정 연결에는 서버 설정과 OAuth 등록이 필요합니다. [PyQt 실행 방법](GUI/MainControllerPC/AMOAdmin/README.md) · [Android 실행 방법](GUI/UserMobile/AndroidApp/README.md)
+Main Control은 기본 `http://127.0.0.1:18090/desktop-sign-in`에서 직원용 브라우저 로그인을 제공합니다. 다른 폴더에 빌드했다면 Main Control에 `AMO_STAFF_BROWSER_ROOT`로 빌드 결과 위치를 지정합니다. `AMO_ADMIN_WEB_ENABLED=true`로 Main Control을 시작하면 같은 주소의 `/`에서 선택형 Admin Web이 열립니다. 기본 Admin 앱은 `127.0.0.1:18089`에 TCP로 직접 연결합니다.
+
+Web Service의 개발 HTTP 주소는 `http://127.0.0.1:18085`입니다. Web Service와 FMS의 개발용 Main Control TCP 포트는 각각 18086, 18087입니다. 가상 계정은 `DemoAccounts.java`에서 정의합니다. [PyQt 실행 방법](GUI/MainControllerPC/AMOAdmin/README.md) · [Android 실행 방법](GUI/UserMobile/AndroidApp/README.md)
 
 ## Ubuntu에서 Docker Compose로 실행하기
 
@@ -63,11 +64,11 @@ docker compose exec gateway java -version
 docker compose down
 ```
 
-기본 프로필은 `demo`입니다. IF-02 18086과 IF-03 18087의 기존 루프백 연결을 유지하기 위해 Linux 호스트 네트워크를 사용합니다. 게이트웨이는 18085, Web은 5175에서 호스트의 루프백으로 열립니다. 기존 직접 실행과 병행할 때는 `AMO_GATEWAY_PORT`, `AMO_WEB_TCP_PORT`, `AMO_FMS_TCP_PORT`, `AMO_ADMIN_WEB_PORT`로 빈 포트를 지정하고 클라이언트 접속 주소도 맞춥니다. PostgreSQL 데이터는 외부 DB에 남습니다.
+기본 프로필은 `demo`입니다. 개발용 TCP와 직원 브라우저 접점은 Linux 호스트의 루프백에서 열립니다. 포트는 `AMO_GATEWAY_PORT`, `AMO_WEB_TCP_PORT`, `AMO_FMS_TCP_PORT`, `AMO_ADMIN_TCP_BACKEND_PORT`, `AMO_STAFF_HTTP_PORT`로 조정합니다. PostgreSQL 데이터는 지정한 외부 DB에 남습니다.
 
 FMS와 Admin PyQt는 호스트에서, Android는 기기 또는 에뮬레이터에서 실행합니다. 강의의 X11 권한 변경, 이미지 레지스트리 푸시, 실차 ROS 2 통신은 이 실행 구성의 범위 밖입니다. [PyQt 실행 안내](GUI/MainControllerPC/AMOAdmin/README.md) · [Android 실행 안내](GUI/UserMobile/AndroidApp/README.md)
 
-Google 로그인을 쓰려면 Git에서 제외되는 `.env`에 Google Cloud의 Web 클라이언트 ID를 `AMO_GOOGLE_CLIENT_ID`로 넣습니다. Android도 검수한다면 등록된 Android 클라이언트 ID를 `AMO_GOOGLE_ALLOWED_AUDIENCES`에 넣습니다. 여러 서명은 등록한 ID를 쉼표로 구분합니다. Google Cloud의 Web 클라이언트에 실제 Vue 접속 주소를 JavaScript 원본으로 등록하고, 변경 후 `docker compose up -d main-control`을 실행합니다. 브라우저 기반 로그인을 쓰는 PyQt와 관리자 Web은 승인된 AMO 운영 계정에 같은 이메일의 Google 계정이 연결되어 있어야 합니다.
+Google 로그인을 쓰려면 Git에서 제외되는 `.env`에 Google Cloud의 Web 클라이언트 ID를 `AMO_GOOGLE_CLIENT_ID`로 넣습니다. Android도 검수한다면 등록된 Android 클라이언트 ID를 `AMO_GOOGLE_ALLOWED_AUDIENCES`에 넣습니다. 여러 서명은 등록한 ID를 쉼표로 구분합니다. Google Cloud의 Web 클라이언트에 실제 직원 브라우저 주소를 JavaScript 원본으로 등록하고, 변경 후 `docker compose up -d main-control`을 실행합니다. 브라우저 기반 로그인을 쓰는 PyQt와 관리자 Web은 승인된 AMO 운영 계정에 같은 이메일의 Google 계정이 연결되어 있어야 합니다.
 
 Android에서 Google로 로그인한 승객에게 운영자 권한도 부여하려면 관리자가 **회원·권한**에서 승객의 이메일을 검색한 뒤 **Google 운영자 추가**를 선택합니다. 승객 계정과 운행 이력은 유지됩니다. 같은 Google 계정으로 Android에 로그인하면 승객 세션이, 관리자 Web이나 PyQt의 브라우저 로그인으로 접속하면 별도로 승인된 운영자 세션이 발급됩니다.
 
@@ -75,7 +76,7 @@ Android에서 Google로 로그인한 승객에게 운영자 권한도 부여하�
 
 ## 같은 Wi-Fi에서 공용 서버에 직접 연결하기
 
-진행자 노트북에서 기존 AMO 서버와 PostgreSQL을 실행하고, 강의실 접속용 HTTPS 및 IF-03 TLS 포트를 엽니다. 팀원은 각 노트북의 FMS·Admin과 Android 앱에서 공용 서버에 연결합니다. [진행자 설정, 팀원 실행 및 Google 로그인 DB 저장 항목](docker/classroom-lan.md)
+진행자 노트북에서 기존 AMO 서버와 PostgreSQL을 실행하고, 강의실 접속용 모바일·직원 HTTPS와 FMS·Admin TCP용 TLS 포트를 엽니다. 팀원은 각 노트북의 FMS·Admin과 Android 앱에서 공용 서버에 연결합니다. [진행자 설정, 팀원 실행 및 Google 로그인 DB 저장 항목](docker/classroom-lan.md)
 
 ## 데모로 어디까지 확인할 수 있나요?
 
@@ -114,13 +115,7 @@ Android에서 Google로 로그인한 승객에게 운영자 권한도 부여하�
 
 ## 개발 표준 검사
 
-포매터가 만든 줄바꿈을 기준으로 직접 쓴 구현·시험 소스의 물리적 줄을 셉니다. 빈 줄과 주석을 포함해 파일당 200줄까지 허용합니다. 승인된 예외는 없습니다. 단, 외부에서 받은 Gradle Wrapper와 도구가 만든 잠금 파일·빌드 결과, 지도 이미지 같은 정적 자산은 직접 작성한 소스가 아닙니다. [모듈화와 200줄 기준](https://k8c1.atlassian.net/wiki/spaces/K8C1sesac/pages/4653058) · [공통 개발 표준 및 기술별 기준](https://k8c1.atlassian.net/wiki/spaces/K8C1sesac/pages/4358173)
-
-각 기술의 포맷을 검사한 뒤 저장소 루트에서 줄 수를 확인합니다.
-
-```sh
-python3 tests/integration/check_source_lines.py
-```
+모듈은 책임과 공개 계약을 기준으로 나눕니다. 다음 언어별 포맷·빌드·테스트 검사를 실행합니다. [설계·코딩 표준](https://k8c1.atlassian.net/wiki/spaces/K8C1sesac/pages/4358173)
 
 - **Python** Python 3.12.8에서 잠긴 Ruff 0.14.4로 포맷과 린트를 검사합니다. PyQt 시험은 앱 폴더에서 실행합니다. 통합 모의 시험은 저장소 루트에서 실행합니다.
 - **Java** 두 서버 모듈에서 JDK 21과 Maven으로 `mvn spotless:check verify`를 실행합니다.

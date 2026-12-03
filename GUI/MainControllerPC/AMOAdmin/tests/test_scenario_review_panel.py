@@ -10,6 +10,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from PyQt6.QtCore import QSettings, Qt, QTimer
+from PyQt6.QtNetwork import QSslConfiguration
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QMessageBox, QPushButton
 
@@ -19,6 +20,7 @@ from amo_fms.confirmed_review_map import ConfirmedReviewMap
 from amo_fms.main import Application
 from amo_fms.review_lanes import DEPOT, S2
 from amo_fms.scenario_review_panel import ScenarioReviewPanel
+from amo_fms.tls_trust import configure_classroom_trust
 
 DEMO_HTTP = os.environ.get('AMO_DEMO_HTTP', '')
 
@@ -31,6 +33,11 @@ class ScenarioReviewPanelTest(unittest.TestCase):
 
     def test_native_case_buttons_confirmed_map_and_reset(self) -> None:
         app = QApplication.instance() or QApplication([])
+        self.addCleanup(
+            QSslConfiguration.setDefaultConfiguration,
+            QSslConfiguration.defaultConfiguration(),
+        )
+        configure_classroom_trust()
         with tempfile.TemporaryDirectory() as directory:
             settings = QSettings(
                 str(Path(directory) / 'review.ini'), QSettings.Format.IniFormat
@@ -42,6 +49,11 @@ class ScenarioReviewPanelTest(unittest.TestCase):
                 DEFAULT_MAP_ROOT,
                 operations_port=int(os.environ.get('AMO_DEMO_IF03_PORT', '18087')),
                 scenario_review=True,
+                admin_tcp=(
+                    '127.0.0.1',
+                    int(os.environ.get('AMO_ADMIN_TCP_PORT', '18089')),
+                    os.environ.get('AMO_ADMIN_TCP_TLS') == '1',
+                ),
             )
             window = AdminApplication(config, Preferences(settings))
             fms = Application(config, Preferences(settings))
@@ -62,8 +74,14 @@ class ScenarioReviewPanelTest(unittest.TestCase):
         review = window.findChild(ScenarioReviewPanel)
         board = fms.findChild(ConfirmedReviewMap)
         assert (
-            review is not None and window._workspace is not None and board is not None
+            review is not None
+            and window._workspace is not None
+            and board is not None
+            and fms._workspace is not None
         )
+        self.assertFalse(fms._workspace.scenario_demo)
+        fms._workspace._review_mode.click()
+        self.assertTrue(fms._workspace.scenario_demo)
         window._workspace.setCurrentWidget(review)
         self.wait(lambda: review._plan.count() == 2)
         review._plan.setCurrentIndex(0)

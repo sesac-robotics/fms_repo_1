@@ -1,5 +1,6 @@
 package dev.amo.auth;
 
+import dev.amo.auth.AuthFailure.Reason;
 import dev.amo.auth.Identity.Account;
 import dev.amo.auth.Identity.Member;
 import dev.amo.auth.Identity.Role;
@@ -8,33 +9,37 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /** PostgreSQL account and provider identity adapter. */
 @Repository
-class AccountRepository {
+class AccountRepository implements AuthAccounts {
   private final JdbcClient db;
 
   AccountRepository(JdbcClient jdbc) {
     this.db = jdbc;
   }
 
-  Optional<Account> findByEmail(String email) {
+  @Override
+  public Optional<Account> findByEmail(String email) {
     return db.sql("SELECT * FROM amo_accounts WHERE email = ? AND google_passenger_id IS NULL")
         .param(email)
         .query(AccountRepository::account)
         .optional();
   }
 
-  Optional<Account> findById(long id) {
+  @Override
+  public Optional<Account> findById(long id) {
     return db.sql("SELECT * FROM amo_accounts WHERE id = ?")
         .param(id)
         .query(AccountRepository::account)
         .optional();
   }
 
-  Optional<Account> lockActiveStaff(long id) {
+  @Override
+  public Optional<Account> lockActiveStaff(long id) {
     return db.sql(
             """
         SELECT * FROM amo_accounts
@@ -46,7 +51,8 @@ class AccountRepository {
         .optional();
   }
 
-  Optional<Account> findGoogle(String subject) {
+  @Override
+  public Optional<Account> findGoogle(String subject) {
     return db.sql(
             """
         SELECT a.* FROM amo_accounts a
@@ -58,7 +64,8 @@ class AccountRepository {
         .optional();
   }
 
-  long createPassengerProfile(String name, String email) {
+  @Override
+  public long createPassengerProfile(String name, String email) {
     return db.sql(
             """
         INSERT INTO users (id, name, contact, registered_at)
@@ -70,31 +77,42 @@ class AccountRepository {
         .single();
   }
 
-  Account insert(String email, String name, String hash, Role role, Status status, Long userId) {
-    return db.sql(
-            """
+  @Override
+  public Account insert(
+      String email, String name, String hash, Role role, Status status, Long userId) {
+    try {
+      return db.sql(
+              """
         INSERT INTO amo_accounts (email, name, password_hash, role, status, profile_user_id)
         VALUES (?, ?, ?, ?, ?, ?) RETURNING *
         """)
-        .param(email)
-        .param(name)
-        .param(hash)
-        .param(role.name())
-        .param(status.name())
-        .param(userId)
-        .query(AccountRepository::account)
-        .single();
+          .param(email)
+          .param(name)
+          .param(hash)
+          .param(role.name())
+          .param(status.name())
+          .param(userId)
+          .query(AccountRepository::account)
+          .single();
+    } catch (DuplicateKeyException failure) {
+      throw new AuthFailure(Reason.EMAIL_IN_USE);
+    }
   }
 
-  void linkGoogle(long accountId, String subject) {
-    db.sql(
-            """
+  @Override
+  public void linkGoogle(long accountId, String subject) {
+    try {
+      db.sql(
+              """
         INSERT INTO amo_provider_links (issuer, subject, account_id)
         VALUES ('https://accounts.google.com', ?, ?)
         """)
-        .param(subject)
-        .param(accountId)
-        .update();
+          .param(subject)
+          .param(accountId)
+          .update();
+    } catch (DuplicateKeyException failure) {
+      throw new AuthFailure(Reason.GOOGLE_ALREADY_LINKED);
+    }
   }
 
   List<Member> members() {

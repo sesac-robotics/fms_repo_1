@@ -1,6 +1,6 @@
 package dev.amo.auth;
 
-import dev.amo.ApiError;
+import dev.amo.auth.AuthFailure.Reason;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
@@ -8,7 +8,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -78,7 +77,7 @@ class GoogleIdentity {
 
   private VerifiedGoogle verify(String token, boolean staff) {
     if (audiences.isEmpty() || (staff && webClientId.isBlank())) {
-      throw new ApiError(HttpStatus.SERVICE_UNAVAILABLE, "GOOGLE_LOGIN_NOT_CONFIGURED");
+      throw new AuthFailure(Reason.GOOGLE_LOGIN_NOT_CONFIGURED);
     }
     try {
       Jwt jwt = decoder.decode(token);
@@ -86,7 +85,7 @@ class GoogleIdentity {
       if (staff
           && (!jwt.getAudience().contains(webClientId)
               || (presenter != null && !webClientId.equals(presenter)))) {
-        throw new ApiError(HttpStatus.UNAUTHORIZED, "INVALID_GOOGLE_IDENTITY");
+        throw new AuthFailure(Reason.INVALID_GOOGLE_IDENTITY);
       }
       String subject = jwt.getSubject();
       String email = jwt.getClaimAsString("email");
@@ -96,11 +95,11 @@ class GoogleIdentity {
           || subject.isBlank()
           || email == null
           || email.isBlank()) {
-        throw new ApiError(HttpStatus.UNAUTHORIZED, "INVALID_GOOGLE_IDENTITY");
+        throw new AuthFailure(Reason.INVALID_GOOGLE_IDENTITY);
       }
       return new VerifiedGoogle(subject, email, name == null || name.isBlank() ? email : name);
     } catch (JwtException | IllegalArgumentException e) {
-      throw new ApiError(HttpStatus.UNAUTHORIZED, "INVALID_GOOGLE_IDENTITY");
+      throw new AuthFailure(Reason.INVALID_GOOGLE_IDENTITY);
     }
   }
 

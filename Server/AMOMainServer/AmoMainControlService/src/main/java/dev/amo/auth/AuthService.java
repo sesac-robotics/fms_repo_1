@@ -1,34 +1,32 @@
 package dev.amo.auth;
 
-import dev.amo.ApiError;
+import dev.amo.auth.AuthFailure.Reason;
 import dev.amo.auth.Identity.Access;
 import dev.amo.auth.Identity.Account;
 import dev.amo.auth.Identity.Member;
 import dev.amo.auth.Identity.Role;
 import dev.amo.auth.Identity.Status;
 import dev.amo.auth.Identity.User;
-import org.springframework.dao.DuplicateKeyException;
-import org.springframework.http.HttpStatus;
+import java.util.UUID;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Coordinates registration, verified provider identity, and local sessions. */
 @Service
 public class AuthService {
-  private final AccountRepository accounts;
+  private final AuthAccounts accounts;
   private final GoogleOperators operators;
-  private final SessionRepository sessions;
+  private final AuthSessions sessions;
   private final AmoJwt jwt;
   private final GoogleIdentity google;
   private final PasswordEncoder passwords;
   private final String absentHash;
 
   AuthService(
-      AccountRepository accounts,
+      AuthAccounts accounts,
       GoogleOperators operators,
-      SessionRepository sessions,
+      AuthSessions sessions,
       AmoJwt jwt,
       GoogleIdentity google,
       PasswordEncoder passwords) {
@@ -41,8 +39,30 @@ public class AuthService {
     absentHash = passwords.encode(java.util.UUID.randomUUID().toString());
   }
 
+  /**
+   * Verifies an email and password and creates a revocable session for the active account.
+   *
+   * @param email account email, normalized before lookup
+   * @param password password in UTF-8, at most 72 bytes
+   * @return signed access and its absolute expiration
+   * @throws AuthFailure if the credentials are invalid or the account is inactive
+   */
   @Transactional
   public Access login(String email, String password) {
+    return activate(passwordAccount(email, password));
+  }
+
+  /** Validates a native staff login without issuing a passenger session. */
+  @Transactional
+  public Access loginStaff(String email, String password) {
+    Account account = passwordAccount(email, password);
+    if (account.member().role() == Role.PASSENGER) {
+      throw new AuthFailure(Reason.STAFF_ACCOUNT_REQUIRED);
+    }
+    return activate(account);
+  }
+
+  private Account passwordAccount(String email, String password) {
     Account account = accounts.findByEmail(Registration.email(email)).orElse(null);
     String hash =
         account == null || account.passwordHash() == null ? absentHash : account.passwordHash();
@@ -50,9 +70,9 @@ public class AuthService {
         || !passwords.matches(password, hash)
         || account == null
         || account.passwordHash() == null) {
-      throw new ApiError(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS");
+      throw new AuthFailure(Reason.INVALID_CREDENTIALS);
     }
-    return activate(account);
+    return account;
   }
 
   @Transactional
@@ -62,12 +82,14 @@ public class AuthService {
     String hash = hash(password);
     long profileId = accounts.createPassengerProfile(normalizedName, normalizedEmail);
     return activate(
-        insert(normalizedEmail, normalizedName, hash, Role.PASSENGER, Status.ACTIVE, profileId));
+        accounts.insert(
+            normalizedEmail, normalizedName, hash, Role.PASSENGER, Status.ACTIVE, profileId));
   }
 
   @Transactional
   public Member registerStaff(String name, String email, String password) {
-    return insert(
+    return accounts
+        .insert(
             Registration.email(email),
             Registration.name(name),
             hash(password),
@@ -86,12 +108,12 @@ public class AuthService {
     }
     String email = Registration.email(identity.email());
     if (accounts.findByEmail(email).isPresent()) {
-      throw new ApiError(HttpStatus.CONFLICT, "SIGN_IN_AND_LINK_GOOGLE");
+      throw new AuthFailure(Reason.SIGN_IN_AND_LINK_GOOGLE);
     }
     String name = Registration.name(identity.name());
     long profileId = accounts.createPassengerProfile(name, email);
-    Account account = insert(email, name, null, Role.PASSENGER, Status.ACTIVE, profileId);
-    link(account.member().id(), identity.subject());
+    Account account = accounts.insert(email, name, null, Role.PASSENGER, Status.ACTIVE, profileId);
+    accounts.linkGoogle(account.member().id(), identity.subject());
     return activate(account);
   }
 
@@ -105,9 +127,9 @@ public class AuthService {
       return activate(operator.get());
     }
     if (accounts.findByEmail(email).filter(a -> a.member().role() != Role.PASSENGER).isPresent()) {
-      throw new ApiError(HttpStatus.CONFLICT, "SIGN_IN_AND_LINK_GOOGLE");
+      throw new AuthFailure(Reason.SIGN_IN_AND_LINK_GOOGLE);
     }
-    throw new ApiError(HttpStatus.FORBIDDEN, "STAFF_ACCOUNT_REQUIRED");
+    throw new AuthFailure(Reason.STAFF_ACCOUNT_REQUIRED);
   }
 
   @Transactional
@@ -115,7 +137,7 @@ public class AuthService {
     GoogleIdentity.VerifiedGoogle identity = google.verify(credential);
     Account account = account(accountId);
     if (!account.member().email().equals(Registration.email(identity.email()))) {
-      throw new ApiError(HttpStatus.CONFLICT, "GOOGLE_EMAIL_MISMATCH");
+      throw new AuthFailure(Reason.GOOGLE_EMAIL_MISMATCH);
     }
     if (accounts
         .findGoogle(identity.subject())
@@ -130,9 +152,9 @@ public class AuthService {
           .orElse(false)) {
         return;
       }
-      throw new ApiError(HttpStatus.CONFLICT, "GOOGLE_ALREADY_LINKED");
+      throw new AuthFailure(Reason.GOOGLE_ALREADY_LINKED);
     }
-    link(accountId, identity.subject());
+    accounts.linkGoogle(accountId, identity.subject());
   }
 
   public String googleClientId() {
@@ -146,49 +168,36 @@ public class AuthService {
   public long passengerId(long accountId) {
     Long profileUserId = account(accountId).profileUserId();
     if (profileUserId == null) {
-      throw new ApiError(HttpStatus.FORBIDDEN, "PASSENGER_REQUIRED");
+      throw new AuthFailure(Reason.PASSENGER_REQUIRED);
     }
     return profileUserId;
   }
 
-  public void logout(Jwt token) {
-    sessions.revoke(AmoJwt.sessionId(token), Long.parseLong(token.getSubject()));
+  /** Revokes the specified session for its authenticated account. */
+  public void logout(UUID sessionId, long accountId) {
+    sessions.revoke(sessionId, accountId);
   }
 
   private Account account(long id) {
     return accounts
         .findById(id)
         .filter(a -> a.member().status() == Status.ACTIVE)
-        .orElseThrow(() -> new ApiError(HttpStatus.UNAUTHORIZED, "SESSION_INACTIVE"));
+        .orElseThrow(() -> new AuthFailure(Reason.SESSION_INACTIVE));
   }
 
   private Access activate(Account account) {
     if (account.member().status() != Status.ACTIVE) {
-      throw new ApiError(HttpStatus.FORBIDDEN, "ACCOUNT_" + account.member().status().name());
+      throw new AuthFailure(
+          account.member().status() == Status.PENDING
+              ? Reason.ACCOUNT_PENDING
+              : Reason.ACCOUNT_SUSPENDED);
     }
     return jwt.issue(account);
   }
 
-  private Account insert(
-      String email, String name, String hash, Role role, Status status, Long userId) {
-    try {
-      return accounts.insert(email, name, hash, role, status, userId);
-    } catch (DuplicateKeyException e) {
-      throw new ApiError(HttpStatus.CONFLICT, "EMAIL_IN_USE");
-    }
-  }
-
-  private void link(long accountId, String subject) {
-    try {
-      accounts.linkGoogle(accountId, subject);
-    } catch (DuplicateKeyException e) {
-      throw new ApiError(HttpStatus.CONFLICT, "GOOGLE_ALREADY_LINKED");
-    }
-  }
-
   private String hash(String password) {
     if (password.length() < 10 || !Registration.validPasswordBytes(password)) {
-      throw new ApiError(HttpStatus.BAD_REQUEST, "INVALID_PASSWORD_LENGTH");
+      throw new AuthFailure(Reason.INVALID_PASSWORD_LENGTH);
     }
     return passwords.encode(password);
   }

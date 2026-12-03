@@ -41,7 +41,8 @@ class SecurityConfiguration {
     "/api/auth/register",
     "/api/auth/register/admin",
     "/api/auth/google",
-    "/api/auth/desktop/token"
+    "/api/auth/desktop/token",
+    "/api/auth/desktop/login"
   };
   private static final Set<String> SAFE_METHODS = Set.of("GET", "HEAD", "OPTIONS", "TRACE");
 
@@ -103,6 +104,16 @@ class SecurityConfiguration {
                     .hasRole("PASSENGER")
                     .requestMatchers("/api/auth/**")
                     .authenticated()
+                    .requestMatchers(
+                        HttpMethod.GET,
+                        "/",
+                        "/desktop-sign-in",
+                        "/assets/**",
+                        "/amo-logo-*.png",
+                        "/amo-map-*.png",
+                        "/amode-map-*.svg",
+                        "/amode-map-*.png")
+                    .permitAll()
                     .anyRequest()
                     .denyAll())
         .oauth2ResourceServer(

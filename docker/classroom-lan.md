@@ -1,11 +1,17 @@
 # Direct classroom access
 
-Run this ingress on the Linux presenter laptop alongside the existing classroom
-stack. It exposes the Admin Web and gateway through one HTTPS origin, and the
-read-only FMS IF-03 snapshot protocol over a separate TLS TCP port. The ingress
-joins the host network and owns two listeners on the specified Wi-Fi IPv4
-address. Main Control, IF-02 and PostgreSQL retain their existing loopback
-connections. Android is the classroom passenger client.
+Run this ingress alongside the classroom stack on the presenter laptop. It
+terminates TLS for four connections on the selected classroom subnet. User App
+HTTPS goes to the Web Service. Staff HTTPS and native Admin TCP go to the
+dedicated Main Control listeners. The FMS snapshot uses its existing IF-03 TCP
+listener.
+
+| Classroom connection | Default TLS port | Loopback destination |
+| --- | --- | --- |
+| User App HTTPS | 9443 | Web Service 18085 |
+| Staff sign-in and optional Admin Web HTTPS | 9444 | Main Control staff HTTP 18090 |
+| Admin native TCP | 18489 | Main Control staff TCP 18089 |
+| FMS IF-03 TCP | 18487 | Main Control FMS TCP 18087 |
 
 ## Presenter setup
 
@@ -20,7 +26,7 @@ connections. Android is the classroom passenger client.
    laptop, outside the repository. An IP certificate must include the IP in
    its subject alternative names and must be reissued if that address changes.
 3. Run from the repository root using the approved Wi-Fi address and allowed
-   classroom subnet. The HTTPS and IF-03 TLS ports default to 9443 and 18487.
+   classroom subnet. The four default ports are in the table above.
 
 ```bash
 export AMO_LAN_BIND='<presenter-wifi-ip>'
@@ -45,7 +51,7 @@ Run `npm ci` once and keep the frontend terminal open.
 
 ```bash
 export NODE_EXTRA_CA_CERTS=/absolute/path/to/classroom-ca.pem
-export AMO_API_URL='https://<presenter-wifi-ip>:9443'
+export AMO_STAFF_API_URL='https://<presenter-wifi-ip>:9444'
 npm run dev -- --port 5175 --strictPort
 ```
 
@@ -57,11 +63,13 @@ HTTPS hostname, use that origin for both Web and API and skip the local
 frontend. Register the exact browser origin with Google in either mode.
 
 From the PyQt application directory, start each app in its own terminal
-with the same settings. The following is the IP-only setup.
+with the relevant settings. The following is the IP-only setup with the local browser development page.
 
 ```bash
 export AMO_FMS_API='https://<presenter-wifi-ip>:9443'
-export AMO_ADMIN_WEB_URL=http://localhost:5175
+export AMO_STAFF_SIGN_IN_URL=http://localhost:5175
+export AMO_ADMIN_TCP_HOST=<presenter-wifi-ip>
+export AMO_ADMIN_TCP_PORT=18489
 export AMO_LAN_CA_FILE=/absolute/path/to/classroom-ca.pem
 export AMO_FMS_TCP_PORT=18487
 export AMO_SCENARIO_REVIEW=1
@@ -71,10 +79,9 @@ uv run --locked amo-admin
 ```
 
 The FMS obtains the IF-03 hostname from the API origin. Qt verifies the TLS
-certificate before sending the staff bearer token. The local launcher
-defaults still use plain TCP on IPv4 loopback. The staff browser uses one session on the configured Web origin, with
+certificate before sending the staff bearer token. The local development defaults use plain TCP on IPv4 loopback. For an approved HTTPS staff hostname, set the staff sign-in origin to its port 9444 URL. Set `AMO_ADMIN_WEB_ENABLED=true` in the Main Control deployment to enable the management Web UI. The staff browser uses one session on its configured origin, with
 independent connection approval for each PyQt app. Android uses a separate
-passenger session. Build its debug APK with `-PamoApiUrl=<HTTPS-origin>`
+passenger session. Build its debug APK with the User App origin on 9443, using `-PamoApiUrl=<HTTPS-origin>`
 and, for a private CA, `-PamoLanCaFile=/absolute/path/to/classroom-ca.pem`.
 The debug APK trusts that CA for the configured API host. For Google sign-in,
 use a team-signed APK whose package and signing certificate SHA-1 are already

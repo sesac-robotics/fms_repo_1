@@ -1,4 +1,4 @@
-"""Browser authentication and staff requests over the Web gateway."""
+"""Staff session management over the selected desktop transport."""
 
 from __future__ import annotations
 
@@ -10,22 +10,31 @@ from typing import Any
 from PyQt6.QtCore import QByteArray, QObject, QTimer, pyqtSignal
 from PyQt6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 
+from .admin_tcp_reply import AdminTcpReply
+from .control_tcp import control_request
 from .models import Operator, object_value, string_field
 from .web_transport import trace_admin_reply, web_request
 
 
 class StaffApi(QObject):
-    """Own a staff bearer session and its Web gateway requests in one process."""
+    """Own a staff bearer session and its requests in one process."""
 
     authenticated = pyqtSignal(object)
     failed = pyqtSignal(str, str)
     session_ended = pyqtSignal(str)
 
-    def __init__(self, endpoint: str, parent: QObject | None = None) -> None:
-        """Create a Web client with an independent in-memory session."""
+    def __init__(
+        self,
+        endpoint: str,
+        parent: QObject | None = None,
+        *,
+        tcp: tuple[str, int, bool] | None = None,
+    ) -> None:
+        """Create a staff client with an independent in-memory session."""
         super().__init__(parent)
         self._endpoint = endpoint
-        self._network = QNetworkAccessManager(self)
+        self._tcp = tcp
+        self._network = None if tcp else QNetworkAccessManager(self)
         self._token = ''
         self._login_reply: QNetworkReply | None = None
         self._expiration = QTimer(self)
@@ -40,8 +49,19 @@ class StaffApi(QObject):
         authenticated: bool = False,
         put: bool = False,
     ) -> QNetworkReply:
-        """Start a Web GET, JSON POST, or JSON PUT; the caller owns completion and deletion."""
+        """Start a staff API request; the caller owns completion and reply deletion."""
         token = self._token if authenticated else ''
+        if self._tcp is not None:
+            method = 'GET' if data is None else 'PUT' if put else 'POST'
+            try:
+                frame = control_request(method, path, token, data)
+            except (TypeError, ValueError):
+                frame = b''
+            reply = AdminTcpReply(*self._tcp, frame, self)
+            if token:
+                reply.finished.connect(lambda: self._check_session(reply, token))
+            return trace_admin_reply(reply, path) if data is None else reply
+        assert self._network is not None
         request = web_request(self._endpoint + path, token)
         if data is None:
             reply = trace_admin_reply(self._network.get(request), path)
@@ -63,8 +83,9 @@ class StaffApi(QObject):
             self._expire_session()
 
     def login(self, email: str, password: str) -> None:
-        """Authenticate directly for protocol integration tests."""
-        self._authenticate('/api/auth/login', {'email': email, 'password': password})
+        """Start an AMO account sign-in using this client transport."""
+        path = '/api/auth/desktop/login' if self._tcp else '/api/auth/login'
+        self._authenticate(path, {'email': email, 'password': password})
 
     def login_desktop(self, port: int, code: str, verifier: str) -> None:
         """Redeem one browser code using the original loopback port and verifier."""

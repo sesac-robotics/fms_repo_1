@@ -93,7 +93,7 @@ class AuthController {
 
   @PostMapping("/logout")
   ResponseEntity<Void> logout(@AuthenticationPrincipal Jwt token) {
-    auth.logout(token);
+    auth.logout(AmoJwt.sessionId(token), Long.parseLong(token.getSubject()));
     return ResponseEntity.noContent()
         .header(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO))
         .build();

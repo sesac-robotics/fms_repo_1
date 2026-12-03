@@ -10,7 +10,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import dev.amo.ApiError;
 import dev.amo.auth.GoogleIdentity.VerifiedGoogle;
 import dev.amo.auth.Identity.Access;
 import dev.amo.auth.Identity.Account;
@@ -20,7 +19,6 @@ import dev.amo.auth.Identity.Status;
 import java.time.Instant;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 class AuthServiceGoogleTest {
@@ -30,18 +28,13 @@ class AuthServiceGoogleTest {
   private static final Account ADMIN =
       new Account(new Member(1, "Admin", STAFF_EMAIL, Role.ADMIN, Status.ACTIVE), "hash", null);
 
-  private final AccountRepository accounts = mock(AccountRepository.class);
+  private final AuthAccounts accounts = mock(AuthAccounts.class);
   private final GoogleOperators operators = mock(GoogleOperators.class);
   private final AmoJwt jwt = mock(AmoJwt.class);
   private final GoogleIdentity google = mock(GoogleIdentity.class);
   private final AuthService auth =
       new AuthService(
-          accounts,
-          operators,
-          mock(SessionRepository.class),
-          jwt,
-          google,
-          mock(PasswordEncoder.class));
+          accounts, operators, mock(AuthSessions.class), jwt, google, mock(PasswordEncoder.class));
 
   @Test
   void aVerifiedNewGoogleIdentityReceivesPassengerAccessOnly() {
@@ -65,10 +58,9 @@ class AuthServiceGoogleTest {
     verifiedIdentity(STAFF_EMAIL, "Admin");
     when(accounts.findByEmail(STAFF_EMAIL)).thenReturn(Optional.of(ADMIN));
 
-    var failure = assertThrows(ApiError.class, () -> auth.loginGoogle(CREDENTIAL));
+    var failure = assertThrows(AuthFailure.class, () -> auth.loginGoogle(CREDENTIAL));
 
-    assertEquals(HttpStatus.CONFLICT, failure.status());
-    assertEquals("SIGN_IN_AND_LINK_GOOGLE", failure.code());
+    assertEquals("SIGN_IN_AND_LINK_GOOGLE", failure.reason().name());
     verify(accounts, never()).linkGoogle(anyLong(), anyString());
     verifyNoInteractions(jwt);
   }
@@ -91,9 +83,9 @@ class AuthServiceGoogleTest {
     verifiedIdentity("other@example.test", "Other");
     when(accounts.findById(1L)).thenReturn(Optional.of(ADMIN));
 
-    var failure = assertThrows(ApiError.class, () -> auth.linkGoogle(1L, CREDENTIAL));
+    var failure = assertThrows(AuthFailure.class, () -> auth.linkGoogle(1L, CREDENTIAL));
 
-    assertEquals("GOOGLE_EMAIL_MISMATCH", failure.code());
+    assertEquals("GOOGLE_EMAIL_MISMATCH", failure.reason().name());
     verify(accounts, never()).linkGoogle(anyLong(), anyString());
     verifyNoInteractions(jwt);
   }
@@ -107,11 +99,11 @@ class AuthServiceGoogleTest {
     when(accounts.findById(1L)).thenReturn(Optional.of(inactive));
     when(accounts.findGoogle(SUBJECT)).thenReturn(Optional.of(inactive));
 
-    var linkFailure = assertThrows(ApiError.class, () -> auth.linkGoogle(1L, CREDENTIAL));
-    var loginFailure = assertThrows(ApiError.class, () -> auth.loginGoogle(CREDENTIAL));
+    var linkFailure = assertThrows(AuthFailure.class, () -> auth.linkGoogle(1L, CREDENTIAL));
+    var loginFailure = assertThrows(AuthFailure.class, () -> auth.loginGoogle(CREDENTIAL));
 
-    assertEquals("SESSION_INACTIVE", linkFailure.code());
-    assertEquals("ACCOUNT_SUSPENDED", loginFailure.code());
+    assertEquals("SESSION_INACTIVE", linkFailure.reason().name());
+    assertEquals("ACCOUNT_SUSPENDED", loginFailure.reason().name());
     verify(accounts, never()).linkGoogle(anyLong(), anyString());
     verifyNoInteractions(jwt);
   }
@@ -139,9 +131,9 @@ class AuthServiceGoogleTest {
     when(google.verifyStaff(CREDENTIAL))
         .thenReturn(new VerifiedGoogle(SUBJECT, STAFF_EMAIL, "Rider"));
 
-    var failure = assertThrows(ApiError.class, () -> auth.loginStaffGoogle(CREDENTIAL));
+    var failure = assertThrows(AuthFailure.class, () -> auth.loginStaffGoogle(CREDENTIAL));
 
-    assertEquals("STAFF_ACCOUNT_REQUIRED", failure.code());
+    assertEquals("STAFF_ACCOUNT_REQUIRED", failure.reason().name());
     verifyNoInteractions(jwt);
   }
 

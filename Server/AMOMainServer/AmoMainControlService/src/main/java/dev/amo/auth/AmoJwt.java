@@ -37,13 +37,11 @@ public class AmoJwt {
   private static final String AUDIENCE = "amo-api";
   private final SecretKey key;
   private final JwtEncoder encoder;
-  private final SessionRepository sessions;
+  private final AuthSessions sessions;
   private final Duration ttl;
 
   AmoJwt(
-      @Value("${amo.jwt-key}") String configured,
-      Environment environment,
-      SessionRepository sessions) {
+      @Value("${amo.jwt-key}") String configured, Environment environment, AuthSessions sessions) {
     this.sessions = sessions;
     boolean demo = environment.acceptsProfiles(Profiles.of("demo"));
     ttl = demo ? DEMO_TTL : STANDARD_TTL;

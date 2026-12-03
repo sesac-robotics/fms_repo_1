@@ -11,14 +11,15 @@ import org.springframework.stereotype.Repository;
 
 /** Stores revocable JWT session identifiers and checks current account status. */
 @Repository
-class SessionRepository {
+class SessionRepository implements AuthSessions {
   private final JdbcClient db;
 
   SessionRepository(JdbcClient jdbc) {
     this.db = jdbc;
   }
 
-  void create(UUID id, long accountId, Instant expiration) {
+  @Override
+  public void create(UUID id, long accountId, Instant expiration) {
     db.sql("INSERT INTO amo_sessions (id, account_id, expires_at) VALUES (?, ?, ?)")
         .param(id)
         .param(accountId)
@@ -40,7 +41,8 @@ class SessionRepository {
         .optional();
   }
 
-  boolean lockActive(UUID sessionId, long accountId) {
+  @Override
+  public boolean lockActive(UUID sessionId, long accountId) {
     return db.sql(
             """
         SELECT id FROM amo_sessions
@@ -54,7 +56,8 @@ class SessionRepository {
         .isPresent();
   }
 
-  void revoke(UUID sessionId, long accountId) {
+  @Override
+  public void revoke(UUID sessionId, long accountId) {
     db.sql(
             """
         UPDATE amo_sessions SET revoked_at = CURRENT_TIMESTAMP

@@ -62,7 +62,22 @@ final class ControlHttpAdapter {
     privateOrigin = "http://127.0.0.1:" + privatePort;
   }
 
-  Response handle(Request request, boolean adminPort) throws IOException, InterruptedException {
+  private enum Ingress {
+    WEB,
+    FMS,
+    ADMIN
+  }
+
+  Response handle(Request request, boolean fms) throws IOException, InterruptedException {
+    return handle(request, fms ? Ingress.FMS : Ingress.WEB);
+  }
+
+  Response handleAdmin(Request request) throws IOException, InterruptedException {
+    return handle(request, Ingress.ADMIN);
+  }
+
+  private Response handle(Request request, Ingress ingress)
+      throws IOException, InterruptedException {
     if (request == null
         || request.method() == null
         || request.path() == null
@@ -70,19 +85,21 @@ final class ControlHttpAdapter {
         || request.body() == null) {
       return Response.error(400, "INVALID_CONTROL_REQUEST");
     }
+    boolean fms = ingress == Ingress.FMS;
+    boolean staff = ingress == Ingress.ADMIN;
     URI route = URI.create(request.path());
     String path = route.getRawPath();
     if (route.isAbsolute()
         || route.getRawAuthority() != null
         || route.getRawFragment() != null
         || path == null
-        || (adminPort && route.getRawQuery() != null)
-        || !allowed(request.method(), path, adminPort)) {
+        || (fms && route.getRawQuery() != null)
+        || !allowed(request.method(), path, ingress)) {
       return Response.error(404, "CONTROL_PATH_NOT_FOUND");
     }
 
     Map<String, List<String>> headers = request.headers();
-    if (adminPort
+    if ((fms || staff && !StaffRoutes.nativeSignIn(request.method(), path))
         && headers.entrySet().stream()
             .noneMatch(
                 entry ->
@@ -104,7 +121,9 @@ final class ControlHttpAdapter {
             .method(request.method(), HttpRequest.BodyPublishers.ofByteArray(body));
     for (var header : headers.entrySet()) {
       String name = header.getKey().toLowerCase(Locale.ROOT);
-      if (REQUEST_HEADERS.contains(name) && (!adminPort || name.equals("authorization"))) {
+      if (REQUEST_HEADERS.contains(name)
+          && (!fms || name.equals("authorization"))
+          && (!staff || Set.of("accept", "authorization", "content-type").contains(name))) {
         if (header.getValue() == null || header.getValue().stream().anyMatch(v -> v == null)) {
           return Response.error(400, "INVALID_CONTROL_HEADER");
         }
@@ -134,8 +153,11 @@ final class ControlHttpAdapter {
     }
   }
 
-  private static boolean allowed(String method, String path, boolean adminPort) {
-    if (adminPort) {
+  private static boolean allowed(String method, String path, Ingress ingress) {
+    if (ingress == Ingress.ADMIN) {
+      return StaffRoutes.nativeApi(method, path);
+    }
+    if (ingress == Ingress.FMS) {
       return method.equals("GET") && path.equals("/api/operations");
     }
     return switch (method) {

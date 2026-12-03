@@ -7,7 +7,7 @@ import org.springframework.stereotype.Repository;
 
 /** Stores only the digest of a browser-to-desktop code and its authorized source. */
 @Repository
-class DesktopCodeRepository {
+class DesktopCodeRepository implements DesktopCodes {
   private static final String LIVE_CODE =
       """
         WHERE code_digest = ? AND callback_port = ? AND challenge = ?
@@ -20,11 +20,13 @@ class DesktopCodeRepository {
     this.db = jdbc;
   }
 
-  void deleteExpired() {
+  @Override
+  public void deleteExpired() {
     db.sql("DELETE FROM amo_desktop_codes WHERE expires_at <= clock_timestamp()").update();
   }
 
-  boolean create(byte[] digest, int port, String challenge, Source source) {
+  @Override
+  public boolean create(byte[] digest, int port, String challenge, Source source) {
     return db.sql(
                 """
         INSERT INTO amo_desktop_codes
@@ -45,7 +47,8 @@ class DesktopCodeRepository {
         == 1;
   }
 
-  Optional<Source> find(byte[] digest, int port, String challenge) {
+  @Override
+  public Optional<Source> find(byte[] digest, int port, String challenge) {
     return db.sql("SELECT source_session_id, account_id FROM amo_desktop_codes " + LIVE_CODE)
         .param(digest)
         .param(port)
@@ -57,7 +60,8 @@ class DesktopCodeRepository {
         .optional();
   }
 
-  boolean consume(byte[] digest, int port, String challenge) {
+  @Override
+  public boolean consume(byte[] digest, int port, String challenge) {
     return db.sql("DELETE FROM amo_desktop_codes " + LIVE_CODE)
             .param(digest)
             .param(port)
@@ -65,6 +69,4 @@ class DesktopCodeRepository {
             .update()
         == 1;
   }
-
-  record Source(UUID sessionId, long accountId) {}
 }

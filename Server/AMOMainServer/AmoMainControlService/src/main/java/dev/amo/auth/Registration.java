@@ -1,9 +1,8 @@
 package dev.amo.auth;
 
-import dev.amo.ApiError;
+import dev.amo.auth.AuthFailure.Reason;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
-import org.springframework.http.HttpStatus;
 
 /** Normalizes email and bounds password bytes to BCrypt's supported input length. */
 final class Registration {
@@ -20,7 +19,7 @@ final class Registration {
   static String name(String value) {
     String trimmed = value.strip();
     if (trimmed.isBlank() || trimmed.length() > 120) {
-      throw new ApiError(HttpStatus.BAD_REQUEST, "INVALID_NAME");
+      throw new AuthFailure(Reason.INVALID_NAME);
     }
     return trimmed;
   }

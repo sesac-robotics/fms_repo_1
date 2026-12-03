@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QHBoxLayout, QLineEdit, QVBoxLayout, QWidget
 
 from .config import Config, Preferences
 from .i18n import Text
@@ -14,11 +14,14 @@ class LoginPage(QWidget):
     """Start browser authorization with the shared admin Web sign-in."""
 
     login_requested = pyqtSignal()
+    credentials_entered = pyqtSignal(str, str)
     cancel_requested = pyqtSignal()
     preference_changed = pyqtSignal(str, str)
 
-    def __init__(self, tr: Text, config: Config, prefs: Preferences) -> None:
-        """Construct a localized sign-in surface without storing credentials."""
+    def __init__(
+        self, tr: Text, config: Config, prefs: Preferences, *, native: bool = False
+    ) -> None:
+        """Construct a localized browser sign-in, optionally with native credentials."""
         super().__init__()
         self._tr = tr
         shell = QHBoxLayout(self)
@@ -34,7 +37,26 @@ class LoginPage(QWidget):
         content.addWidget(brand(config, prefs.theme, 160))
         content.addWidget(label(tr('operator_login'), 'title'))
         content.addWidget(label(tr('login_caption'), 'secondary'))
-        self._signin = button(tr('sign_in'), 'primary')
+        self._credentials: tuple[QLineEdit, QLineEdit] | None = None
+        self._native_signin = None
+        if native:
+            email = QLineEdit()
+            email.setPlaceholderText(tr('admin_sign_in_email'))
+            email.setAccessibleName(tr('admin_sign_in_email'))
+            email.setMaxLength(254)
+            password = QLineEdit()
+            password.setPlaceholderText(tr('admin_sign_in_password'))
+            password.setAccessibleName(tr('admin_sign_in_password'))
+            password.setEchoMode(QLineEdit.EchoMode.Password)
+            password.setMaxLength(72)
+            self._credentials = email, password
+            self._native_signin = button(tr('admin_sign_in_native'), 'primary')
+            self._native_signin.clicked.connect(self._submit_credentials)
+            password.returnPressed.connect(self._submit_credentials)
+            content.addWidget(email)
+            content.addWidget(password)
+            content.addWidget(self._native_signin)
+        self._signin = button(tr('sign_in'), 'primary' if not native else '')
         self._signin.clicked.connect(self.login_requested)
         self._cancel = button(tr('cancel'))
         self._cancel.clicked.connect(self.cancel_requested)
@@ -62,8 +84,25 @@ class LoginPage(QWidget):
         shell.addLayout(column, 2)
         shell.addStretch(1)
 
+    def _submit_credentials(self) -> None:
+        if (
+            self._credentials is None
+            or self._native_signin is None
+            or not self._native_signin.isEnabled()
+        ):
+            return
+        email, password = self._credentials
+        address, value = email.text().strip(), password.text()
+        if not address or not value:
+            self.tell('login_invalid')
+            return
+        password.clear()
+        self.credentials_entered.emit(address, value)
+
     def tell(self, message_key: str, pending: bool = False) -> None:
         """Show a localized outcome and prevent concurrent login attempts."""
         self._message.setText(self._tr(message_key) if message_key else '')
         self._signin.setEnabled(not pending)
+        if self._native_signin is not None:
+            self._native_signin.setEnabled(not pending)
         self._cancel.setVisible(pending)

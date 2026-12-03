@@ -75,6 +75,17 @@ public class AuthService {
     return account;
   }
 
+  /**
+   * Creates an active passenger account and profile, and issues a revocable session in the same
+   * transaction.
+   *
+   * @param name nonblank display name, at most 120 UTF-16 code units after trimming
+   * @param email a valid, nonblank email of at most 254 characters, validated by the caller and
+   *     normalized before storage
+   * @param password non-null password with at least 10 UTF-16 code units and at most 72 UTF-8 bytes
+   * @return signed passenger access, including its absolute expiration and user profile
+   * @throws AuthFailure for an invalid name or password length, or an email already in use
+   */
   @Transactional
   public Access registerPassenger(String name, String email, String password) {
     String normalizedName = Registration.name(name);

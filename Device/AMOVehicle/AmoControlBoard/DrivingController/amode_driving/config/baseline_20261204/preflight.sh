@@ -11,13 +11,17 @@ list() { pgrep -af "$PAT" | grep -v -e preflight -e _ros2_daemon; }
 case "$1" in
 --topics)
   bad=0
-  for t in /scan /imu_raw /imu_unbiased /wheel/odom /wheel/odom_cov /laser/odom /odom /cmd_vel /cmd_vel_lk /lane_camera/compressed; do
+  for t in /scan /imu_raw /imu_unbiased /wheel/odom /wheel/odom_cov /laser/odom /odom /cmd_vel_lk /lane_camera/compressed; do
     n=$(ros2 topic info "$t" 2>/dev/null | awk '/Publisher count/{print $3}')
     if [ -z "$n" ]; then echo "--  $t (토픽 없음)"
     elif [ "$n" -gt 1 ]; then echo "❌  $t 발행자 ${n}개 (중복)"; bad=1
     elif [ "$n" -eq 0 ]; then echo "⚠️  $t 발행자 0개"
     else echo "OK  $t"; fi
   done
+  dup=$(ros2 node list 2> /dev/null | sort | uniq -d)
+  if [ -n "$dup" ]; then echo "❌  같은 이름 노드 중복 (이전 실행이 남음):"; echo "$dup"; bad=1; fi
+  echo "참고: /cmd_vel 발행 노드 (Nav2는 여러 개가 정상)"
+  ros2 topic info /cmd_vel -v 2> /dev/null | awk '/Node name/{print "    " $3}' | sort | uniq -c
   [ $bad -eq 1 ] && echo "→ 중복 발행 있음: 모든 터미널 끄고 preflight.sh --kill 후 다시 올릴 것"
   exit $bad ;;
 --kill)

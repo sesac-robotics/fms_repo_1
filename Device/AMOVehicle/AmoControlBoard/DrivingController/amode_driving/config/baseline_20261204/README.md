@@ -36,3 +36,9 @@ RPP + AMCL + EKF(IMU) + 비전 경로 보정. 상세 설명은 Confluence "실�
 
 ## 성공 주행 로그
 - `logs/lane_paint_162557.csv`: 2026-12-04 16:25~16:58, 긴 주행 3회 성공 때 lane_paint 기록
+
+## 한 번에 실행 (start_baseline.sh)
+- `start_baseline.sh`: preflight → bringup → Nav2 active 대기 → runtime_params → 나머지 노드를 tmux 세션 `amode` 하나로 띄움 (`sudo apt install -y tmux` 필요)
+- `tmux attach -t amode` 로 창 보기 (Ctrl+b n 이동, Ctrl+b d 나오기)
+- `stop_baseline.sh`: 로봇이 멈춘 상태에서 실행. lane_keeper·bringup 을 마지막에 끔
+- 2026-12-07 확인: 스크립트로 띄운 7개 노드의 파라미터 덤프가 12-04 기록과 동일. 실제 주행 확인은 다음 주행 때

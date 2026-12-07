@@ -28,3 +28,11 @@ RPP + AMCL + EKF(IMU) + 비전 경로 보정. 상세 설명은 Confluence "실�
 - `lane_planner` 코드 기본값은 베이스라인과 다르다 (tape_map 경로, heading fix, max_shift, xte_stop). 실행 인자나 `params/lane_planner.yaml`을 쓸 것
 - `params/lane_planner.yaml`은 `dry_run: false` 다. 불러오면 바로 주행한다
 - 정지: lane_keeper를 먼저 끄지 말 것. Nav2 목표를 취소해 정지시킨 뒤 끈다
+
+## 주행 전 점검 (preflight.sh)
+- 터미널 올리기 전: `preflight.sh` → ❌ 이면 `preflight.sh --kill`
+- 모두 올린 뒤: `preflight.sh --topics` → 중복 발행(❌)이 있으면 주행 금지
+- 배경: 이전 실행이 남아 토픽이 겹쳐 들어오면 IMU 구성이 오히려 나빠 보였다. 전체 리부트 후 정상 주행
+
+## 성공 주행 로그
+- `logs/lane_paint_162557.csv`: 2026-12-04 16:25~16:58, 긴 주행 3회 성공 때 lane_paint 기록

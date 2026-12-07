@@ -1,0 +1,42 @@
+/lane_planner:
+  ros__parameters:
+    dry_run: false
+    goal_heading_tol_deg: 90.0
+    goal_max_dist: 0.15
+    graph: /home/pinky/maps/amode_lane_graph_v31_delayed_slamv2.geojson
+    lane_change_penalty: 0.3
+    reverse_graph: false
+    shift_cam_y_offset: 0.0017
+    shift_cam_yaw_offset_deg: 0.7
+    shift_decay_s: 4.0
+    shift_gain: 0.15
+    shift_lane_width: 0.2
+    shift_max_heading_deg: 10.0
+    shift_max_shift: 0.1
+    shift_max_step: 0.01
+    shift_min_change: 0.01
+    shift_outlier: 0.05
+    shift_period_s: 1.0
+    shift_straight_deg: 8.0
+    shift_straight_m: 0.25
+    shift_tape_heading_tol_deg: 6.0
+    shift_tape_match: 0.07
+    shift_tape_straight_tol: 0.004
+    shift_width_tol: 0.03
+    shift_x_ref: 0.3
+    shift_yaw_fix_deg: 1.5
+    shift_yaw_gain: 0.2
+    shift_yaw_min_frames: 8
+    shift_yaw_period_s: 3.0
+    start_heading_tol_deg: 60.0
+    start_max_dist: 0.1
+    start_type_description_service: true
+    step: 0.02
+    tape_map: /home/pinky/maps/tape_map_slamv2.json
+    use_sim_time: false
+    vision_heading_fix: false
+    vision_shift: true
+    xte_stop: 0.15
+    xte_stop_time: 0.5
+    xte_warn: 0.04
+

@@ -1,0 +1,10 @@
+/lane_paint:
+  ros__parameters:
+    base_frame: base_footprint
+    calibration: /home/pinky/maps/pinky_de7b.yaml
+    debug_image: true
+    image_topic: /lane_camera/compressed
+    output_dir: /home/pinky
+    start_type_description_service: true
+    use_sim_time: false
+

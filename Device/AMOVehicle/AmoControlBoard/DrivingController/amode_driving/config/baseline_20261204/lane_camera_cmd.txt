@@ -1,0 +1,6 @@
+   4286 /usr/bin/python3 /opt/ros/jazzy/bin/ros2 run amode_driving lane_paint --ros-args -p calibration:=/home/pinky/maps/pinky_de7b.yaml -p image_topic:=/lane_camera/compressed
+   4289 /usr/bin/python3 /home/pinky/amode_ws/install/amode_driving/lib/amode_driving/lane_paint --ros-args -p calibration:=/home/pinky/maps/pinky_de7b.yaml -p image_topic:=/lane_camera/compressed
+   4456 /usr/bin/python3 /opt/ros/jazzy/bin/ros2 run amode_driving lane_camera --ros-args -p fps:=6
+   4459 /usr/bin/python3 /home/pinky/amode_ws/install/amode_driving/lib/amode_driving/lane_camera --ros-args -p fps:=6
+   4478 rpicam-vid --nopreview --timeout 0 --width 640 --height 480 --rotation 180 --framerate 6 --codec mjpeg --flush --output -
+   6256 tee /home/pinky/baseline_20261204/lane_camera_cmd.txt

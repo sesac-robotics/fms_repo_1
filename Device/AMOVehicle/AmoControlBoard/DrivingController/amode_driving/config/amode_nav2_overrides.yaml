@@ -40,7 +40,7 @@ override:
         use_regulated_linear_velocity_scaling: true
         regulated_linear_scaling_min_radius: 0.25
         use_cost_regulated_linear_velocity_scaling: false
-        use_collision_detection: false
+        use_collision_detection: true
       general_goal_checker:
         xy_goal_tolerance: 0.05
       progress_checker:

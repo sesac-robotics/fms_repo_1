@@ -1,5 +1,6 @@
 <?xml version='1.0' ?>
 <launch>
+    <arg name="drive_topic" default="/cmd_vel"/>
     <include file="$(find-pkg-share pinky_description)/launch/upload_robot.launch.py">
         <arg name="use_sim_time" value="False"/>
     </include>
@@ -15,13 +16,29 @@
         <param from="$(find-pkg-share pinky_bringup)/config/pinky_params.yaml"/>
         <remap from="/tf" to="/tf_wheel_unused"/>
         <remap from="/odom" to="/wheel/odom"/>
+        <remap from="/cmd_vel" to="$(var drive_topic)"/>
     </node>
     <node pkg="pinky_bringup" exec="battery_publisher"/>
     <!-- Replaces the vendor IMU node, whose start-up reset freezes the chip. -->
     <node pkg="amode_driving" exec="bno055_node" output="screen"/>
-    <node pkg="amode_driving" exec="wheel_odom_cov" output="screen"/>
+    <!-- Wheels cannot see side slip on a tilted floor; let the LiDAR own vy. -->
+    <node pkg="amode_driving" exec="wheel_odom_cov" output="screen">
+        <param name="vy_var" value="0.01"/>
+    </node>
+    <node pkg="amode_driving" exec="laser_odom" output="screen"/>
+    <node pkg="amode_driving" exec="imu_bias" name="imu_bias"/>
     <node pkg="robot_localization" exec="ekf_node" name="ekf_filter_node">
         <param from="$(find-pkg-share amode_driving)/config/amode_ekf.yaml"/>
+        <param name="odom1" value="/laser/odom"/>
+        <param name="odom1_config" value="[false, false, false, false, false, false, true, true, false, false, false, false, false, false, false]"/>
+        <param name="frequency" value="20.0"/>
+        <param name="imu0" value="/imu_unbiased"/>
+        <param name="imu0_config" value="[false, false, false, false, false, false, false, false, false, false, false, true, false, false, false]"/>
+        <param name="imu0_differential" value="false"/>
+        <param name="imu0_remove_gravitational_acceleration" value="true"/>
+        <param name="imu0_queue_size" value="10"/>
+        <param name="odom1_differential" value="false"/>
+        <param name="odom1_queue_size" value="5"/>
         <remap from="odometry/filtered" to="/odom"/>
     </node>
 </launch>

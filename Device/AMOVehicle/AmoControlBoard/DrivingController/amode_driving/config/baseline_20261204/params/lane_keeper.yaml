@@ -1,0 +1,22 @@
+/lane_keeper:
+  ros__parameters:
+    blend: 0.7
+    cmd_timeout_s: 0.5
+    enabled: false
+    exit_window_s: 2.5
+    fade_in_s: 0.3
+    k_heading: 1.5
+    k_offset: 5.0
+    lane_width: 0.2
+    max_heading_deg: 20.0
+    max_turn: 0.3
+    min_corner_s: 0.5
+    min_sides: 2
+    min_speed: 0.02
+    smooth: 0.5
+    start_type_description_service: true
+    turn_threshold: 0.45
+    use_sim_time: false
+    vision_timeout_s: 0.5
+    width_tol: 0.03
+

@@ -12,11 +12,7 @@ ekf_filter_node:
 
     # 바퀴(공분산 붙은 버전): vx, vy, vyaw
     odom0: /wheel/odom_cov
-    odom0_config: [false, false, false,
-                   false, false, false,
-                   true,  true,  false,
-                   false, false, true,
-                   false, false, false]
+    odom0_config: [false, false, false, false, false, false, true, true, false, false, false, false, false, false, false]
 
     # IMU: 회전 속도(vyaw)만. 방향값(yaw)은 쓰지 않음 → 센서가 멈춰도 방향을 붙잡지 않음
     imu0: /imu_raw

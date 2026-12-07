@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 Point = tuple[float, float]
+# (start, end, lane_change) or (start, end, lane_change, cost from the file)
+Edge = tuple[int, int, bool] | tuple[int, int, bool, float | None]
 MIN_EDGE_M = 0.002  # Shorter edges are duplicate nodes and are never snapped to.
 
 
@@ -44,16 +46,19 @@ class LaneGraph:
     def __init__(
         self,
         nodes: dict[int, Point],
-        edges: list[tuple[int, int, bool]],
+        edges: list[Edge],
         lane_change_penalty_m: float = 0.30,
     ) -> None:
         self.nodes = nodes
         self.adjacency: dict[int, list[tuple[int, float]]] = {}
         self.lane_edges: list[tuple[int, int]] = []
         self.lane_change_count = 0
-        for start, end, lane_change in edges:
+        for start, end, lane_change, *rest in edges:
+            given = rest[0] if rest else None
             length = math.dist(nodes[start], nodes[end])
             cost = length + (lane_change_penalty_m if lane_change else 0.0)
+            if given is not None:  # File cost wins (seconds in all_lanes).
+                cost = given
             self.adjacency.setdefault(start, []).append((end, cost))
             if lane_change:
                 self.lane_change_count += 1
@@ -68,7 +73,7 @@ class LaneGraph:
         """Load nodes and edges; reverse flips every edge direction."""
         features = json.loads(path.read_text())['features']
         nodes: dict[int, Point] = {}
-        edges: list[tuple[int, int, bool]] = []
+        edges: list[Edge] = []
         for feature in features:
             props = feature.get('properties', {})
             if feature['geometry']['type'] == 'Point':
@@ -78,8 +83,12 @@ class LaneGraph:
                 start, end = props['startid'], props['endid']
                 if reverse:
                     start, end = end, start
-                change = bool(props.get('metadata', {}).get('lane_change', False))
-                edges.append((start, end, change))
+                meta = props.get('metadata', {})
+                change = bool(meta.get('lane_change', False))
+                change = change or str(meta.get('kind', '')).startswith('lane_change')
+                cost = props.get('cost')
+                given = float(cost) if cost is not None else None
+                edges.append((start, end, change, given))
         return cls(nodes, edges, lane_change_penalty_m)
 
     def snap(

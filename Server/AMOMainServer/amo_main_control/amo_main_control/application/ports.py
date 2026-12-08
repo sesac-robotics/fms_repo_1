@@ -1,0 +1,21 @@
+"""Ports: what the application needs from the outside world."""
+
+from __future__ import annotations
+
+from typing import Protocol
+
+from amo_main_control.application.messages import VehicleCommand
+
+
+class VehicleCommandPort(Protocol):
+    """IF-04. Implemented by RosVehicleLink (later) and MockVehicleLink."""
+
+    def send(self, command: VehicleCommand) -> None: ...
+
+
+class RouteEstimator(Protocol):
+    """Drive-time estimates on the lane graph, in seconds; None if no route."""
+
+    def from_pose(self, x_m: float, y_m: float, place_key: str) -> float | None: ...
+
+    def between(self, from_key: str, to_key: str) -> float | None: ...

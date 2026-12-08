@@ -19,14 +19,16 @@ VS Code에서는 "docs/plan.md의 Stage N을 구현해"처럼 단계 번호로 �
 
 설계는 Confluence의 [Main Control Python 설계](https://k8c1.atlassian.net/wiki/spaces/K8C1sesac/pages/23527524),
 업무 규칙은 [FMS 동작 명세](https://k8c1.atlassian.net/wiki/spaces/K8C1sesac/pages/22544428)를 따릅니다.
-지금은 FMS 핵심(배차, 상태 머신, 보고 대조, 예외 처리)과 PostgreSQL 저장을 mock 차량과 임시 DB로만 검증했습니다.
-TCP, ROS 2 연결과 실차 검증은 아직 없습니다. 실행한 서버는 상태 확인과 운영 현황 조회만 제공하고 배차는 하지 않습니다.
+FMS 핵심(배차, 상태 머신, 보고 대조, 예외 처리), PostgreSQL 저장, FMS용 TCP 포트(로그인, 운영 현황, 운영자 명령)와
+시뮬레이션 모드까지 mock 차량과 임시 DB로만 검증했습니다. ROS 2 연결과 실차 검증은 아직 없습니다.
+시뮬레이션 결과는 실차 결과가 아닙니다.
 
 | 폴더 | 내용 |
 | --- | --- |
 | `amo_main_control/domain/` | 상태 머신, 배차 규칙, 보고 대조, 배터리 규칙. DB·네트워크·ROS를 모릅니다 |
 | `amo_main_control/application/` | 유스케이스(호출, 배차, 보고, 연결, 탑승 확인)와 포트(Protocol) |
-| `amo_main_control/adapters/` | 포트 구현: PostgreSQL(`db/`), HTTP(FastAPI, 상태 확인과 운영 현황), mock 차량과 경로 |
+| `amo_main_control/adapters/` | 포트 구현: PostgreSQL(`db/`), FastAPI 라우트(`http/`), FMS TCP 포트(`tcp/`), mock 차량·경로·시뮬레이터(`mock/`) |
+| `amo_main_control/runtime.py` | 환경 변수에 따라 무엇을 띄울지 정한다(DB, 시뮬레이션, 계정) |
 
 ## 실행
 
@@ -43,11 +45,41 @@ ROS 2를 `source`한 터미널에서는 ROS의 `PYTHONPATH` 때문에 pytest가 
 DB 테스트는 Docker로 임시 PostgreSQL 컨테이너를 띄우고 끝나면 지운다. 강의실 DB에는 접속하지 않는다.
 Docker가 없으면 DB 테스트는 건너뛴다.
 
+### 시뮬레이션 모드 (DB 없이)
+
+로봇 없이 FMS 화면을 확인할 때 쓴다. mock Pinky 4대가 차고에서 출발해 스스로 이동·탑승·하차·충전하고,
+`AMO_SIM_RIDE_EVERY_S`초마다 S1–S4 사이 호출이 생긴다. 모든 기록은 메모리에만 있고 프로세스를 끄면 사라진다.
+
+```bash
+AMO_SIMULATION=1 AMO_DEV_PASSWORD='<개발용 비밀번호>' uv run amo-main-control
+# FMS TCP 127.0.0.1:18087 에 admin@amo.local / <개발용 비밀번호> 로 로그인
+```
+
+### DB와 함께
+
+```bash
+export AMO_DB_DSN='postgresql://...'      # 개발용 DB. 강의실 DB 금지
+export AMO_JWT_SECRET='<32바이트 이상 임의 문자열>'
+uv run amo-main-control-account --email <메일> --name 관제 --role ADMIN   # 비밀번호는 터미널에서 입력
+uv run amo-main-control
+```
+
+DB만 주면 로그인과 운영 현황만 제공하고, 차량 연결이 없으므로 운영자 명령은 503이다.
+`AMO_SIMULATION=1`을 함께 주면 mock 차량 기록을 그 DB에 쓰므로 버려도 되는 DB에서만 쓴다.
+
 | 환경 변수 | 내용 |
 | --- | --- |
-| `AMO_DB_DSN` | PostgreSQL 접속 문자열. 없으면 운영 현황은 503 |
-| `AMO_DEV_TOKEN` | `GET /api/operations`의 개발용 Bearer 토큰. 없으면 503. Stage 5에서 로그인으로 교체 |
-| `AMO_HTTP_HOST`, `AMO_HTTP_PORT` | HTTP 주소와 포트(기본 `0.0.0.0:18088`) |
+| `AMO_DB_DSN` | PostgreSQL 접속 문자열. `vehicle_commands.params`(V26)가 있어야 쓰기 저장소가 열린다 |
+| `AMO_JWT_SECRET` | 토큰 서명 키(32바이트 이상). DB를 쓰면 필수. DB 없는 시뮬레이션에서 없으면 실행마다 새로 만든다 |
+| `AMO_SESSION_TTL_S` | 로그인 유지 시간(기본 43200초 = 12시간) |
+| `AMO_SIMULATION` | `1`이면 mock 차량 4대로 FMS를 돌린다 |
+| `AMO_DEV_PASSWORD` | DB 없는 시뮬레이션의 `admin@amo.local` 비밀번호. 메모리에만 있다 |
+| `AMO_SIM_RIDE_EVERY_S` | 시뮬레이션 호출 간격(기본 30초, `0`이면 자동 호출 없음) |
+| `AMO_FMS_HOST`, `AMO_FMS_PORT` | FMS TCP 주소와 포트(기본 `127.0.0.1:18087`). TLS가 없으므로 LAN에 열기 전에 정한다 |
+| `AMO_HTTP_HOST`, `AMO_HTTP_PORT` | HTTP 주소와 포트(기본 `0.0.0.0:18088`). 지금은 상태 확인만 |
+
+비밀값(DSN, JWT 키, 비밀번호)은 로그와 설정 출력에 나오지 않는다. 저장소에도 넣지 않는다.
+TCP 프레임, 경로, 오류 코드는 [TCP 계약](../../../interfaces/tcp/README.md)에 있다.
 
 ## DB 저장 규칙
 
@@ -71,5 +103,13 @@ Docker가 없으면 DB 테스트는 건너뛴다.
 - 차량 사건의 중복 검사는 epoch별이다(재부팅 뒤 같은 `event_key`가 와도 버리지 않는다).
 - 명령은 커밋 순서대로 나간다(전송 잠금).
 - `seq`는 보고 종류(event, result, status)마다 따로 센다. ROS 2는 토픽 사이의 순서를 보장하지 않기 때문이다.
+
+## 운영자 명령
+
+- `stop`은 연결된 차량이면 언제든 받는다. `resume`은 정지만 푼다. 재연결, 비상 정지, 연결 끊김, 이동 실패 뒤에는
+  `restart-approval`로 승인해야 하고, 승인은 차량이 연결돼 있을 때만 받는다(끊긴 동안 미리 승인할 수 없다).
+- `recall`은 배차를 끄고 차고로 보낸다. 탑승 전 호출은 다른 차량에 다시 배차되고, 승객이 타고 있으면 거부한다.
+- 지금 할 수 없는 명령은 큐에 쌓지 않고 409로 거부한다. 운영자가 "아무 일도 일어나지 않았다"는 것을 알아야 하기 때문이다.
+- 모든 명령은 계정 id와 함께 사건으로 남는다.
 
 차량 모션은 기본으로 꺼져 있다. 지금 단계는 mock 차량으로만 동작한다.

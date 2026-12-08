@@ -10,6 +10,11 @@ Admin과 Web Service는 TCP, AI Interface는 HTTP, 차량·차고·신호는 ROS
 
 중복 배차 방지, 권한 검사, 연결 단절, 재연결 시 이전 명령의 재실행 방지를 검증합니다.
 
+## 구현 계획
+
+다음 단계(DB, TCP, ROS 2, 실차, 교차로)와 완료 기준은 [docs/plan.md](docs/plan.md)에 있습니다.
+VS Code에서는 "docs/plan.md의 Stage N을 구현해"처럼 단계 번호로 지시합니다.
+
 ## 현재 구현 범위
 
 설계는 Confluence의 [Main Control Python 설계](https://k8c1.atlassian.net/wiki/spaces/K8C1sesac/pages/23527524),

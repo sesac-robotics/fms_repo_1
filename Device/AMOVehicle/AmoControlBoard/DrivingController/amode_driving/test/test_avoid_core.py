@@ -111,6 +111,16 @@ def test_waits_until_three_cells_are_seen() -> None:
     assert see_box(core, 3, now=1.0)[-1].action is Action.SEND  # 다 보이면 만든다
 
 
+def test_missing_lists_the_inputs_not_received_yet() -> None:
+    """못 받은 입력의 이름을 알려 준다 (노드가 조용히 기다리지 않고 로그를 내기 위함)."""
+    core = make_core(with_inputs=False)
+    assert core.missing(has_pose=False).count(',') == 3  # 지도, 경로, 로봇 위치, 스캔
+    core = make_core()
+    assert core.missing(has_pose=True) == 'Waiting for: scan (/scan with TF map->lidar)'
+    core.add_scan(BOX)
+    assert core.missing(has_pose=True) == ''
+
+
 def test_one_scan_is_not_counted_twice() -> None:
     """스캔 하나로 tick 을 여러 번 해도 확정되지 않는다 (스캔보다 판단 주기가 빠를 때)."""
     core = make_core()

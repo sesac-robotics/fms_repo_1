@@ -70,6 +70,7 @@ class AvoidCore:
         self.latest = np.zeros((0, 2))  # 가장 최근 스캔의 새 점
         self.fresh = False  # 지난 tick 뒤에 새 스캔이 왔는지
         self.resends = 0  # 같은 회피 경로를 다시 보낸 횟수
+        self.scans = 0  # 지금까지 받은 스캔 수
 
     # === 입력 ===
     def set_map(self, wall: WallMap) -> None:
@@ -92,7 +93,18 @@ class AvoidCore:
             return
         self.latest = keep_new(points, self.wall, self.pcfg)  # 지도에 없던 점만
         self.counter.add(self.latest)
-        self.fresh = True
+        self.fresh, self.scans = True, self.scans + 1
+
+    def missing(self, has_pose: bool) -> str:
+        """아직 못 받은 입력을 알리는 글 (로그용). 다 받았으면 빈 글."""
+        have = {
+            'map (/map)': self.wall is not None,
+            'lane path (/lane_path)': self.path is not None,
+            'robot pose (TF map->base_footprint)': has_pose,
+            'scan (/scan with TF map->lidar)': self.scans > 0,
+        }
+        names = ', '.join(name for name, ok in have.items() if not ok)
+        return f'Waiting for: {names}' if names else ''
 
     # === 주기 판단 ===
     def tick(self, now: float, pose: tuple[float, float], driving: bool) -> Step:

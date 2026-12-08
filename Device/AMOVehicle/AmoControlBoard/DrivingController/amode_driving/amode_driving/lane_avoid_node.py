@@ -56,10 +56,9 @@ class LaneAvoid(Node):
         self.dry_run = self.declare_parameter('dry_run', True).value  # 기본: 안 보냄
         self.scan_wait = self.declare_parameter('scan_wait_s', 2.0).value
         self.core: AvoidCore | None = None  # 그래프를 읽은 뒤 만들어짐
-        self.wall = None  # 판단부보다 지도가 먼저 오면 여기 둠
         self.goal: PoseStamped | None = None  # 기억해 둔 목적지
         self.driving, self.goal_handle = False, None  # 주행 중인지 / 내가 보낸 주행
-        self.asked = False  # lane_planner 에 파라미터를 물어봤는지
+        self.wall, self.asked = None, False  # 먼저 온 지도 / lane_planner 에 물어봤는지
         self.scans: deque = deque(maxlen=30)  # 아직 처리 안 한 스캔
         self.tf = Buffer()
         TransformListener(self.tf, self)
@@ -111,6 +110,7 @@ class LaneAvoid(Node):
     def on_path(self, msg: PathMsg) -> None:
         if self.core is not None:  # lane_planner 가 새로 만든 원래 차로 경로
             self.core.set_path(conv.path_points(msg))
+            self.get_logger().info(f'Lane path received: {len(msg.poses)} points')
 
     def on_goal(self, msg: PoseStamped) -> None:
         self.goal = msg  # 돌려줄 때 다시 낼 목적지
@@ -148,11 +148,11 @@ class LaneAvoid(Node):
         if self.scans:
             self.feed_scans()
         robot = self.pose_at('base_footprint', Time())  # 가장 최근 로봇 위치
-        if robot is None:
-            return None
+        waiting = self.core.missing(robot is not None)  # 아직 못 받은 입력
+        if waiting:  # 조용히 기다리지 않고 5 초마다 알림
+            return self.get_logger().info(waiting, throttle_duration_sec=5.0)
         now = self.get_clock().now().nanoseconds * 1e-9
-        driving = self.driving or self.dry_run  # dry_run 은 서 있어도 판단해 보여 줌
-        self.act(self.core.tick(now, robot[:2], driving))
+        self.act(self.core.tick(now, robot[:2], self.driving or self.dry_run))
 
     # === 할 일 실행 ===
     def act(self, step: Step) -> None:

@@ -1,28 +1,23 @@
 # Integration and release workflow
 
-## During reconstruction
+## Feature work
 
-The [archive tag](https://github.com/sesac-robotics/fms_repo_1/tree/archive/pre-reconstruction) preserves the starting tree at `f73221aaf6b8a646d4cca6ae001451c1fca60be5`. The default branch remains `main`. Only the reconstruction PR targets the original `dev` baseline. Wait for its review and merge before starting imports.
-
-Keep active work on its original branch. Do not merge the clean tree into those branches automatically. When a component is ready, start from the current integration branch in a clean checkout.
+Start a new `feature/*` branch from the latest `dev` in a clean working tree. Keep ongoing work on its existing branch.
 
 ```sh
 git fetch origin refs/heads/dev:refs/remotes/origin/dev
 git switch --no-track -c feature/driving-controller origin/dev
 ```
 
-Choose a unique branch name. Read the original commits and migrate only verified files, dependencies and tests to the new component path. Preserve attribution. Record the source branch and exact SHA in the PR, including any later delta. Never merge an entire legacy branch to migrate a component. Continue subsequent development from current `dev`.
+Use a unique branch name. When importing older work, move only the verified code, dependencies, contracts and tests. Credit the original authors and record the source branch and commit in the PR. The [archive tag](https://github.com/sesac-robotics/fms_repo_1/tree/archive/pre-reconstruction) preserves the earlier layout.
 
-## Review gates
+## Review and release
 
-| Target | Source | Evidence | Review |
-| --- | --- | --- | --- |
-| `dev` | A focused feature or fix | Owner, contract, component tests, CI and remaining gaps | One reviewer |
-| `main` | `dev` | Exact release commit, integration and scenario evidence, affected device results and rollback reference | Two approvals and Git maintainer sign-off |
+1. Run the relevant [local checks](checks.md) and test the affected behavior. Push only your working branch.
+2. Open a PR to `dev` with a summary, test results and any gaps. A teammate reviews and tests the change before merging it.
+3. Test the integrated system on `dev`. Record simulations and physical results separately. After team approval, the Git maintainer verifies the tested commit and merges the release PR from `dev` into `main`.
 
-Use PRs and prohibit direct pushes, force pushes and deletion on both shared branches. These are review requirements. Verify GitHub enforcement separately. A maintainer may handle an urgent fix through a reviewed `hotfix/*` PR from `main` and must bring the same fix back into `dev`. Preserve ancestry when promoting `dev`. The initial structure must not be promoted as a runnable release.
-
-Document the tested input, expected outcome, actual outcome and environment. Record skipped checks with the reason. Distinguish offline, integrated and physical results. For each imported component, add its real build, contract and test commands to CI with the implementation. Run the complete applicable suite for a release. Do not claim skipped suites as passes.
+Keep `main` as the default branch. Preserve both shared branches and their history. Use pull requests for all changes to them.
 
 ## Starting branch inventory
 

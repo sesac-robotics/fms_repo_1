@@ -88,6 +88,7 @@ class Command:
     status: CommandStatus = CommandStatus.ISSUED
     settled_at: datetime | None = None
     outcome: str = ''
+    valid_until: datetime | None = None
 
 
 @dataclass(slots=True)
@@ -102,3 +103,9 @@ class Event:
     command_id: int | None = None
     result_code: ResultCode | None = None
     details: dict[str, Any] = field(default_factory=dict)
+    # Where the event stands in a vehicle's report stream (DB state_* columns).
+    state_scope: str | None = None  # VEHICLE: the vehicle state became state_to.
+    state_from: VehicleState | None = None
+    state_to: VehicleState | None = None
+    epoch: str | None = None
+    seq: int | None = None

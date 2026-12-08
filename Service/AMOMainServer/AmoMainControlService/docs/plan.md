@@ -47,6 +47,8 @@ cd ../../.. && uv run python tests/repository/check_tree.py
 
 - [x] Stage 1–3: skeleton, domain rules, services and mock vehicles. PR #5 (`fb66329`),
   51 tests. Simulated only.
+- [x] Stage 4: PostgreSQL store and operations snapshot. Simulated only; see the
+  result and the open dependency in the stage below.
 
 ### Stage 4 — PostgreSQL store and operations snapshot
 
@@ -69,6 +71,22 @@ cd ../../.. && uv run python tests/repository/check_tree.py
 - Done when: the mock taxi flow passes against a throw-away PostgreSQL (container),
   a snapshot test checks every key above, and a restart of the process keeps state.
 - Out of scope: authentication (use a configured development token), TCP.
+- Result (2026-12-08, commits `1b4fe17`, `8338b62`, `60bea45`): all three criteria met
+  against a throw-away `postgres:17-alpine` container.
+  Clean worktree: `uv sync --locked`, ruff format and check passed, `pytest -q` 103
+  passed (51 before, 28 of them now also on PostgreSQL), `check_tree.py` 0 errors.
+  - Taxi flow: every application test runs on both the in-memory and PostgreSQL store.
+  - Snapshot: `tests/http/test_operations.py`; the PyQt parser at `f73221a` also read it.
+  - Restart: `tests/db/test_restart.py`, including a process killed in mid-ride.
+- Still open:
+  - The Amo DB owner has not imported the migrations. The tests apply V1–V25 (without
+    `demo/`) from `f73221a` and add `vehicle_commands.params jsonb` themselves. Main
+    Control refuses a database without that column.
+  - `main.py` serves the snapshot but does not start the FMS: there is no vehicle link
+    until Stage 5 (mock) or 6 (ROS 2). Whoever adds it must also call `Fms.tick()`
+    about once a second.
+  - `trips` and `passenger_checks` are not written: the FMS core has no trip record
+    yet. Fares and settlement need them.
 
 ### Stage 5 — TCP gateway and operator commands
 
@@ -121,6 +139,7 @@ cd ../../.. && uv run python tests/repository/check_tree.py
 | Item | Owner | Current default |
 | --- | --- | --- |
 | Interface v2: per-stream `seq`, register reports state, `ASSIGNED -> WAITING_DISPATCH`, new event types | 관제 팀장 + driving | Implemented as proposals |
+| DB: `vehicle_commands.params jsonb`; event scopes `FMS`, `EVENT`, `RESULT` and type `FMS_VEHICLE` in `operation_events` | 관제 + Amo DB owner | Implemented as proposals |
 | Energy drain rate and battery curve | driving | 1 %/min, Pinky default line |
 | No-show timeout, `valid_until` | 관제 | 60 s, 30 s |
 | Topic namespace by `vehicle_id` or `vehicle_no` | 관제 + driving | `vehicle_id` |

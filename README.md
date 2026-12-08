@@ -167,48 +167,67 @@ tests/integration/README.md
 - 한계: 반대 방향 차로로는 넘어가지 않습니다. 움직이는 장애물, 교차로 안 장애물, 다른 길로 재경로, 멈춘 뒤 재출발은 없습니다. 실물 트랙(v3.1)은 반대 방향 차로가 가까워 대부분 회피 대신 정지합니다.
 - 검증: MuJoCo ROS 통합 시뮬에서 회피 후 복귀와 회피 불가 시 정지를 확인했습니다. 실물은 아직 확인하지 않았습니다.
 
+아래 0 → 1 → 2 순서대로 하면 됩니다. 패키지 README는 [여기](Device/AMOVehicle/AmoControlBoard/DrivingController/amode_driving/README.md)입니다.
+
+### 0. 준비 (처음 한 번)
+
+| 대상 | 할 일 | 확인 |
+|---|---|---|
+| Pinky | 사용자 이름이 `pinky`일 것 (설정 파일 경로가 `/home/pinky/...`로 고정) | `echo $HOME` → `/home/pinky` |
+| Pinky | Pinky 기본 워크스페이스 `~/pinky_pro` 빌드 ([pinky_pro](https://github.com/pinklab-art/pinky_pro) 문서대로) | `ls ~/pinky_pro/install/setup.bash` |
+| Pinky, PC | 패키지 README **3절 설치**를 그대로 실행 (`~/amode_ws`, `~/amode_env.sh`가 생김) | `ls ~/amode_env.sh ~/amode_ws/install/setup.bash` |
+| Pinky, PC | 패키지 README **4절**대로 `~/amode_env.sh`의 `AMODE_DOMAIN`을 Pinky와 PC가 **같은 번호**로 | 새 터미널에 `[AMoDE] ROS_DOMAIN_ID=번호`가 양쪽 같게 나옴 |
+| Pinky, PC | 같은 Wi-Fi에 연결. PC에서 Pinky로 접속: `ssh pinky@<Pinky IP>` | PC에서 `ros2 topic list`에 Pinky 토픽이 보임 (2번 실행 뒤) |
+
 ### 1. Pinky에 받기 (처음 한 번, 그리고 코드가 바뀔 때마다)
 
-Pinky 터미널에서 실행합니다. 브랜치를 받고, 빌드하고, 실행 스크립트 사본을 새것으로 바꿉니다.
-아래 블록을 그대로 복사해 붙여 넣으면 됩니다. 고칠 곳은 없고, 소스 위치는 스스로 찾습니다. 정상이면 `[1/5]`부터 `[5/5]`까지 나오고 마지막 줄이 `✅ 완료: 장애물 회피 켜짐 (dry_run: false)`입니다. 중간에 `❌` 줄이 나오면 거기서 멈춘 것입니다.
+Pinky 터미널에 아래 블록을 그대로 붙여 넣습니다. 고칠 곳은 없습니다. 필요한 프로그램 설치, 브랜치 받기, 빌드, 실행 스크립트와 지도 파일 복사를 차례로 합니다.
+정상이면 `[1/6]`부터 `[6/6]`까지 나오고 마지막 줄이 `✅ 완료: 장애물 회피 켜짐 (dry_run: false)`입니다. `❌` 줄이 나오면 거기서 멈춘 것이고, 그 줄에 할 일이 적혀 있습니다.
 
 ```bash
 (
-source ~/amode_env.sh > /dev/null
-cd ~/amode_ws || { echo "❌ ~/amode_ws 폴더가 없음"; exit 1; }
+source ~/amode_env.sh > /dev/null || { echo "❌ ~/amode_env.sh 없음 → 0번 준비(패키지 README 3절 설치)부터"; exit 1; }
+cd ~/amode_ws || { echo "❌ ~/amode_ws 폴더 없음 → 0번 준비(패키지 README 3절 설치)부터"; exit 1; }
 SRC=$(colcon list -p --packages-select amode_driving 2> /dev/null)
-[ -n "$SRC" ] || { echo "❌ amode_driving 패키지를 ~/amode_ws에서 찾지 못함"; exit 1; }
-REPO=$(git -C "$SRC" rev-parse --show-toplevel) || { echo "❌ $SRC 가 git 저장소가 아님"; exit 1; }
-echo "[1/5] 소스 찾음: $SRC"
-git -C "$REPO" fetch origin && git -C "$REPO" switch feature/driving-obstacle-avoid && git -C "$REPO" pull --ff-only || { echo "❌ 브랜치 받기 실패"; exit 1; }
-echo "[2/5] 브랜치 받음: $(git -C "$REPO" log -1 --format='%h %s')"
+[ -n "$SRC" ] || { echo "❌ amode_driving 패키지를 ~/amode_ws에서 찾지 못함 → 0번 준비(패키지 README 3절 설치)부터"; exit 1; }
+SRC=$(realpath "$SRC")
+REPO=$(git -C "$SRC" rev-parse --show-toplevel 2> /dev/null) || { echo "❌ $SRC 는 git으로 받은 폴더가 아니라 복사본임 → 이 폴더를 다른 곳으로 옮기고 패키지 README 3절 설치를 다시 실행"; exit 1; }
+echo "[1/6] 소스 찾음: $SRC"
+sudo apt install -y tmux python3-opencv python3-scipy || { echo "❌ 프로그램 설치 실패 (인터넷 연결 확인)"; exit 1; }
+command -v rpicam-vid > /dev/null || echo "⚠️ rpicam-vid 없음: 카메라 차선 보정(lane_camera)이 안 뜸"
+echo "[2/6] 필요한 프로그램 설치 끝"
+git -C "$REPO" fetch origin && git -C "$REPO" switch feature/driving-obstacle-avoid && git -C "$REPO" pull --ff-only || { echo "❌ 브랜치 받기 실패 (인터넷 연결, 고친 파일이 있는지 확인: git -C $REPO status)"; exit 1; }
+echo "[3/6] 브랜치 받음: $(git -C "$REPO" log -1 --format='%h %s')"
 colcon build --symlink-install --packages-select amode_driving || { echo "❌ 빌드 실패"; exit 1; }
 source install/setup.bash
-echo "[3/5] 빌드 끝"
-mkdir -p ~/baseline_20261204 && cp "$SRC/config/baseline_20261204/start_baseline.sh" ~/baseline_20261204/start_baseline.sh || { echo "❌ start_baseline.sh 복사 실패"; exit 1; }
-grep -q lane_avoid ~/baseline_20261204/start_baseline.sh || { echo "❌ start_baseline.sh 에 lane_avoid 줄이 없음"; exit 1; }
-echo "[4/5] 실행 스크립트 교체: ~/baseline_20261204/start_baseline.sh"
 python3 -c "import amode_driving.lane_avoid_node" || { echo "❌ lane_avoid 노드를 불러오지 못함"; exit 1; }
-echo "[5/5] lane_avoid 노드 확인"
-echo "✅ 완료: 장애물 회피 켜짐 ($(grep -m1 'dry_run:' "$SRC/config/obstacle_avoid.yaml" | cut -d'#' -f1 | xargs))"
+echo "[4/6] 빌드 끝"
+B=~/baseline_20261204; C="$SRC/config"
+keep() { for f in "${@:2}"; do [ -e "$1/$(basename "$f")" ] || cp "$f" "$1/" || return 1; done; }  # 없는 파일만 복사
+mkdir -p $B/params ~/maps && cp "$C"/baseline_20261204/*.sh $B/ && chmod +x $B/*.sh && keep $B/params "$C"/baseline_20261204/params/*.yaml || { echo "❌ 실행 스크립트 복사 실패"; exit 1; }
+grep -q lane_avoid $B/start_baseline.sh || { echo "❌ start_baseline.sh 에 lane_avoid 줄이 없음"; exit 1; }
+echo "[5/6] 실행 스크립트 준비: $B"
+keep ~/maps "$C"/maps/track_slam_v2/* "$C"/camera/pinky_de7b.yaml || { echo "❌ 지도 파일 복사 실패"; exit 1; }
+echo "[6/6] 지도 파일 준비: ~/maps (이미 있던 파일은 그대로 둠)"
+echo "✅ 완료: 장애물 회피 켜짐 ($(grep -m1 'dry_run:' "$C/obstacle_avoid.yaml" | cut -d'#' -f1 | xargs))"
 )
 ```
 
-
 ### 2. 실행 (원래 방법과 같음)
 
-| 순서 | 위치 | 할 일 |
-|---|---|---|
-| 1 | Pinky | `~/baseline_20261204/start_baseline.sh` 실행. `✅ 준비 완료`가 나올 때까지 로봇을 움직이지 않음 |
-| 2 | PC | `amode_rviz` 실행 후 **2D Pose Estimate**로 실제 위치·방향 지정 |
-| 3 | PC | RViz **2D Goal Pose**로 차선 위에 목적지 지정 (화살표는 진행 방향) |
-| 4 | Pinky | 끝나면 로봇이 멈춘 상태에서 `~/baseline_20261204/stop_baseline.sh` |
+| 순서 | 위치 | 할 일 | 보여야 하는 것 |
+|---|---|---|---|
+| 1 | Pinky | `~/baseline_20261204/start_baseline.sh` | `✅ 준비 완료`. 처음 15초는 로봇을 건드리지 않음(IMU 보정) |
+| 2 | PC | `amode_rviz` 실행 → 위쪽 **2D Pose Estimate**로 로봇의 실제 위치를 찍고 실제 방향으로 끌기 | 지도가 보이고, 라이다 점이 지도 벽과 겹침. 안 겹치면 다시 찍음 |
+| 3 | PC | 위쪽 **2D Goal Pose**로 차선 위에 목적지를 찍고 진행 방향으로 끌기 | 하늘색 경로(`/lane_path`)가 생기고 로봇이 출발 |
+| 4 | Pinky | 끝나면 로봇이 멈춘 뒤 `~/baseline_20261204/stop_baseline.sh` | 프롬프트로 돌아옴 |
 
 장애물 회피를 위해 따로 띄울 것은 없습니다. 1번 스크립트가 `lane_avoid`를 tmux 창 `AV`에 띄웁니다.
+경로가 안 생기면 `tmux attach -t amode`의 `P5` 창 로그를 봅니다(목적지가 차선에서 멀거나 방향이 반대면 실패 이유가 나옵니다).
 
-### 3. 동작 확인 (로그 보기)
+### 3. 동작 확인
 
-Pinky 터미널에서 아래를 실행한 뒤 `Ctrl+b`를 누르고 `w`를 눌러 목록에서 `AV` 창을 고릅니다. 나올 때는 `Ctrl+b`를 누르고 `d`를 누릅니다(노드는 계속 돕니다).
+로그: Pinky 터미널에서 아래를 실행하고 `Ctrl+b`를 누른 뒤 `w`를 눌러 `AV` 창을 고릅니다. 나올 때는 `Ctrl+b`를 누른 뒤 `d`입니다(노드는 계속 돕니다).
 
 ```bash
 tmux attach -t amode
@@ -223,12 +242,20 @@ tmux attach -t amode
 | `cancel: ...: no detour, stopping` | 비킬 수 없어 멈춤. 스스로 다시 출발하지 않음 |
 | 줄 끝의 `(dry_run: nothing sent)` | 미리 보기라 로봇에 보내지 않음 |
 
+회피 경로를 RViz에서 보려면 왼쪽 아래 **Add → By topic → `/lane_avoid/path` → Path**를 한 번 추가합니다.
 
-### 4. 끄기 / 미리 보기 (dry_run)
+### 4. 비상 정지
+
+로봇을 들어 올리거나, Pinky 터미널에서 아래를 실행합니다(주행 중인 Nav2 목표를 취소). 그 뒤 `stop_baseline.sh`로 끕니다.
+
+```bash
+source ~/amode_env.sh && ros2 service call /follow_path/_action/cancel_goal action_msgs/srv/CancelGoal "{}"
+```
+
+### 5. 끄기 / 미리 보기 (dry_run)
 
 `dry_run: true`면 판단과 로그만 내고 로봇에 아무것도 보내지 않습니다. 실물에서 처음 쓸 때는 이 상태로 로그부터 확인하기를 권합니다.
-
-Pinky 터미널에 아래 블록을 그대로 붙여 넣습니다. 값을 바꾸고, 빌드하고, 주행 스택을 다시 띄웁니다. 다시 켤 때는 둘째 줄의 `WANT=true`만 `WANT=false`로 바꿉니다.
+Pinky 터미널에 아래 블록을 그대로 붙여 넣습니다. 다시 켤 때는 둘째 줄의 `WANT=true`만 `WANT=false`로 바꿉니다. 끝나면 2번의 2D Pose Estimate부터 다시 합니다.
 
 ```bash
 (
@@ -246,6 +273,6 @@ echo "[2/3] 빌드 끝"
 )
 ```
 
-`AV` 창의 시작 로그 `lane_avoid ready: ... dry_run=True`로 적용된 값을 확인합니다. 다시 띄운 뒤에는 2D Pose Estimate를 다시 합니다.
+`AV` 창의 시작 로그 `lane_avoid ready: ... dry_run=True`로 적용된 값을 확인합니다.
 
 설정값, 시뮬 절차, 실물 주의 사항은 [README_obstacle_avoid.md](Device/AMOVehicle/AmoControlBoard/DrivingController/amode_driving/README_obstacle_avoid.md)에 있습니다.

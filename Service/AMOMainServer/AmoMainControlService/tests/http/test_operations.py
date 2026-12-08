@@ -2,15 +2,12 @@
 
 import psycopg
 import pytest
-from fastapi.testclient import TestClient
 from fms_world import build_world
+from staff import signed_in
 
 from amo_main_control.adapters.db.snapshot import PgOperations
-from amo_main_control.adapters.http.app import create_app
 from amo_main_control.domain.enums import StopReason
 
-TOKEN = 'test-token'
-AUTH = {'Authorization': f'Bearer {TOKEN}'}
 SIGNAL = """
 INSERT INTO signal_latest VALUES ('TL-1', 'ALL_RED', 'HOLD', 'ALL_RED', 900, 5000,
     4000, 1000, 500, false, 7, 12345, 'HOLD ALL_RED', 'OK', now(), 1100, 0)
@@ -23,11 +20,12 @@ def api(database, open_store):
     with psycopg.connect(database) as conn:
         conn.execute(SIGNAL)
     with PgOperations(database) as operations:
-        yield TestClient(create_app(operations, TOKEN)), world
+        yield signed_in(operations), world
 
 
 def snapshot(client) -> dict:
-    response = client.get('/api/operations', headers=AUTH)
+    client, auth = client
+    response = client.get('/api/operations', headers=auth)
     assert response.status_code == 200
     return response.json()
 
@@ -114,21 +112,12 @@ def test_vehicle_that_never_registered_is_shown_as_unknown(api) -> None:
     assert vehicle['xM'] is None and vehicle['batteryPercent'] is None
 
 
-@pytest.mark.parametrize(
-    'headers', [{}, {'Authorization': 'Bearer wrong'}, {'Authorization': TOKEN}]
-)
-def test_snapshot_needs_the_token(headers) -> None:
-    client = TestClient(create_app(lambda: {}, TOKEN))
-    assert client.get('/api/operations', headers=headers).status_code == 401
-
-
-def test_without_a_token_or_database_the_snapshot_is_closed() -> None:
-    for app in (create_app(lambda: {}, ''), create_app(None, TOKEN)):
-        response = TestClient(app).get('/api/operations', headers=AUTH)
-        assert response.status_code == 503
+def test_without_a_snapshot_source_the_snapshot_is_closed() -> None:
+    client, auth = signed_in(None)
+    assert client.get('/api/operations', headers=auth).status_code == 503
 
 
 def test_unreachable_database_is_503() -> None:
     with PgOperations('postgresql://127.0.0.1:1/none', timeout_s=0.5) as operations:
-        client = TestClient(create_app(operations, TOKEN))
-        assert client.get('/api/operations', headers=AUTH).status_code == 503
+        client, auth = signed_in(operations)
+        assert client.get('/api/operations', headers=auth).status_code == 503

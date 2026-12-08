@@ -58,7 +58,7 @@ class LaneAvoid(Node):
         self.core: AvoidCore | None = None  # 그래프를 읽은 뒤 만들어짐
         self.wall = None  # 판단부보다 지도가 먼저 오면 여기 둠
         self.goal: PoseStamped | None = None  # 기억해 둔 목적지
-        self.driving, self.handle = False, None  # 주행 중인지 / 내가 보낸 주행
+        self.driving, self.goal_handle = False, None  # 주행 중인지 / 내가 보낸 주행
         self.asked = False  # lane_planner 에 파라미터를 물어봤는지
         self.scans: deque = deque(maxlen=30)  # 아직 처리 안 한 스캔
         self.tf = Buffer()
@@ -179,11 +179,11 @@ class LaneAvoid(Node):
         handle = future.result()
         if not handle.accepted:
             return self.get_logger().error('FollowPath rejected')
-        self.handle = handle
+        self.goal_handle = handle
         handle.get_result_async().add_done_callback(lambda f: self.on_result(f, handle))
 
     def on_result(self, future, handle) -> None:
-        if handle is not self.handle:
+        if handle is not self.goal_handle:
             return  # 내가 새 회피 경로로 바꿔 보낸 경우
         if future.result().status == GoalStatus.STATUS_SUCCEEDED:
             self.core.new_goal()  # 회피 경로로 목적지까지 도착

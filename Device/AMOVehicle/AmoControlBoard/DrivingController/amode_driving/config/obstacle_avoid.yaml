@@ -1,0 +1,31 @@
+# config/obstacle_avoid.yaml - lane_avoid 노드 설정 (장애물 회피)
+# 실행: python3 -m amode_driving.lane_avoid_node --ros-args --params-file <이 파일>
+# 그래프 파일과 방향 뒤집기 값은 여기 없다. 실행 중인 lane_planner 에서 읽어 온다.
+# 여기 없는 기준값은 코드 기본값을 쓴다 (obstacle_points.py, detour_path.py, avoid_state.py).
+lane_avoid:
+  ros__parameters:
+    dry_run: true            # true 면 판단·로그·/lane_avoid/path 발행만 하고 로봇에 명령을 안 보냄
+    period_s: 0.1            # 판단 주기(초)
+    scan_wait_s: 2.0         # 스캔 시각의 TF 를 기다리는 한도(초), 넘으면 그 스캔은 버림
+
+    # --- 감지 (obstacle_points.PointsConfig) ---
+    wall_gap_m: 0.05         # 지도 벽에서 이 안의 점은 벽으로 봄
+    near_m: 0.15             # 앞쪽 보는 범위 시작
+    look_m: 1.0              # 앞쪽 보는 범위 끝
+    corridor_half_m: 0.115   # 통로 반폭 = 몸체 0.055 + 바퀴 보정 0.03 + 여유 0.03
+    min_hits: 3              # 칸을 쓰는 데 필요한 스캔 수
+    confirm_scans: 2         # 확정에 필요한 연속 스캔 수
+
+    # --- 회피 경로 (detour_path.DetourConfig) ---
+    body_half_m: 0.055       # 몸체 반폭. RPP footprint 와 같은 값 (바꾸지 말 것)
+    obstacle_pad_m: 0.03     # 바퀴 보정: 라이다 면보다 낮아 안 보이는 부분
+    margin_m: 0.01           # 몸체와 장애물 사이 여유 (바퀴 보정을 뺀 뒤)
+    wall_margin_m: 0.01      # 몸체와 지도 벽 사이 여유
+    target_m: 0.03           # 여유가 이만큼 남으면 덜 비키는 쪽으로 정함
+    opposing_reach_m: 0.10   # 몸체 꼭짓점이 반대 방향 차로에서 떨어질 거리 (역주행 금지)
+    offset_max_m: 0.25       # 옆으로 비키는 거리 한도
+    ramp_m: 0.25             # 원래 차로로 돌아오는 길이
+
+    # --- 다시 만들기 (avoid_state.StateConfig) ---
+    rebuild_period_s: 0.5    # 회피 경로를 다시 만드는 가장 짧은 간격(초)
+    max_builds: 6            # 장애물 하나에 만들 수 있는 횟수, 넘으면 멈춤

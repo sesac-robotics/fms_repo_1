@@ -76,6 +76,29 @@ def reject_reason(
     return None, False
 
 
+def unavailable_reason(c: Candidate, rule: EnergyRule) -> str | None:
+    """Why a vehicle cannot take a new ride now, for the FMS screen.
+
+    None if it could, or if it is serving a ride already (busy is not a fault).
+    Unlike `reject_reason` this needs no ride: only the minimum battery counts.
+    """
+    if not c.dispatch_enabled:
+        return 'DISPATCH_DISABLED'
+    if not c.connected:
+        return 'NOT_CONNECTED'
+    if c.paused:
+        return 'PAUSED'
+    if c.has_open_dispatch:
+        return None
+    if c.state not in DISPATCHABLE_STATES:
+        return f'STATE_{c.state}'
+    if c.battery_percent is None:
+        return 'BATTERY_UNKNOWN'
+    if c.battery_percent < rule.min_percent:
+        return 'BATTERY_LOW'
+    return None
+
+
 def pick(
     candidates: Iterable[Candidate],
     trip_s: float,

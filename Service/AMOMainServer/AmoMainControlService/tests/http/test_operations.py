@@ -36,7 +36,7 @@ def test_snapshot_has_every_key_the_fms_client_reads(api) -> None:
     link.pump()
     link.publish_status()
     body = snapshot(client)
-    assert set(body) == {'vehicles', 'requests', 'events', 'signals'}
+    assert set(body) == {'vehicles', 'requests', 'events', 'commands', 'signals'}
     vehicle = body['vehicles'][0]
     assert vehicle.pop('batteryPercent') == pytest.approx(87.5)
     assert vehicle == {
@@ -51,6 +51,18 @@ def test_snapshot_has_every_key_the_fms_client_reads(api) -> None:
         'speedMps': 0.1,
         'dispatchEnabled': True,
         'needsOperator': False,
+        'lastReportAt': '2026-12-08T09:00:00Z',
+        'unavailableReason': None,  # Busy with a ride is not a fault.
+    }
+    assert body['commands'][0] | {'id': 0, 'issuedAt': '', 'settledAt': ''} == {
+        'id': 0,
+        'vehicle': 'PINKY-01',
+        'type': 'MOVE_TO',
+        'target': 'PICKUP S1',
+        'status': 'ACCEPTED',
+        'outcome': None,
+        'issuedAt': '',
+        'settledAt': '',
     }
     assert body['requests'] == [
         {'id': request.id, 'pickup': 'S1', 'destination': 'S2', 'status': 'ASSIGNED'}

@@ -86,10 +86,17 @@ Admin 및 Web Service와 Main Control 사이의 요청과 응답 형식을 관�
 
 | 키 | 항목 |
 | --- | --- |
-| `vehicles[]` | `id`, `vehicleNo`, `status`, `batteryPercent`, `connection`, `stopReason`, `xM`, `yM`, `yawRad`, `speedMps`, `dispatchEnabled`, `needsOperator` |
+| `vehicles[]` | `id`, `vehicleNo`, `status`, `batteryPercent`, `connection`, `stopReason`, `xM`, `yM`, `yawRad`, `speedMps`, `dispatchEnabled`, `needsOperator`, `lastReportAt`, `unavailableReason` |
 | `requests[]` | `id`, `pickup`, `destination`, `status` (최근 50건) |
 | `events[]` | `id`, `time`(UTC, `Z`), `type`, `vehicle`, `detail` (최근 50건) |
+| `commands[]` | `id`, `vehicle`, `type`, `target`, `status`, `outcome`, `issuedAt`, `settledAt` (최근 20건) |
 | `signals[]` | `receivedAt`, `state{...}` |
+
+- `lastReportAt`: 차량에서 마지막으로 보고가 온 시각. 화면은 위치가 얼마나 오래됐는지 보여 줄 때 쓴다.
+- `unavailableReason`: 지금 새 호출을 받을 수 없는 이유. `DISPATCH_DISABLED`, `NOT_CONNECTED`, `PAUSED`(정지 또는 승인 대기),
+  `STATE_<상태>`, `BATTERY_UNKNOWN`, `BATTERY_LOW`, `NOT_REGISTERED`. 받을 수 있거나 운행 중이면 `null`.
+- `commands[].status`: `ISSUED`(보냈고 답 없음), `ACCEPTED`, `COMPLETED`, `REJECTED`, `FAILED`(`outcome`에 `NO_ACK`,
+  `SEND_FAILED` 등), `EXPIRED`(재연결 또는 새 이동 명령으로 대체). 202 응답의 `commandId`로 찾는다.
 
 ## 상태 코드
 

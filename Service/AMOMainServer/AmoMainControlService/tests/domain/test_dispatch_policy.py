@@ -6,6 +6,7 @@ from amo_main_control.domain.dispatch_policy import (
     QueuedRequest,
     pick,
     service_order,
+    unavailable_reason,
 )
 from amo_main_control.domain.enums import VehicleState, WaitReason
 
@@ -78,3 +79,20 @@ def test_requests_are_served_in_receive_order() -> None:
         QueuedRequest(6, t0),
     ]
     assert service_order(queue) == [5, 6, 7]
+
+
+def test_screen_reason_says_why_a_vehicle_cannot_take_a_ride() -> None:
+    rule = EnergyRule()
+    cases = {
+        'DISPATCH_DISABLED': vehicle(1, dispatch_enabled=False, connected=False),
+        'NOT_CONNECTED': vehicle(1, connected=False),
+        'PAUSED': vehicle(1, paused=True),
+        'STATE_CHARGING': vehicle(1, state=VehicleState.CHARGING),
+        'BATTERY_UNKNOWN': vehicle(1, battery_percent=None),
+        'BATTERY_LOW': vehicle(1, battery_percent=rule.min_percent - 1),
+    }
+    for reason, candidate in cases.items():
+        assert unavailable_reason(candidate, rule) == reason
+    assert unavailable_reason(vehicle(1), rule) is None
+    busy = vehicle(1, has_open_dispatch=True, state=VehicleState.TO_DEST)
+    assert unavailable_reason(busy, rule) is None  # Serving a ride is no fault.

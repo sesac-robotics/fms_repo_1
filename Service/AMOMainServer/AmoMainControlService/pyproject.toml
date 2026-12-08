@@ -5,6 +5,7 @@ description = "AMoDE Main Control and FMS core (Python rewrite)"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi==0.165.2",
+    "psycopg[binary,pool]==3.3.9",
     "uvicorn==0.56.0",
 ]
 
@@ -27,6 +28,7 @@ packages = ["amo_main_control"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["tests"]
 
 [tool.ruff]
 target-version = "py312"

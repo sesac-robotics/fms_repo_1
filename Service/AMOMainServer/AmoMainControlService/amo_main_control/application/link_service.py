@@ -12,7 +12,7 @@ import uuid
 from collections.abc import Callable
 from datetime import timedelta
 
-from amo_main_control.application import motion
+from amo_main_control.application import motion, restart
 from amo_main_control.application.context import OPEN_COMMAND, FmsContext
 from amo_main_control.application.dispatch_service import DispatchService
 from amo_main_control.application.records import Command, Vehicle
@@ -87,13 +87,14 @@ class VehicleLinkService:
             if guard is not None:
                 guard(vehicle)
             vehicle.awaiting_restart = False
-            vehicle.state_mismatch_since = None
             ctx.event(
                 'RESTART_APPROVED',
                 f'restart-{vehicle_id}-{vehicle.epoch}-{ctx.now().isoformat()}',
                 vehicle_id=vehicle_id,
                 details=details or {},
             )
+            restart.settle(ctx, self.dispatch, vehicle)  # Review 3, items 1-2.
+            vehicle.state_mismatch_since = None
             if vehicle.stopped:
                 ctx.issue(vehicle, 0, CommandType.RESUME)  # Moves on RESUMED.
             else:

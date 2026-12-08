@@ -113,13 +113,18 @@ cd ../../.. && uv run python tests/repository/check_tree.py
   - Simulation (`AMO_SIMULATION=1`): four mock Pinkies drive, board, alight and
     charge by themselves; `Fms.tick()` runs every second. Without a database the
     snapshot is built from memory (`application/snapshot.py`).
-  - Tests: `pytest -q` 156 passed (103 before). TCP cases over real loopback
+  - Review 3 items 1–2 (`application/restart.py`): a restart approval adopts the
+    vehicle's own state after a lasting mismatch, returns an unboarded ride held by
+    a rebooted vehicle to the queue, and lets a rebooted vehicle with a passenger
+    drive on to the destination. That needs two proposed transitions,
+    CHARGING→TO_DEST and IDLE→TO_DEST (`vehicle_state.PROPOSED`), which still have
+    to be added to the State Architecture and Interface v2.
+  - Tests: `pytest -q` 170 passed (103 before). TCP cases over real loopback
     sockets with the frame the old PyQt client builds; the old client's
     `Snapshot.parse` (`f73221a`) also reads the simulated snapshot.
 - Still open:
   - The PyQt FMS (UI/MainControllerPC/AMOAdmin) is not written yet. The old one signs
     in through the Java Web Service, so it cannot sign in here.
-  - Review 3 items 1 and 2 (approval, reboot) are not checked against this stage yet.
   - The Web Service routes (ride request, cancel) are not on a TCP port yet.
   - No sign-in rate limit or lockout yet.
 

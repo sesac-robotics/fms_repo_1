@@ -23,4 +23,5 @@ class MockCar:
     result_seq: itertools.count = field(default_factory=lambda: itertools.count(1))
     status_seq: itertools.count = field(default_factory=lambda: itertools.count(1))
     drive: VehicleCommand | None = None  # MOVE_TO in progress
+    halted: bool = False  # Stopped (operator or emergency) until RESUME.
     refuse: set[CommandType] = field(default_factory=set)  # Answer REJECTED.

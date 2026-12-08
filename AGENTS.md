@@ -1,13 +1,16 @@
 # AMoDE engineering rules
 
-Read [README.md](README.md), [architecture](docs/architecture.md), [the workflow](docs/workflow.md), component guides, CI, tool locks and applicable contracts before editing. Verify Git root, branch, working tree and index. Preserve unrelated changes and original course material.
+Read [README.md](README.md), [architecture](docs/architecture.md), [the workflow](docs/workflow.md), component guides, tool locks and applicable contracts before editing. Verify Git root, branch, working tree and index. Preserve unrelated changes and original course material.
 
-## Integration
+## Git workflow
 
-- The approved repository workflow uses `dev` for integration and `main` for reviewed releases. This supersedes older main-only branching examples in team prompts for this repository. Keep the default branch at `main`.
-- Start ordinary branches from updated `dev` after reconstruction. Continue authorized work on existing branches. Migrate verified changes on a new branch based on `dev`, with the source SHA, dependencies, contracts and tests.
-- Push only the authorized working branch. Use PRs for both shared branches. Require one approval for `dev` and two for `main`. Only the Git maintainer may promote a verified release after separate authorization. Never force-push, rewrite shared history or use reset, restore, revert or historical checkout to recover work.
-- Split changes by purpose, run relevant checks and review explicit staged paths for secrets and size. Commit only when requested, using English Conventional Commits. Verify the remote SHA after publishing. Keep Jira updates as Korean drafts unless separately requested. Keep Smart Commits disabled.
+- Use `feature/*` → `dev` → `main`. Keep `main` as the default branch for approved releases. This workflow takes precedence over older team examples that start ordinary work from `main`.
+- Start new work from the latest `dev`. Preserve ongoing work on existing branches. When migrating legacy code, carry over only verified changes, dependencies, contracts and tests. Record the source commit in the PR.
+- Run relevant tests locally and report results and any skipped checks. AI agents may run [local checks](docs/checks.md) to help the reviewer. Merge decisions rely on teammate review and testing.
+- Push only the authorized working branch and open a PR targeting `dev`. A teammate reviews the changes and tests the affected behavior before merging. Never push directly to `dev` or `main`.
+- Only the Git maintainer may merge a release PR from `dev` into `main` after team approval and separate authorization. Verify the release commit and relevant integration and hardware results first.
+- Preserve shared history. Never force-push or use reset, restore, revert or historical checkout to recover work.
+- Split changes by purpose and review explicitly staged paths for secrets and size. Commit only when requested, using English Conventional Commits. Verify the remote SHA after publishing. Keep Jira updates as Korean drafts unless separately requested. Keep Smart Commits disabled.
 
 ## Implementation
 

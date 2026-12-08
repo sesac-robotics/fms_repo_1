@@ -6,6 +6,7 @@ to the caller; this service checks the ride and vehicle are in the right state.
 
 from __future__ import annotations
 
+from amo_main_control.application import motion
 from amo_main_control.application.context import FmsContext
 from amo_main_control.application.dispatch_service import DispatchService
 from amo_main_control.application.ride_service import RideError
@@ -13,11 +14,9 @@ from amo_main_control.domain import request_state
 from amo_main_control.domain.enums import (
     CheckKind,
     CheckResult,
-    CommandType,
     DispatchStatus,
     EndReason,
     RequestStatus,
-    TargetKind,
     VehicleState,
 )
 
@@ -38,10 +37,23 @@ class PerceptionService:
         self.dispatch = dispatch
 
     def on_passenger_check(
-        self, request_id: int, vehicle_id: int, kind: CheckKind, result: CheckResult
+        self,
+        request_id: int,
+        vehicle_id: int,
+        kind: CheckKind,
+        result: CheckResult,
+        result_key: str,
     ) -> None:
+        """result_key: the sender's id for this judgement (IF-09 `resultKey`).
+
+        Every judgement is kept (a MISMATCH and a later CONFIRMED are two
+        records); the same result_key again changes nothing.
+        """
         ctx = self.ctx
+        key = f'check-{request_id}-{result_key}'
         with ctx.store.transaction() as store:
+            if ('MAIN_CONTROL', key) in store.event_keys:
+                return
             request = store.requests.get(request_id)
             dispatch = store.open_dispatch_of_request(request_id)
             if request is None or dispatch is None or dispatch.vehicle_id != vehicle_id:
@@ -51,7 +63,7 @@ class PerceptionService:
                 raise CheckRejected(f'{kind} while {request.status}/{vehicle.state}')
             ctx.event(
                 f'PASSENGER_{kind}',
-                f'check-{request_id}-{kind}',
+                key,
                 vehicle_id=vehicle_id,
                 request_id=request_id,
                 dispatch_id=dispatch.id,
@@ -63,13 +75,6 @@ class PerceptionService:
                 request.status = request_state.advance(
                     request.status, RequestStatus.IN_PROGRESS
                 )
-                ctx.issue(
-                    vehicle,
-                    dispatch.id,
-                    CommandType.MOVE_TO,
-                    target_kind=TargetKind.DEST,
-                    target_place_key=request.destination,
-                )
             else:
                 request.status = request_state.advance(
                     request.status, RequestStatus.COMPLETED
@@ -77,11 +82,7 @@ class PerceptionService:
                 dispatch.status = DispatchStatus.COMPLETED
                 dispatch.ended_at = ctx.now()
                 dispatch.end_reason = EndReason.TRIP_COMPLETED
-                ctx.issue(
-                    vehicle,
-                    0,
-                    CommandType.MOVE_TO,
-                    target_kind=TargetKind.DEPOT,
-                    target_place_key=ctx.settings.depot_place_key,
-                )
+            # Departs only if the vehicle may move; otherwise on RESUMED or
+            # restart approval (motion.resume).
+            motion.resume(ctx, vehicle)
         ctx.flush()

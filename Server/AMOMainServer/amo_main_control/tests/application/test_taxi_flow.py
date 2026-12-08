@@ -1,12 +1,7 @@
 """End-to-end taxi ride with mock vehicles (no DB, no ROS, no motion)."""
 
-from datetime import UTC, datetime, timedelta
-
 import pytest
 
-from amo_main_control.adapters.mock.mock_vehicle import MockVehicleLink
-from amo_main_control.adapters.mock.routes import StraightLineRoutes
-from amo_main_control.application.fms import Fms
 from amo_main_control.application.messages import VehicleEventReport
 from amo_main_control.application.perception_service import CheckRejected
 from amo_main_control.application.ride_service import (
@@ -26,42 +21,6 @@ from amo_main_control.domain.enums import (
     WaitReason,
 )
 
-# v0.2 schematic coordinates of S1-S4 (demo seed); DEPOT is a placeholder.
-PLACES = {
-    'S1': (0.516, 0.913),
-    'S2': (1.843, 0.913),
-    'S3': (0.653, 0.427),
-    'S4': (2.085, 0.255),
-    'DEPOT': (0.2, 0.2),
-}
-
-
-class Clock:
-    def __init__(self) -> None:
-        self.t = datetime(2026, 12, 8, 9, 0, tzinfo=UTC)
-
-    def __call__(self) -> datetime:
-        return self.t
-
-    def advance(self, seconds: float) -> None:
-        self.t += timedelta(seconds=seconds)
-
-
-@pytest.fixture
-def world():
-    clock = Clock()
-    link = MockVehicleLink(PLACES)
-    fms = Fms(link, StraightLineRoutes(PLACES, speed_mps=0.1), clock)
-    link.attach(fms.reports, fms.links)
-    for no in ('PINKY-01', 'PINKY-02'):
-        fms.add_vehicle(no)
-    car1 = link.connect('PINKY-01', 'S3')
-    car2 = link.connect('PINKY-02', 'S4')
-    link.publish_status()
-    for car in (car1, car2):
-        link.finish_charging(car.vehicle_id)
-    return fms, link, clock, car1, car2
-
 
 def test_full_taxi_ride(world) -> None:
     fms, link, _, car1, car2 = world
@@ -80,7 +39,7 @@ def test_full_taxi_ride(world) -> None:
     assert vehicle.state is VehicleState.WAIT_BOARDING
 
     fms.perception.on_passenger_check(
-        request.id, car1.vehicle_id, CheckKind.BOARDING, CheckResult.CONFIRMED
+        request.id, car1.vehicle_id, CheckKind.BOARDING, CheckResult.CONFIRMED, 'r1'
     )
     assert request.status is RequestStatus.IN_PROGRESS
     link.pump()
@@ -91,7 +50,7 @@ def test_full_taxi_ride(world) -> None:
     assert vehicle.state is VehicleState.STOPPED_WAIT
 
     fms.perception.on_passenger_check(
-        request.id, car1.vehicle_id, CheckKind.ALIGHTING, CheckResult.CONFIRMED
+        request.id, car1.vehicle_id, CheckKind.ALIGHTING, CheckResult.CONFIRMED, 'r2'
     )
     assert request.status is RequestStatus.COMPLETED
     assert dispatch.status is DispatchStatus.COMPLETED
@@ -139,7 +98,7 @@ def test_cancel_after_boarding_is_refused(world) -> None:
     link.arrive(car1.vehicle_id)
     link.pump()
     fms.perception.on_passenger_check(
-        request.id, car1.vehicle_id, CheckKind.BOARDING, CheckResult.CONFIRMED
+        request.id, car1.vehicle_id, CheckKind.BOARDING, CheckResult.CONFIRMED, 'r3'
     )
     with pytest.raises(AlreadyBoarded):
         fms.rides.cancel(request.id, 1)
@@ -151,7 +110,7 @@ def test_boarding_before_arrival_is_rejected(world) -> None:
     link.pump()
     with pytest.raises(CheckRejected):
         fms.perception.on_passenger_check(
-            request.id, car1.vehicle_id, CheckKind.BOARDING, CheckResult.CONFIRMED
+            request.id, car1.vehicle_id, CheckKind.BOARDING, CheckResult.CONFIRMED, 'r4'
         )
 
 

@@ -14,6 +14,9 @@ ALLOWED: frozenset[tuple[R, R]] = frozenset(
         (R.RECEIVED, R.ASSIGNED),
         (R.RECEIVED, R.WAITING_DISPATCH),
         (R.WAITING_DISPATCH, R.ASSIGNED),
+        # Proposal (not in the spec table yet): the vehicle refused or failed the
+        # drive to the pickup, or was lost, before boarding -> back to the queue.
+        (R.ASSIGNED, R.WAITING_DISPATCH),
         (R.ASSIGNED, R.IN_PROGRESS),
         (R.IN_PROGRESS, R.COMPLETED),
         (R.IN_PROGRESS, R.ASSIGNED),  # Reassigned after a recall; open question.

@@ -21,4 +21,15 @@ uv run ruff format --check . && uv run ruff check .
 uv run amo-main-control          # http://127.0.0.1:18085/api/health
 ```
 
+ROS 2를 `source`한 터미널에서는 ROS의 `PYTHONPATH` 때문에 pytest가 실패할 수 있다.
+그때는 `env -u PYTHONPATH uv run pytest`로 실행한다.
+
+## 차량을 움직이는 규칙
+
+- `MOVE_TO`는 `application/motion.py`의 `resume()`만 보낸다. 연결돼 있고, 재시작 승인 대기가 아니고,
+  정지 상태가 아닐 때만 보낸다. 못 보낸 이동은 `RESUMED`, 재시작 승인, 연결 복구 때 다시 계산해 보낸다.
+- 비상 정지(`EMERGENCY_STOP`)는 정지 사유가 비어 있어도 정지로 처리하고, 운영자 재시작 승인을 받아야 다시 움직인다.
+- 픽업 이동을 거부·실패했거나 명령을 보내지 못한 차량은 운영자 확인 전까지 배차하지 않는다. 탑승 전 호출은 대기열로 돌아간다.
+- `seq`는 보고 종류(event, result, status)마다 따로 센다. ROS 2는 토픽 사이의 순서를 보장하지 않기 때문이다.
+
 차량 모션은 기본으로 꺼져 있다. 지금 단계는 mock 차량으로만 동작한다.

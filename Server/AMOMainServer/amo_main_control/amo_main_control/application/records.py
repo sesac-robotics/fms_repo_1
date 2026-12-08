@@ -30,11 +30,14 @@ class Vehicle:
     vehicle_no: str
     dispatch_enabled: bool = True
     epoch: str = ''  # Empty until the vehicle registers.
-    last_seq: int = 0
+    last_seq: dict[str, int] = field(default_factory=dict)  # Per report stream.
     connected: bool = False
     # Set when a vehicle reconnects with a new epoch: no new commands until an
     # operator approves the restart (FMS 동작 명세 principle 5, E-1).
     awaiting_restart: bool = False
+    # Any stop the vehicle reported (STOPPED, EMERGENCY_STOP), whatever the
+    # reason field says. Cleared only by RESUMED.
+    stopped: bool = False
     state: VehicleState = VehicleState.CHARGING
     stop_reason: StopReason = StopReason.NONE
     x_m: float = 0.0
@@ -43,6 +46,7 @@ class Vehicle:
     speed_mps: float = 0.0
     battery: BatteryFilter = field(default_factory=BatteryFilter)
     last_report_at: datetime | None = None
+    state_mismatch_since: datetime | None = None
 
 
 @dataclass(slots=True)
@@ -80,6 +84,7 @@ class Command:
     issued_at: datetime
     status: CommandStatus = CommandStatus.ISSUED
     settled_at: datetime | None = None
+    outcome: str = ''
 
 
 @dataclass(slots=True)

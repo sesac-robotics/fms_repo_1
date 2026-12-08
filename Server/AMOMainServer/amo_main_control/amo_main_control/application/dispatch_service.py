@@ -1,19 +1,27 @@
-"""Dispatch: give waiting ride requests a vehicle, then send MOVE_TO PICKUP.
+"""Dispatch: give waiting ride requests a vehicle, and take it back when it fails.
 
-Runs on events, not on a timer: a new request, a vehicle becoming IDLE, a
-finished dispatch, an approved restart (FMS 동작 명세, 배차 규칙 5).
+Runs on events, not on a timer: a new request, a vehicle becoming IDLE or
+TO_DEPOT, a released dispatch, a restored link or approved restart
+(FMS 동작 명세, 배차 규칙 5). The vehicle is sent through `motion.resume()`.
 """
 
 from __future__ import annotations
 
+from amo_main_control.application import motion
 from amo_main_control.application.context import FmsContext
-from amo_main_control.application.records import Dispatch, RideRequest, Vehicle
+from amo_main_control.application.records import (
+    Command,
+    Dispatch,
+    RideRequest,
+    Vehicle,
+)
 from amo_main_control.domain import dispatch_policy as policy
+from amo_main_control.domain import request_state
 from amo_main_control.domain.enums import (
     CommandType,
+    DispatchStatus,
+    EndReason,
     RequestStatus,
-    StopReason,
-    TargetKind,
 )
 
 WAITING = (RequestStatus.RECEIVED, RequestStatus.WAITING_DISPATCH)
@@ -37,6 +45,56 @@ class DispatchService:
         ctx.flush()
         return assigned
 
+    def release(self, dispatch: Dispatch, cause: str) -> bool:
+        """Give a ride back to the queue if nobody has boarded yet.
+
+        Call inside a transaction. Used when the vehicle refused or failed the
+        drive to the pickup, the command could not be sent, or the link was lost.
+        With a passenger on board the dispatch stays: the vehicle continues
+        after reconnect and operator approval. A vehicle that refused or failed
+        needs operator approval before it gets another ride.
+        """
+        ctx, store = self.ctx, self.ctx.store
+        request = store.requests[dispatch.request_id]
+        if dispatch.status is not DispatchStatus.ASSIGNED:
+            return False
+        if request.status is not RequestStatus.ASSIGNED:
+            return False
+        dispatch.status, dispatch.ended_at = DispatchStatus.CANCELLED, ctx.now()
+        dispatch.end_reason = EndReason.REASSIGNED
+        request.status = request_state.advance(
+            request.status, RequestStatus.WAITING_DISPATCH
+        )
+        ctx.event(
+            'DISPATCH_ENDED',
+            f'release-{dispatch.id}',
+            vehicle_id=dispatch.vehicle_id,
+            request_id=request.id,
+            dispatch_id=dispatch.id,
+            details={'end_reason': EndReason.REASSIGNED, 'cause': cause},
+        )
+        vehicle = store.vehicles[dispatch.vehicle_id]
+        if cause != 'LINK_LOST':
+            # The vehicle refused, failed or could not be reached: keep it out
+            # of dispatch until an operator has checked it, or the same ride
+            # would go straight back to it.
+            vehicle.awaiting_restart = True
+        motion.resume(ctx, vehicle)  # Home, if it may move.
+        return True
+
+    def command_failed(self, command: Command) -> None:
+        """A command could not be sent: treat a pickup drive like a refusal."""
+        with self.ctx.store.transaction() as store:
+            dispatch = store.dispatches.get(command.dispatch_id)
+            released = (
+                command.type is CommandType.MOVE_TO
+                and dispatch is not None
+                and self.release(dispatch, 'SEND_FAILED')
+            )
+        self.ctx.flush()
+        if released:
+            self.try_dispatch()
+
     def _candidate(self, vehicle: Vehicle, pickup: str) -> policy.Candidate:
         store = self.ctx.store
         return policy.Candidate(
@@ -44,8 +102,7 @@ class DispatchService:
             state=vehicle.state,
             dispatch_enabled=vehicle.dispatch_enabled,
             connected=vehicle.connected,
-            paused=vehicle.awaiting_restart
-            or vehicle.stop_reason is not StopReason.NONE,
+            paused=vehicle.awaiting_restart or vehicle.stopped,
             has_open_dispatch=store.open_dispatch_of_vehicle(vehicle.id) is not None,
             battery_percent=vehicle.battery.percent,
             pickup_eta_s=self.ctx.routes.from_pose(vehicle.x_m, vehicle.y_m, pickup),
@@ -75,7 +132,8 @@ class DispatchService:
             pickup_eta_s=decision.pickup_eta_s,
         )
         store.dispatches[dispatch.id] = dispatch
-        request.status, request.wait_reason = RequestStatus.ASSIGNED, None
+        request.status = request_state.advance(request.status, RequestStatus.ASSIGNED)
+        request.wait_reason = None
         details['pickup_eta_s'] = decision.pickup_eta_s
         ctx.event(
             'DISPATCH_ASSIGNED',
@@ -85,11 +143,5 @@ class DispatchService:
             dispatch_id=dispatch.id,
             details=details,
         )
-        ctx.issue(
-            vehicle,
-            dispatch.id,
-            CommandType.MOVE_TO,
-            target_kind=TargetKind.PICKUP,
-            target_place_key=request.pickup,
-        )
+        motion.resume(ctx, vehicle)
         return dispatch

@@ -5,17 +5,15 @@ Prepayment is not part of this stage: an accepted request counts as paid.
 
 from __future__ import annotations
 
+from amo_main_control.application import motion
 from amo_main_control.application.context import FmsContext
 from amo_main_control.application.dispatch_service import DispatchService
 from amo_main_control.application.records import RideRequest
 from amo_main_control.domain import request_state
 from amo_main_control.domain.enums import (
-    CommandType,
     DispatchStatus,
     EndReason,
     RequestStatus,
-    TargetKind,
-    VehicleState,
 )
 
 
@@ -53,6 +51,8 @@ class RideService:
             raise InvalidRide('idempotencyKey, pickup and destination are required')
         if pickup == destination:
             raise InvalidRide('pickup and destination must differ')
+        if self.ctx.routes.between(pickup, destination) is None:
+            raise InvalidRide(f'no route from {pickup} to {destination}')
         with self.ctx.store.transaction() as store:
             for existing in store.requests.values():
                 if (existing.user_id, existing.idempotency_key) != (
@@ -97,17 +97,12 @@ class RideService:
                 dispatch.ended_at = ctx.now()
                 dispatch.end_reason = EndReason.USER_CANCELLED
                 vehicle = store.vehicles[dispatch.vehicle_id]
-                if vehicle.state in (
-                    VehicleState.TO_PICKUP,
-                    VehicleState.WAIT_BOARDING,
-                ):
-                    ctx.issue(
-                        vehicle,
-                        0,
-                        CommandType.MOVE_TO,
-                        target_kind=TargetKind.DEPOT,
-                        target_place_key=ctx.settings.depot_place_key,
-                    )
+                # The vehicle may not have started the pickup drive yet (still
+                # IDLE here), so override it explicitly instead of from state.
+                if motion.has_open_drive(ctx, vehicle, dispatch.id):
+                    motion.send_home(ctx, vehicle)
+                else:
+                    motion.resume(ctx, vehicle)
             ctx.event(
                 'REQUEST_CANCELLED', f'cancel-{request_id}', request_id=request_id
             )

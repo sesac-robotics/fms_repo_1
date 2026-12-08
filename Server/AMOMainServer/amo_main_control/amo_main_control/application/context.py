@@ -16,7 +16,7 @@ from amo_main_control.application.ports import RouteEstimator, VehicleCommandPor
 from amo_main_control.application.records import Command, Event, Vehicle
 from amo_main_control.application.store import Store
 from amo_main_control.domain.dispatch_policy import EnergyRule
-from amo_main_control.domain.enums import CommandType
+from amo_main_control.domain.enums import CommandStatus, CommandType
 
 
 @dataclass(frozen=True, slots=True)
@@ -24,6 +24,7 @@ class FmsSettings:
     depot_place_key: str = 'DEPOT'
     command_valid_s: float = 30.0
     link_timeout_s: float = 3.0
+    state_mismatch_s: float = 5.0
     energy: EnergyRule = field(default_factory=EnergyRule)
 
 
@@ -42,6 +43,7 @@ class FmsContext:
         self.now = now
         self.settings = settings or FmsSettings()
         self._outbox: list[VehicleCommand] = []
+        self.on_send_failed: Callable[[Command], None] | None = None
 
     def issue(
         self,
@@ -91,10 +93,33 @@ class FmsContext:
         return event
 
     def flush(self) -> None:
-        """Send queued commands. Call after the transaction has ended."""
+        """Send queued commands. Call after the transaction has ended.
+
+        A command that cannot be sent is marked FAILED (outcome SEND_FAILED)
+        and passed to `on_send_failed`, so the ride is not left ASSIGNED with a
+        command the vehicle never got.
+        """
         # Taking the store lock means another thread's open transaction cannot
         # have its not-yet-committed commands sent from here.
         with self.store.transaction():
             outbox, self._outbox = self._outbox, []
-        for command in outbox:
-            self.link.send(command)
+        for message in outbox:
+            try:
+                self.link.send(message)
+            except Exception as error:  # noqa: BLE001 - any transport failure
+                with self.store.transaction() as store:
+                    command = store.commands[message.command_id]
+                    command.status, command.settled_at = (
+                        CommandStatus.FAILED,
+                        self.now(),
+                    )
+                    command.outcome = 'SEND_FAILED'
+                    self.event(
+                        'COMMAND_SEND_FAILED',
+                        f'send-failed-{command.id}',
+                        vehicle_id=command.vehicle_id,
+                        command_id=command.id,
+                        details={'error': repr(error)[:200]},
+                    )
+                if self.on_send_failed is not None:
+                    self.on_send_failed(command)

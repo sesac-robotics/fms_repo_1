@@ -31,6 +31,7 @@ class Fms:
         self.reports = VehicleReportService(self.ctx, self.dispatch)
         self.perception = PerceptionService(self.ctx, self.dispatch)
         self.links = VehicleLinkService(self.ctx, self.dispatch)
+        self.ctx.on_send_failed = self.dispatch.command_failed
 
     @property
     def store(self) -> Store:

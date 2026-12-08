@@ -9,8 +9,8 @@ from __future__ import annotations
 
 import itertools
 from collections import deque
-from dataclasses import dataclass, field
 
+from amo_main_control.adapters.mock.car import MockCar
 from amo_main_control.application.link_service import VehicleLinkService
 from amo_main_control.application.messages import (
     CommandResultReport,
@@ -36,19 +36,6 @@ _DRIVE_STATE = {
 }
 
 
-@dataclass
-class MockCar:
-    vehicle_id: int
-    vehicle_no: str
-    epoch: str
-    x_m: float
-    y_m: float
-    state: VehicleState = VehicleState.CHARGING
-    battery_v: float = 7.5
-    seq: itertools.count = field(default_factory=lambda: itertools.count(1))
-    drive: VehicleCommand | None = None  # MOVE_TO in progress
-
-
 class MockVehicleLink:
     def __init__(self, places: dict[str, tuple[float, float]]) -> None:
         self.places = places
@@ -57,6 +44,7 @@ class MockVehicleLink:
         self.cars: dict[int, MockCar] = {}
         self.inbox: deque[VehicleCommand] = deque()
         self.sent: list[VehicleCommand] = []
+        self.fail_sends = False  # Simulate a transport failure in send().
         self._keys = itertools.count(1)
 
     def attach(self, reports: VehicleReportService, links: VehicleLinkService) -> None:
@@ -72,6 +60,8 @@ class MockVehicleLink:
 
     # VehicleCommandPort
     def send(self, command: VehicleCommand) -> None:
+        if self.fail_sends:
+            raise ConnectionError('mock link down')
         self.sent.append(command)
         self.inbox.append(command)
 
@@ -88,6 +78,9 @@ class MockVehicleLink:
         return handled
 
     def _handle(self, car: MockCar, command: VehicleCommand) -> None:
+        if command.type in car.refuse:
+            self._result(car, command, CommandResult.REJECTED)
+            return
         self._result(car, command, CommandResult.ACCEPTED)
         if command.type is CommandType.MOVE_TO:
             self._change_state(
@@ -118,6 +111,13 @@ class MockVehicleLink:
         self._event(car, command, VehicleEventType.ARRIVED)
         self._result(car, command, CommandResult.COMPLETED)
 
+    def emergency_stop(
+        self, vehicle_id: int, reason: StopReason = StopReason.NONE
+    ) -> None:
+        """The vehicle stops on its own (sensor); reason may be empty."""
+        car = self.cars[vehicle_id]
+        self._event(car, car.drive, VehicleEventType.EMERGENCY_STOP, reason)
+
     def finish_charging(self, vehicle_id: int) -> None:
         """CHARGING -> IDLE (#2). In the real system this needs battery >= 70 %."""
         car = self.cars[vehicle_id]
@@ -130,7 +130,7 @@ class MockVehicleLink:
                 VehicleStatusReport(
                     vehicle_id=car.vehicle_id,
                     epoch=car.epoch,
-                    seq=next(car.seq),
+                    seq=next(car.status_seq),
                     state=car.state,
                     x_m=car.x_m,
                     y_m=car.y_m,
@@ -144,7 +144,11 @@ class MockVehicleLink:
         assert self.reports is not None
         self.reports.on_command_result(
             CommandResultReport(
-                command.command_id, car.vehicle_id, car.epoch, next(car.seq), result
+                command.command_id,
+                car.vehicle_id,
+                car.epoch,
+                next(car.result_seq),
+                result,
             )
         )
 
@@ -172,7 +176,7 @@ class MockVehicleLink:
                 dispatch_id=command.dispatch_id if command else 0,
                 command_id=command.command_id if command else 0,
                 epoch=car.epoch,
-                seq=next(car.seq),
+                seq=next(car.event_seq),
                 type=kind,
                 state_from=source,
                 state_to=car.state if kind is VehicleEventType.STATE_CHANGED else None,

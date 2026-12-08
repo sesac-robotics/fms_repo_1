@@ -1,8 +1,9 @@
 """Watch the vehicle's own state in its periodic status.
 
 FMS 동작 명세: if the vehicle's state and the FMS state differ for a while, leave
-a warning event for the operator. The FMS never overwrites its state from a
-status sample; only STATE_CHANGED events change it.
+a warning event and keep the vehicle out of dispatch until an operator
+approves it. The FMS never overwrites its state from a status sample; only
+STATE_CHANGED events and registration change it.
 """
 
 from __future__ import annotations
@@ -21,6 +22,9 @@ def watch_mismatch(ctx: FmsContext, vehicle: Vehicle, reported: VehicleState) ->
     since = vehicle.state_mismatch_since or now
     vehicle.state_mismatch_since = since
     if (now - since).total_seconds() >= ctx.settings.state_mismatch_s:
+        # Out of dispatch until an operator has looked (a rebooted or confused
+        # vehicle would refuse the next passenger).
+        vehicle.awaiting_restart = True
         ctx.event(
             'STATE_MISMATCH',
             f'mismatch-{vehicle.id}-{since.isoformat()}',

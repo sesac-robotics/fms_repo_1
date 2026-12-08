@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from amo_main_control.application.context import FmsContext
-from amo_main_control.application.records import Vehicle
+from amo_main_control.application.records import Command, Vehicle
 from amo_main_control.domain.enums import (
     CommandStatus,
     CommandType,
@@ -63,38 +63,47 @@ def target_of(ctx: FmsContext, vehicle: Vehicle) -> Target | None:
     return None
 
 
-def _already_sent(ctx: FmsContext, vehicle: Vehicle, target: Target) -> bool:
-    return any(
-        c.vehicle_id == vehicle.id
+def latest_drive(ctx: FmsContext, vehicle: Vehicle) -> Command | None:
+    """The newest MOVE_TO sent to this vehicle in its current epoch."""
+    drives = [
+        c
+        for c in ctx.store.commands.values()
+        if c.vehicle_id == vehicle.id
         and c.epoch == vehicle.epoch
         and c.type is CommandType.MOVE_TO
-        and c.status in _OPEN
-        and c.dispatch_id == target.dispatch_id
-        and c.params.get('target_kind') == target.kind
-        for c in ctx.store.commands.values()
+    ]
+    return max(drives, key=lambda c: c.id, default=None)
+
+
+def _already_sent(ctx: FmsContext, vehicle: Vehicle, target: Target) -> bool:
+    drive = latest_drive(ctx, vehicle)
+    return (
+        drive is not None
+        and drive.status in _OPEN
+        and drive.dispatch_id == target.dispatch_id
+        and drive.params.get('target_kind') == target.kind
     )
 
 
 def has_open_drive(ctx: FmsContext, vehicle: Vehicle, dispatch_id: int) -> bool:
-    """True if a MOVE_TO for this dispatch may still be executed by the vehicle."""
-    return any(
-        c.vehicle_id == vehicle.id
-        and c.epoch == vehicle.epoch
-        and c.type is CommandType.MOVE_TO
-        and c.status in _OPEN
-        and c.dispatch_id == dispatch_id
-        for c in ctx.store.commands.values()
+    """True if the vehicle may still be executing a MOVE_TO for this dispatch."""
+    drive = latest_drive(ctx, vehicle)
+    return (
+        drive is not None and drive.status in _OPEN and drive.dispatch_id == dispatch_id
     )
 
 
 def send_home(ctx: FmsContext, vehicle: Vehicle) -> bool:
-    """MOVE_TO DEPOT now, e.g. to override a drive to a cancelled pickup.
+    """MOVE_TO DEPOT, e.g. to override a drive to a cancelled pickup.
 
     Commands reach the vehicle in order on one reliable topic, so a MOVE_TO
-    PICKUP it has not started yet is followed by this one.
+    PICKUP it has not started yet is followed by this one. If the vehicle may
+    not move now, `needs_home` makes the next `resume()` send it.
     """
     if not is_ready(vehicle):
+        vehicle.needs_home = True
         return False
+    vehicle.needs_home = False
     ctx.issue(
         vehicle,
         0,
@@ -109,6 +118,10 @@ def resume(ctx: FmsContext, vehicle: Vehicle) -> bool:
     """Send MOVE_TO toward the current target if allowed (inside a transaction)."""
     if not is_ready(vehicle):
         return False
+    has_dispatch = ctx.store.open_dispatch_of_vehicle(vehicle.id) is not None
+    if vehicle.needs_home and not has_dispatch:
+        return send_home(ctx, vehicle)  # FMS state may be stale; go home anyway.
+    vehicle.needs_home = False
     target = target_of(ctx, vehicle)
     if target is None or _already_sent(ctx, vehicle, target):
         return False

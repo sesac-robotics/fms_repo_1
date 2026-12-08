@@ -3,10 +3,12 @@
 Services call `issue()` inside a transaction; the command is stored as ISSUED and
 queued. `flush()` sends the queue after the transaction ends, so a command is
 never on the wire without a record (Main Control Python 설계, section 3).
+Commands leave in commit order: one send lock covers taking and sending.
 """
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -18,12 +20,15 @@ from amo_main_control.application.store import Store
 from amo_main_control.domain.dispatch_policy import EnergyRule
 from amo_main_control.domain.enums import CommandStatus, CommandType
 
+OPEN_COMMAND = (CommandStatus.ISSUED, CommandStatus.ACCEPTED)
+
 
 @dataclass(frozen=True, slots=True)
 class FmsSettings:
     depot_place_key: str = 'DEPOT'
     command_valid_s: float = 30.0
-    link_timeout_s: float = 3.0
+    ack_timeout_s: float = 5.0  # ISSUED with no answer this long -> lost.
+    link_timeout_s: float = 10.0  # Short Wi-Fi drops do not move the ride.
     state_mismatch_s: float = 5.0
     energy: EnergyRule = field(default_factory=EnergyRule)
 
@@ -43,7 +48,9 @@ class FmsContext:
         self.now = now
         self.settings = settings or FmsSettings()
         self._outbox: list[VehicleCommand] = []
-        self.on_send_failed: Callable[[Command], None] | None = None
+        self._send_lock = threading.RLock()
+        # Called after the transaction with a drive the vehicle will not do.
+        self.on_drive_failed: Callable[[Command, str], None] | None = None
 
     def issue(
         self,
@@ -52,8 +59,21 @@ class FmsContext:
         command_type: CommandType,
         **params: str,
     ) -> Command:
-        """Record a command (call inside a transaction) and queue it for sending."""
+        """Record a command (call inside a transaction) and queue it for sending.
+
+        A new MOVE_TO replaces the vehicle's earlier open ones (the vehicle
+        preempts its drive), so those are closed as EXPIRED / SUPERSEDED.
+        """
         now = self.now()
+        if command_type is CommandType.MOVE_TO:
+            for old in self.store.commands.values():
+                if (
+                    old.vehicle_id == vehicle.id
+                    and old.type is CommandType.MOVE_TO
+                    and old.status in OPEN_COMMAND
+                ):
+                    old.status, old.settled_at = CommandStatus.EXPIRED, now
+                    old.outcome = 'SUPERSEDED'
         command = Command(
             id=self.store.next_id(),
             vehicle_id=vehicle.id,
@@ -92,34 +112,37 @@ class FmsContext:
         self.store.add_event(event)
         return event
 
-    def flush(self) -> None:
-        """Send queued commands. Call after the transaction has ended.
+    def fail_command(self, command: Command, outcome: str, **details) -> None:
+        """Close a command the vehicle will not run (inside a transaction)."""
+        command.status, command.settled_at = CommandStatus.FAILED, self.now()
+        command.outcome = outcome
+        self.event(
+            f'COMMAND_{outcome}',
+            f'{outcome.lower()}-{command.id}',
+            vehicle_id=command.vehicle_id,
+            command_id=command.id,
+            details=details,
+        )
 
-        A command that cannot be sent is marked FAILED (outcome SEND_FAILED)
-        and passed to `on_send_failed`, so the ride is not left ASSIGNED with a
-        command the vehicle never got.
+    def flush(self) -> None:
+        """Send queued commands in commit order. Call after the transaction.
+
+        A command that cannot be sent is marked FAILED (SEND_FAILED) and passed
+        to `on_drive_failed`, so the ride is not left waiting on it.
         """
-        # Taking the store lock means another thread's open transaction cannot
-        # have its not-yet-committed commands sent from here.
-        with self.store.transaction():
-            outbox, self._outbox = self._outbox, []
-        for message in outbox:
-            try:
-                self.link.send(message)
-            except Exception as error:  # noqa: BLE001 - any transport failure
-                with self.store.transaction() as store:
-                    command = store.commands[message.command_id]
-                    command.status, command.settled_at = (
-                        CommandStatus.FAILED,
-                        self.now(),
-                    )
-                    command.outcome = 'SEND_FAILED'
-                    self.event(
-                        'COMMAND_SEND_FAILED',
-                        f'send-failed-{command.id}',
-                        vehicle_id=command.vehicle_id,
-                        command_id=command.id,
-                        details={'error': repr(error)[:200]},
-                    )
-                if self.on_send_failed is not None:
-                    self.on_send_failed(command)
+        failed: list[Command] = []
+        with self._send_lock:
+            # The store lock keeps another thread's uncommitted commands queued.
+            with self.store.transaction():
+                outbox, self._outbox = self._outbox, []
+            for message in outbox:
+                try:
+                    self.link.send(message)
+                except Exception as error:  # noqa: BLE001 - any transport failure
+                    with self.store.transaction() as store:
+                        command = store.commands[message.command_id]
+                        self.fail_command(command, 'SEND_FAILED', error=repr(error))
+                    failed.append(command)
+        for command in failed:
+            if self.on_drive_failed is not None:
+                self.on_drive_failed(command, 'SEND_FAILED')

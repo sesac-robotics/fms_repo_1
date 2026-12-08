@@ -31,11 +31,16 @@ class Fms:
         self.reports = VehicleReportService(self.ctx, self.dispatch)
         self.perception = PerceptionService(self.ctx, self.dispatch)
         self.links = VehicleLinkService(self.ctx, self.dispatch)
-        self.ctx.on_send_failed = self.dispatch.command_failed
+        self.ctx.on_drive_failed = self.dispatch.drive_failed
 
     @property
     def store(self) -> Store:
         return self.ctx.store
+
+    def tick(self) -> None:
+        """Periodic checks (about once a second): lost links, unanswered commands."""
+        self.links.check_links()
+        self.links.check_acks()
 
     def add_vehicle(self, vehicle_no: str) -> Vehicle:
         with self.store.transaction() as store:

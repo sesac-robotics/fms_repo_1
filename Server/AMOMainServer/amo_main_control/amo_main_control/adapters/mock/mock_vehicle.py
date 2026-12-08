@@ -50,11 +50,16 @@ class MockVehicleLink:
     def attach(self, reports: VehicleReportService, links: VehicleLinkService) -> None:
         self.reports, self.links = reports, links
 
-    def connect(self, vehicle_no: str, at_place: str) -> MockCar:
+    def connect(
+        self, vehicle_no: str, at_place: str, state: VehicleState | None = None
+    ) -> MockCar:
+        """Register (or re-register) a car; `state` defaults to its own state."""
         assert self.links is not None, 'attach() first'
-        vehicle_id, epoch = self.links.register(vehicle_no)
+        old = next((c for c in self.cars.values() if c.vehicle_no == vehicle_no), None)
+        state = state or (old.state if old else VehicleState.CHARGING)
+        vehicle_id, epoch = self.links.register(vehicle_no, state)
         x, y = self.places[at_place]
-        car = MockCar(vehicle_id, vehicle_no, epoch, x, y)
+        car = MockCar(vehicle_id, vehicle_no, epoch, x, y, state=state)
         self.cars[vehicle_id] = car
         return car
 

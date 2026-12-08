@@ -30,12 +30,6 @@ from amo_main_control.domain.enums import (
     VehicleState,
 )
 
-_SETTLED = {
-    CommandResult.ACCEPTED: CommandStatus.ACCEPTED,
-    CommandResult.REJECTED: CommandStatus.REJECTED,
-    CommandResult.COMPLETED: CommandStatus.COMPLETED,
-    CommandResult.FAILED: CommandStatus.FAILED,
-}
 _LINK_FAILURES = {  # The report's seq is not consumed.
     ResultCode.DUPLICATE,
     ResultCode.UNKNOWN_VEHICLE,
@@ -98,6 +92,7 @@ class VehicleReportService:
         )
 
     def on_command_result(self, report: CommandResultReport) -> ResultCode:
+        failed = None
         with self.ctx.store.transaction() as store:
             vehicle = store.vehicles.get(report.vehicle_id)
             domain = rc.Report(
@@ -110,21 +105,20 @@ class VehicleReportService:
                 command is None or command.vehicle_id != report.vehicle_id
             ):
                 code = ResultCode.UNKNOWN_COMMAND
-            redispatch = self._consume(vehicle, rc.Stream.RESULT, report.seq, code)
+            restored = self._consume(vehicle, rc.Stream.RESULT, report.seq, code)
             key = f'result-{report.epoch}-{report.seq}'
             self._record(report, key, 'COMMAND_RESULT', code)
             if code is ResultCode.APPLIED and command is not None:
-                command.status = _SETTLED[report.result]
+                command.status = CommandStatus(report.result)  # Same names.
                 if report.result is not CommandResult.ACCEPTED:
                     command.settled_at = self.ctx.now()
                     command.outcome = report.reason_code
-                failed = report.result in (CommandResult.REJECTED, CommandResult.FAILED)
-                dispatch = store.dispatches.get(command.dispatch_id)
-                if failed and command.type is CommandType.MOVE_TO and dispatch:
-                    cause = f'COMMAND_{report.result}'
-                    redispatch |= self.dispatch.release(dispatch, cause)
+                if report.result in (CommandResult.REJECTED, CommandResult.FAILED):
+                    failed = command
         self.ctx.flush()
-        if redispatch:
+        if failed is not None:
+            self.dispatch.drive_failed(failed, f'COMMAND_{report.result}')
+        elif restored:
             self.dispatch.try_dispatch()
         return code
 
@@ -132,9 +126,11 @@ class VehicleReportService:
         ctx = self.ctx
         with ctx.store.transaction() as store:
             vehicle = store.vehicles.get(report.vehicle_id)
+            # Keys are unique per epoch: a rebooted vehicle may reuse them.
+            key = f'{report.epoch}/{report.event_key}'
             domain = rc.Report(
                 producer='VEHICLE',
-                event_key=report.event_key,
+                event_key=key,
                 vehicle_id=report.vehicle_id,
                 epoch=report.epoch,
                 seq=report.seq,
@@ -148,7 +144,7 @@ class VehicleReportService:
             if code is ResultCode.DUPLICATE:
                 return code
             redispatch = self._consume(vehicle, rc.Stream.EVENT, report.seq, code)
-            self._record(report, report.event_key, report.type, code)
+            self._record(report, key, report.type, code)
             if code is ResultCode.APPLIED and vehicle is not None:
                 redispatch |= self._apply(vehicle, report)
         ctx.flush()

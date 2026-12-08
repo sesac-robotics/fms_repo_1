@@ -108,10 +108,10 @@ def test_4_lost_link_before_boarding_reassigns(world) -> None:
     fms, link, clock, car1, car2 = world
     request = fms.rides.request_ride(1, 'k1', 'S1', 'S2')
     link.pump()
-    clock.advance(2)
+    clock.advance(6)
     link.cars.pop(car1.vehicle_id)  # car1 goes silent.
     link.publish_status()  # car2 still reports.
-    clock.advance(2)
+    clock.advance(6)
     assert fms.links.check_links() == [car1.vehicle_id]
     assert fms.store.open_dispatch_of_request(request.id).vehicle_id == car2.vehicle_id
 
@@ -139,11 +139,13 @@ def test_6_unsent_command_is_failed_and_the_ride_reassigned(world) -> None:
 
 def test_7_waiting_ride_is_dispatched_when_a_link_comes_back(world) -> None:
     fms, link, clock, car1, car2 = world
-    clock.advance(5)
+    clock.advance(11)
     fms.links.check_links()  # Both lost.
     request = fms.rides.request_ride(1, 'k1', 'S1', 'S2')
     assert request.status is RequestStatus.WAITING_DISPATCH
-    link.publish_status()  # Links come back.
+    link.publish_status()  # Links come back, but a lost link needs approval.
+    assert request.status is RequestStatus.WAITING_DISPATCH
+    fms.links.approve_restart(car1.vehicle_id)
     assert request.status is RequestStatus.ASSIGNED
 
 

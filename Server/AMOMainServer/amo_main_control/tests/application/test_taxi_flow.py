@@ -145,6 +145,8 @@ def test_reconnect_expires_old_commands_and_waits_for_restart_approval(world) ->
 def test_silent_vehicle_is_marked_link_lost(world) -> None:
     fms, link, clock, car1, _ = world
     clock.advance(5)
+    assert fms.links.check_links() == []  # A short Wi-Fi drop changes nothing.
+    clock.advance(6)
     lost = fms.links.check_links()
     assert car1.vehicle_id in lost
     assert not fms.store.vehicles[car1.vehicle_id].connected

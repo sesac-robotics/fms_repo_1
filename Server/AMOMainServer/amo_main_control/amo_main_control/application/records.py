@@ -38,6 +38,9 @@ class Vehicle:
     # Any stop the vehicle reported (STOPPED, EMERGENCY_STOP), whatever the
     # reason field says. Cleared only by RESUMED.
     stopped: bool = False
+    # The vehicle may be heading to a ride that was taken away while it could
+    # not be reached: send it to the depot as soon as it may move.
+    needs_home: bool = False
     state: VehicleState = VehicleState.CHARGING
     stop_reason: StopReason = StopReason.NONE
     x_m: float = 0.0

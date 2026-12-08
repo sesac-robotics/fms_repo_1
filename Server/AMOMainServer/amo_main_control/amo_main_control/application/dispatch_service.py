@@ -48,11 +48,10 @@ class DispatchService:
     def release(self, dispatch: Dispatch, cause: str) -> bool:
         """Give a ride back to the queue if nobody has boarded yet.
 
-        Call inside a transaction. Used when the vehicle refused or failed the
-        drive to the pickup, the command could not be sent, or the link was lost.
-        With a passenger on board the dispatch stays: the vehicle continues
-        after reconnect and operator approval. A vehicle that refused or failed
-        needs operator approval before it gets another ride.
+        Call inside a transaction. With a passenger on board the dispatch
+        stays: the vehicle continues after the operator's approval. A vehicle
+        that may still be heading to the released pickup is sent home, now or
+        as soon as it may move (`needs_home`).
         """
         ctx, store = self.ctx, self.ctx.store
         request = store.requests[dispatch.request_id]
@@ -60,6 +59,8 @@ class DispatchService:
             return False
         if request.status is not RequestStatus.ASSIGNED:
             return False
+        vehicle = store.vehicles[dispatch.vehicle_id]
+        heading_there = motion.has_open_drive(ctx, vehicle, dispatch.id)
         dispatch.status, dispatch.ended_at = DispatchStatus.CANCELLED, ctx.now()
         dispatch.end_reason = EndReason.REASSIGNED
         request.status = request_state.advance(
@@ -68,32 +69,48 @@ class DispatchService:
         ctx.event(
             'DISPATCH_ENDED',
             f'release-{dispatch.id}',
-            vehicle_id=dispatch.vehicle_id,
+            vehicle_id=vehicle.id,
             request_id=request.id,
             dispatch_id=dispatch.id,
             details={'end_reason': EndReason.REASSIGNED, 'cause': cause},
         )
-        vehicle = store.vehicles[dispatch.vehicle_id]
-        if cause != 'LINK_LOST':
-            # The vehicle refused, failed or could not be reached: keep it out
-            # of dispatch until an operator has checked it, or the same ride
-            # would go straight back to it.
-            vehicle.awaiting_restart = True
-        motion.resume(ctx, vehicle)  # Home, if it may move.
+        if heading_there:
+            motion.send_home(ctx, vehicle)
+        else:
+            motion.resume(ctx, vehicle)
         return True
 
-    def command_failed(self, command: Command) -> None:
-        """A command could not be sent: treat a pickup drive like a refusal."""
-        with self.ctx.store.transaction() as store:
-            dispatch = store.dispatches.get(command.dispatch_id)
-            released = (
-                command.type is CommandType.MOVE_TO
-                and dispatch is not None
-                and self.release(dispatch, 'SEND_FAILED')
+    def drive_failed(self, command: Command, cause: str) -> None:
+        """The vehicle will not do this command (refused, failed, unsent, lost).
+
+        The vehicle is held for the operator (NEEDS_OPERATOR): no new drive and
+        no dispatch until approved; approval resends the current drive. A ride
+        nobody has boarded goes back to the queue. Older, superseded drives
+        are ignored.
+        """
+        ctx = self.ctx
+        with ctx.store.transaction() as store:
+            vehicle = store.vehicles.get(command.vehicle_id)
+            if vehicle is None:
+                return
+            if command.type is CommandType.MOVE_TO:
+                latest = motion.latest_drive(ctx, vehicle)
+                if latest is None or latest.id != command.id:
+                    return
+            vehicle.awaiting_restart = True
+            ctx.event(
+                'NEEDS_OPERATOR',
+                f'operator-{command.id}-{cause}',
+                vehicle_id=vehicle.id,
+                command_id=command.id,
+                dispatch_id=command.dispatch_id or None,
+                details={'cause': cause, 'command': command.type, **command.params},
             )
-        self.ctx.flush()
-        if released:
-            self.try_dispatch()
+            dispatch = store.dispatches.get(command.dispatch_id)
+            if command.type is CommandType.MOVE_TO and dispatch is not None:
+                self.release(dispatch, cause)
+        ctx.flush()
+        self.try_dispatch()
 
     def _candidate(self, vehicle: Vehicle, pickup: str) -> policy.Candidate:
         store = self.ctx.store

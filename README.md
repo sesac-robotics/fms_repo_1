@@ -161,12 +161,41 @@ tests/integration/README.md
 
 ## 장애물 회피 (lane_avoid)
 
-원래 방법(`start_baseline.sh`)으로 주행 스택을 띄우면 자동으로 함께 켜집니다. 따로 할 일은 없습니다.
+차로 위에 서 있는 장애물을 같은 방향 공간으로 옆으로 비켜 지나간 뒤 원래 차로로 돌아옵니다. 비킬 수 없으면 멈춥니다.
+주행 스택을 원래 방법(`start_baseline.sh`)으로 띄우면 자동으로 함께 켜집니다.
 
-- 하는 일: 차로 위에 서 있는 장애물을 같은 방향 공간으로 옆으로 비켜 지나간 뒤 원래 차로로 돌아옵니다. 비킬 수 없으면 멈춥니다.
 - 한계: 반대 방향 차로로는 넘어가지 않습니다. 움직이는 장애물, 교차로 안 장애물, 다른 길로 재경로, 멈춘 뒤 재출발은 없습니다. 실물 트랙(v3.1)은 반대 방향 차로가 가까워 대부분 회피 대신 정지합니다.
 - 검증: MuJoCo ROS 통합 시뮬에서 회피 후 복귀와 회피 불가 시 정지를 확인했습니다. 실물은 아직 확인하지 않았습니다.
-- 끄기 / 미리 보기: `config/obstacle_avoid.yaml`의 `dry_run`을 `true`로 바꾸면 판단과 로그만 내고 로봇에 아무것도 보내지 않습니다.
+
+### 1. Pinky에 받기 (처음 한 번, 그리고 코드가 바뀔 때마다)
+
+Pinky 터미널에서 실행합니다. 브랜치를 받고, 빌드하고, 실행 스크립트 사본을 새것으로 바꿉니다.
+
+```bash
+source ~/amode_env.sh
+cd ~/amode_ws && SRC=$(colcon list -p --packages-select amode_driving) && echo "소스 위치: $SRC" && git -C "$SRC" fetch origin && git -C "$SRC" switch feature/driving-obstacle-avoid && git -C "$SRC" pull --ff-only && colcon build --symlink-install --packages-select amode_driving && source install/setup.bash && cp "$SRC/config/baseline_20261204/start_baseline.sh" ~/baseline_20261204/start_baseline.sh && grep -c lane_avoid ~/baseline_20261204/start_baseline.sh && python3 -c "import amode_driving.lane_avoid_node; print('lane_avoid ok')"
+```
+
+정상이면 마지막 두 줄이 `1`과 `lane_avoid ok`입니다.
+
+### 2. 실행 (원래 방법과 같음)
+
+| 순서 | 위치 | 할 일 |
+|---|---|---|
+| 1 | Pinky | `~/baseline_20261204/start_baseline.sh` 실행. `✅ 준비 완료`가 나올 때까지 로봇을 움직이지 않음 |
+| 2 | PC | `amode_rviz` 실행 후 **2D Pose Estimate**로 실제 위치·방향 지정 |
+| 3 | PC | RViz **2D Goal Pose**로 차선 위에 목적지 지정 (화살표는 진행 방향) |
+| 4 | Pinky | 끝나면 로봇이 멈춘 상태에서 `~/baseline_20261204/stop_baseline.sh` |
+
+장애물 회피를 위해 따로 띄울 것은 없습니다. 1번 스크립트가 `lane_avoid`를 tmux 창 `AV`에 띄웁니다.
+
+### 3. 동작 확인 (로그 보기)
+
+Pinky 터미널에서 아래를 실행한 뒤 `Ctrl+b`를 누르고 `w`를 눌러 목록에서 `AV` 창을 고릅니다. 나올 때는 `Ctrl+b`를 누르고 `d`를 누릅니다(노드는 계속 돕니다).
+
+```bash
+tmux attach -t amode
+```
 
 | 로그 (tmux `amode` 세션의 `AV` 창) | 뜻 |
 |---|---|
@@ -176,5 +205,19 @@ tests/integration/README.md
 | `handback: passed, back on lane at s ...` | 장애물을 지나 원래 차로 주행으로 돌려줌 |
 | `cancel: ...: no detour, stopping` | 비킬 수 없어 멈춤. 스스로 다시 출발하지 않음 |
 | 줄 끝의 `(dry_run: nothing sent)` | 미리 보기라 로봇에 보내지 않음 |
+
+
+### 4. 끄기 / 미리 보기 (dry_run)
+
+`dry_run: true`면 판단과 로그만 내고 로봇에 아무것도 보내지 않습니다. 실물에서 처음 쓸 때는 이 상태로 로그부터 확인하기를 권합니다.
+
+Pinky 터미널에서 실행합니다. 값을 바꾸고, 빌드하고, 주행 스택을 다시 띄웁니다. 다시 켤 때는 `false/true` 자리를 서로 바꿉니다.
+
+```bash
+source ~/amode_env.sh
+cd ~/amode_ws && SRC=$(colcon list -p --packages-select amode_driving) && sed -i 's/^    dry_run: false/    dry_run: true /' "$SRC/config/obstacle_avoid.yaml" && grep -n "dry_run:" "$SRC/config/obstacle_avoid.yaml" && colcon build --symlink-install --packages-select amode_driving && ~/baseline_20261204/stop_baseline.sh; ~/baseline_20261204/start_baseline.sh
+```
+
+`AV` 창의 시작 로그 `lane_avoid ready: ... dry_run=True`로 적용된 값을 확인합니다. 다시 띄운 뒤에는 2D Pose Estimate를 다시 합니다.
 
 설정값, 시뮬 절차, 실물 주의 사항은 [README_obstacle_avoid.md](Device/AMOVehicle/AmoControlBoard/DrivingController/amode_driving/README_obstacle_avoid.md)에 있습니다.

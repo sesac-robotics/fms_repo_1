@@ -16,7 +16,8 @@ from amo_main_control.application.messages import (
     VehicleEventReport,
     VehicleStatusReport,
 )
-from amo_main_control.application.records import Event, Vehicle
+from amo_main_control.application.records import Vehicle
+from amo_main_control.application.report_event import report_event
 from amo_main_control.application.state_watch import watch_mismatch
 from amo_main_control.domain import report_check as rc
 from amo_main_control.domain.dispatch_policy import DISPATCHABLE_STATES
@@ -79,15 +80,8 @@ class VehicleReportService:
 
     def _record(self, report, key: str, kind: str, code: ResultCode) -> None:
         self.ctx.store.add_event(
-            Event(
-                producer='VEHICLE',
-                event_key=key,
-                type=kind,
-                received_at=self.ctx.now(),
-                vehicle_id=report.vehicle_id,
-                command_id=getattr(report, 'command_id', 0) or None,
-                dispatch_id=getattr(report, 'dispatch_id', 0) or None,
-                result_code=code,
+            report_event(
+                report, key, kind, code, code not in _LINK_FAILURES, self.ctx.now()
             )
         )
 

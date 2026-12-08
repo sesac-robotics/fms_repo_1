@@ -2,9 +2,19 @@
 
 from __future__ import annotations
 
-from typing import Protocol
+from typing import Any, Protocol
 
 from amo_main_control.application.messages import VehicleCommand
+
+
+class SnapshotUnavailable(Exception):
+    """The operations snapshot cannot be read now (e.g. database down)."""
+
+
+class OperationsReader(Protocol):
+    """The snapshot the PyQt FMS draws; raises SnapshotUnavailable."""
+
+    def __call__(self) -> dict[str, Any]: ...
 
 
 class VehicleCommandPort(Protocol):

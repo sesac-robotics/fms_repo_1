@@ -51,7 +51,7 @@ class VehicleLinkService:
             vehicle.epoch, vehicle.last_seq = uuid.uuid4().hex[:12], {}
             vehicle.connected, vehicle.last_report_at = True, ctx.now()
             vehicle.awaiting_restart = vehicle.awaiting_restart or reconnect
-            details = {'reconnect': reconnect}
+            details, before = {'reconnect': reconnect}, vehicle.state
             if state is not None and state is not vehicle.state:
                 details['state'] = f'{vehicle.state} -> {state}'
                 vehicle.state, vehicle.state_mismatch_since = state, None
@@ -60,6 +60,10 @@ class VehicleLinkService:
                 f'connect-{vehicle.id}-{vehicle.epoch}',
                 vehicle_id=vehicle.id,
                 details=details,
+                state_scope='VEHICLE',
+                state_from=before,
+                state_to=vehicle.state,
+                epoch=vehicle.epoch,
             )
             result = vehicle.id, vehicle.epoch
         self.dispatch.try_dispatch()  # A new vehicle may serve a waiting ride.

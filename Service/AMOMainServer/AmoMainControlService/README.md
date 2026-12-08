@@ -19,13 +19,14 @@ VS Code에서는 "docs/plan.md의 Stage N을 구현해"처럼 단계 번호로 �
 
 설계는 Confluence의 [Main Control Python 설계](https://k8c1.atlassian.net/wiki/spaces/K8C1sesac/pages/23527524),
 업무 규칙은 [FMS 동작 명세](https://k8c1.atlassian.net/wiki/spaces/K8C1sesac/pages/22544428)를 따릅니다.
-지금은 FMS 핵심(배차, 상태 머신, 보고 대조, 예외 처리)을 mock 차량으로만 검증했습니다. DB, TCP, ROS 2 연결과 실차 검증은 아직 없습니다.
+지금은 FMS 핵심(배차, 상태 머신, 보고 대조, 예외 처리)과 PostgreSQL 저장을 mock 차량과 임시 DB로만 검증했습니다.
+TCP, ROS 2 연결과 실차 검증은 아직 없습니다. 실행한 서버는 상태 확인과 운영 현황 조회만 제공하고 배차는 하지 않습니다.
 
 | 폴더 | 내용 |
 | --- | --- |
 | `amo_main_control/domain/` | 상태 머신, 배차 규칙, 보고 대조, 배터리 규칙. DB·네트워크·ROS를 모릅니다 |
 | `amo_main_control/application/` | 유스케이스(호출, 배차, 보고, 연결, 탑승 확인)와 포트(Protocol) |
-| `amo_main_control/adapters/` | 포트 구현: HTTP(FastAPI, 상태 확인), mock 차량과 경로 |
+| `amo_main_control/adapters/` | 포트 구현: PostgreSQL(`db/`), HTTP(FastAPI, 상태 확인과 운영 현황), mock 차량과 경로 |
 
 ## 실행
 
@@ -38,6 +39,23 @@ uv run amo-main-control          # http://127.0.0.1:18088/api/health
 
 ROS 2를 `source`한 터미널에서는 ROS의 `PYTHONPATH` 때문에 pytest가 실패할 수 있다.
 그때는 `env -u PYTHONPATH uv run pytest`로 실행한다.
+
+DB 테스트는 Docker로 임시 PostgreSQL 컨테이너를 띄우고 끝나면 지운다. 강의실 DB에는 접속하지 않는다.
+Docker가 없으면 DB 테스트는 건너뛴다.
+
+| 환경 변수 | 내용 |
+| --- | --- |
+| `AMO_DB_DSN` | PostgreSQL 접속 문자열. 없으면 운영 현황은 503 |
+| `AMO_DEV_TOKEN` | `GET /api/operations`의 개발용 Bearer 토큰. 없으면 503. Stage 5에서 로그인으로 교체 |
+| `AMO_HTTP_HOST`, `AMO_HTTP_PORT` | HTTP 주소와 포트(기본 `0.0.0.0:18088`) |
+
+## DB 저장 규칙
+
+- 업무 코드는 메모리의 기록을 다루고, 트랜잭션이 끝날 때 바뀐 것만 DB에 쓴다. 실패하면 DB와 메모리를 모두 되돌리고 그 명령은 보내지 않는다.
+- 같은 DB에는 Main Control 하나만 쓸 수 있다(advisory lock). 두 번째 프로세스는 `StoreInUse`로 거부한다.
+- 차량 상태는 `state_scope = 'VEHICLE'`인 마지막 사건, 운영자 승인 대기·정지·연결은 `state_scope = 'FMS'`인 마지막 사건이다.
+  그래서 비상 정지 보류는 재시작해도 풀리지 않는다.
+- 재시작 전에 보내지 못한 명령은 다시 보내지 않는다. 응답 없음(5초)으로 처리해 운영자 승인을 기다린다.
 
 ## 차량을 움직이는 규칙
 

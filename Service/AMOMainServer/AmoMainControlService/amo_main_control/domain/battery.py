@@ -42,6 +42,11 @@ def percent_of(voltage: float, curve: tuple[tuple[float, float], ...]) -> float:
     return curve[-1][1]
 
 
+def voltage_of(percent: float, curve: tuple[tuple[float, float], ...]) -> float:
+    """Inverse of percent_of, to restore a stored reading."""
+    return percent_of(percent, tuple((p, v) for v, p in curve))
+
+
 class BatteryFilter:
     def __init__(self, config: BatteryConfig | None = None) -> None:
         self.config = config or BatteryConfig()

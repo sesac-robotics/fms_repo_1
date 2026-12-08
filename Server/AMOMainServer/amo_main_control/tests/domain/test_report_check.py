@@ -1,0 +1,69 @@
+from dataclasses import replace
+
+from amo_main_control.domain.enums import ResultCode, VehicleEventType, VehicleState
+from amo_main_control.domain.report_check import (
+    Report,
+    VehicleView,
+    check_report,
+    check_status,
+)
+
+VIEW = VehicleView(
+    epoch='e1',
+    last_seq=10,
+    state=VehicleState.IDLE,
+    open_dispatch_id=100,
+    open_command_ids=frozenset({500}),
+)
+REPORT = Report(
+    producer='VEHICLE',
+    event_key='k1',
+    vehicle_id=1,
+    epoch='e1',
+    seq=11,
+    dispatch_id=100,
+    command_id=500,
+    event_type=VehicleEventType.STATE_CHANGED,
+    state_from=VehicleState.IDLE,
+    state_to=VehicleState.TO_PICKUP,
+)
+
+
+def test_valid_report_is_applied() -> None:
+    assert check_report(REPORT, VIEW, set()) is ResultCode.APPLIED
+
+
+def test_each_step_has_its_own_result_code() -> None:
+    cases = [
+        (REPORT, None, {('VEHICLE', 'k1')}, ResultCode.DUPLICATE),
+        (REPORT, None, set(), ResultCode.UNKNOWN_VEHICLE),
+        (replace(REPORT, epoch='e0'), VIEW, set(), ResultCode.STALE_EPOCH),
+        (replace(REPORT, seq=10), VIEW, set(), ResultCode.OUT_OF_ORDER),
+        (replace(REPORT, dispatch_id=99), VIEW, set(), ResultCode.OTHER_DISPATCH),
+        (replace(REPORT, command_id=1), VIEW, set(), ResultCode.UNKNOWN_COMMAND),
+        (
+            replace(REPORT, state_to=VehicleState.TO_DEST),
+            VIEW,
+            set(),
+            ResultCode.INVALID_TRANSITION,
+        ),
+        (
+            replace(REPORT, state_from=VehicleState.CHARGING),
+            VIEW,
+            set(),
+            ResultCode.INVALID_TRANSITION,
+        ),
+    ]
+    for report, view, seen, expected in cases:
+        assert check_report(report, view, seen) is expected, expected
+
+
+def test_report_without_command_skips_the_command_check() -> None:
+    report = replace(REPORT, command_id=0, event_type=VehicleEventType.ARRIVED)
+    assert check_report(report, VIEW, set()) is ResultCode.APPLIED
+
+
+def test_status_checks_only_the_link() -> None:
+    status = replace(REPORT, dispatch_id=999, command_id=0, event_type=None)
+    assert check_status(status, VIEW) is ResultCode.APPLIED
+    assert check_status(replace(status, seq=3), VIEW) is ResultCode.OUT_OF_ORDER

@@ -170,13 +170,30 @@ tests/integration/README.md
 ### 1. Pinky에 받기 (처음 한 번, 그리고 코드가 바뀔 때마다)
 
 Pinky 터미널에서 실행합니다. 브랜치를 받고, 빌드하고, 실행 스크립트 사본을 새것으로 바꿉니다.
+아래 블록을 그대로 복사해 붙여 넣으면 됩니다. 고칠 곳은 없고, 소스 위치는 스스로 찾습니다. 정상이면 `[1/5]`부터 `[5/5]`까지 나오고 마지막 줄이 `✅ 완료: 장애물 회피 켜짐 (dry_run: false)`입니다. 중간에 `❌` 줄이 나오면 거기서 멈춘 것입니다.
 
 ```bash
-source ~/amode_env.sh
-cd ~/amode_ws && SRC=$(colcon list -p --packages-select amode_driving) && echo "소스 위치: $SRC" && git -C "$SRC" fetch origin && git -C "$SRC" switch feature/driving-obstacle-avoid && git -C "$SRC" pull --ff-only && colcon build --symlink-install --packages-select amode_driving && source install/setup.bash && cp "$SRC/config/baseline_20261204/start_baseline.sh" ~/baseline_20261204/start_baseline.sh && grep -c lane_avoid ~/baseline_20261204/start_baseline.sh && python3 -c "import amode_driving.lane_avoid_node; print('lane_avoid ok')"
+(
+source ~/amode_env.sh > /dev/null
+cd ~/amode_ws || { echo "❌ ~/amode_ws 폴더가 없음"; exit 1; }
+SRC=$(colcon list -p --packages-select amode_driving 2> /dev/null)
+[ -n "$SRC" ] || { echo "❌ amode_driving 패키지를 ~/amode_ws에서 찾지 못함"; exit 1; }
+REPO=$(git -C "$SRC" rev-parse --show-toplevel) || { echo "❌ $SRC 가 git 저장소가 아님"; exit 1; }
+echo "[1/5] 소스 찾음: $SRC"
+git -C "$REPO" fetch origin && git -C "$REPO" switch feature/driving-obstacle-avoid && git -C "$REPO" pull --ff-only || { echo "❌ 브랜치 받기 실패"; exit 1; }
+echo "[2/5] 브랜치 받음: $(git -C "$REPO" log -1 --format='%h %s')"
+colcon build --symlink-install --packages-select amode_driving || { echo "❌ 빌드 실패"; exit 1; }
+source install/setup.bash
+echo "[3/5] 빌드 끝"
+mkdir -p ~/baseline_20261204 && cp "$SRC/config/baseline_20261204/start_baseline.sh" ~/baseline_20261204/start_baseline.sh || { echo "❌ start_baseline.sh 복사 실패"; exit 1; }
+grep -q lane_avoid ~/baseline_20261204/start_baseline.sh || { echo "❌ start_baseline.sh 에 lane_avoid 줄이 없음"; exit 1; }
+echo "[4/5] 실행 스크립트 교체: ~/baseline_20261204/start_baseline.sh"
+python3 -c "import amode_driving.lane_avoid_node" || { echo "❌ lane_avoid 노드를 불러오지 못함"; exit 1; }
+echo "[5/5] lane_avoid 노드 확인"
+echo "✅ 완료: 장애물 회피 켜짐 ($(grep -m1 'dry_run:' "$SRC/config/obstacle_avoid.yaml" | cut -d'#' -f1 | xargs))"
+)
 ```
 
-정상이면 마지막 두 줄이 `1`과 `lane_avoid ok`입니다.
 
 ### 2. 실행 (원래 방법과 같음)
 
@@ -211,11 +228,22 @@ tmux attach -t amode
 
 `dry_run: true`면 판단과 로그만 내고 로봇에 아무것도 보내지 않습니다. 실물에서 처음 쓸 때는 이 상태로 로그부터 확인하기를 권합니다.
 
-Pinky 터미널에서 실행합니다. 값을 바꾸고, 빌드하고, 주행 스택을 다시 띄웁니다. 다시 켤 때는 `false/true` 자리를 서로 바꿉니다.
+Pinky 터미널에 아래 블록을 그대로 붙여 넣습니다. 값을 바꾸고, 빌드하고, 주행 스택을 다시 띄웁니다. 다시 켤 때는 둘째 줄의 `WANT=true`만 `WANT=false`로 바꿉니다.
 
 ```bash
-source ~/amode_env.sh
-cd ~/amode_ws && SRC=$(colcon list -p --packages-select amode_driving) && sed -i 's/^    dry_run: false/    dry_run: true /' "$SRC/config/obstacle_avoid.yaml" && grep -n "dry_run:" "$SRC/config/obstacle_avoid.yaml" && colcon build --symlink-install --packages-select amode_driving && ~/baseline_20261204/stop_baseline.sh; ~/baseline_20261204/start_baseline.sh
+(
+WANT=true   # 미리 보기(끄기)는 true, 다시 켜려면 false
+source ~/amode_env.sh > /dev/null
+cd ~/amode_ws || { echo "❌ ~/amode_ws 폴더가 없음"; exit 1; }
+SRC=$(colcon list -p --packages-select amode_driving 2> /dev/null)
+[ -n "$SRC" ] || { echo "❌ amode_driving 패키지를 ~/amode_ws에서 찾지 못함"; exit 1; }
+sed -i -E "s/^(    dry_run: )(true|false) ?/\\1$WANT /" "$SRC/config/obstacle_avoid.yaml"
+echo "[1/3] 값 바꿈: $(grep -m1 'dry_run:' "$SRC/config/obstacle_avoid.yaml" | cut -d'#' -f1 | xargs)"
+colcon build --symlink-install --packages-select amode_driving || { echo "❌ 빌드 실패"; exit 1; }
+echo "[2/3] 빌드 끝"
+~/baseline_20261204/stop_baseline.sh
+~/baseline_20261204/start_baseline.sh && echo "[3/3] 주행 스택 다시 띄움" && echo "✅ 완료: dry_run=$WANT"
+)
 ```
 
 `AV` 창의 시작 로그 `lane_avoid ready: ... dry_run=True`로 적용된 값을 확인합니다. 다시 띄운 뒤에는 2D Pose Estimate를 다시 합니다.

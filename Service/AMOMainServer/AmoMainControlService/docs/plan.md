@@ -1,0 +1,127 @@
+# Main Control FMS implementation plan
+
+Working plan for the Python Main Control and its FMS core. Read the root
+[AGENTS.md](../../../../AGENTS.md), [architecture](../../../../docs/architecture.md)
+and [workflow](../../../../docs/workflow.md) first; this file does not repeat them.
+
+- Owner: 관제 팀장 (control team lead). Business rules: FMS 동작 명세; messages:
+  Interface Specification v2; data: Data Structure v2 (Confluence, FMS 관련 문서).
+- Schedule: implementation ends 2026-12-12; the following week is for the presentation.
+- Scope this week: taxi (`ONE_WAY`) only. Rent, Cargo and depot (IF-10) come later.
+
+## How to work on a stage
+
+1. Start a new branch from the latest `dev` with the name given in the stage.
+2. Write the stage's acceptance tests first; they must fail before the change.
+3. Implement, then run the checks below from a clean worktree.
+4. Update this file: tick the stage, record the commit, the commands and results.
+5. Open one PR to `dev` per stage with the PR template filled in.
+
+Checks for every stage:
+
+```bash
+cd Service/AMOMainServer/AmoMainControlService
+uv sync --locked
+uv run ruff format --check . && uv run ruff check .
+env -u PYTHONPATH uv run pytest -q
+cd ../../.. && uv run python tests/repository/check_tree.py
+```
+
+## Rules already in the code (keep them)
+
+- `MOVE_TO` is sent only by `application/motion.py` `resume()`: the vehicle must be
+  connected, not awaiting restart approval and not stopped.
+- STOPPED / EMERGENCY_STOP always stop the vehicle; an emergency stop needs approval.
+- Any refused, failed, unsent or unanswered (5 s) command leaves `NEEDS_OPERATOR`
+  and holds the vehicle; a ride nobody boarded goes back to the queue.
+- A new `MOVE_TO` supersedes the vehicle's earlier ones; only the latest counts.
+- Link timeout 10 s; a lost link needs restart approval; a vehicle waiting at the
+  pickup keeps its ride.
+- `seq` is per report stream; vehicle event keys are unique per epoch.
+- Commands are recorded before they are sent and leave in commit order.
+- Domain code imports no DB, network, ROS or framework module.
+
+## Stages
+
+### Done
+
+- [x] Stage 1–3: skeleton, domain rules, services and mock vehicles. PR #5 (`fb66329`),
+  51 tests. Simulated only.
+
+### Stage 4 — PostgreSQL store and operations snapshot
+
+- Branch: `feature/main-control-db`
+- Goal: the FMS state lives in PostgreSQL, and `GET /api/operations` returns the
+  snapshot the PyQt FMS draws (vehicles, requests, events).
+- Depends on: the Amo DB owner importing the verified migrations into
+  [AmoDB](../../AmoDB/README.md) (from `main` at `f73221a`, V1–V25 without demo-only
+  tables). Do not edit migrations from this component.
+- Work:
+  - `adapters/db/`: `psycopg` 3 + pool; one repository per table; `transaction()`
+    with `SELECT … FOR UPDATE` on the vehicle row. Same interface as `Store`.
+  - Vehicle state from the latest `STATE_CHANGED` event (`state_scope = 'VEHICLE'`);
+    commands in `vehicle_commands` (needs `params jsonb`, ask the DB owner).
+  - Snapshot keys the PyQt client reads: `vehicles[]` (`id`, `vehicleNo`, `status`,
+    `batteryPercent`, `connection`, `stopReason`, `xM`, `yM`, `yawRad`, `speedMps`,
+    `dispatchEnabled`), `requests[]` (`id`, `pickup`, `destination`, `status`),
+    `events[]` (`id`, `time`, `type`, `vehicle`, `detail`), `signals`.
+    Add `needsOperator` per vehicle for the alert list.
+- Done when: the mock taxi flow passes against a throw-away PostgreSQL (container),
+  a snapshot test checks every key above, and a restart of the process keeps state.
+- Out of scope: authentication (use a configured development token), TCP.
+
+### Stage 5 — TCP gateway and operator commands
+
+- Branch: `feature/main-control-tcp`
+- Goal: the PyQt FMS reads the snapshot and sends operator commands over TCP.
+- Depends on: the frame contract in [interfaces/tcp](../../../../interfaces/tcp/README.md)
+  (current frame: 4-byte big-endian length + UTF-8 JSON; body Base64; 1 MiB limit).
+- Work: asyncio TCP server on 18087; allowed paths per port; commands `STOP`,
+  `RESUME`, `restart-approval`, `recall`; login and session check (JWT HS256,
+  `amo_sessions`, bcrypt) shared with the Web Service.
+- Done when: split frames, back-to-back frames, oversize frames, unknown paths and a
+  missing token are tested; the PyQt FMS shows mock vehicles from this server.
+
+### Stage 6 — ROS 2 vehicle link
+
+- Branch: `feature/main-control-ros`
+- Goal: replace `MockVehicleLink` with `RosVehicleLink`, one `rclpy.Context` and
+  executor thread per ROS domain (Pinky 30–33, signals 16).
+- Depends on: `amo_msgs` in [interfaces/amo_msgs](../../../../interfaces/amo_msgs/README.md)
+  (VehicleCommand, CommandResult, VehicleEvent, VehicleStatus, register service);
+  `amo_vehicle_agent` on the Pinky (KC-152, driving team);
+  S1–S4 and depot poses on `track_slam_v2` in [maps](../../../../maps/README.md).
+- Work: topics `/amo/vehicle_{id}/cmd|cmd_result|event|status`; register service
+  returns epoch and takes the vehicle state; route estimates from the driving lane
+  graph (`lane_graph.py`) instead of straight lines.
+- Done when: a fake Pinky node in each domain runs the taxi flow end to end; message
+  loss, reordering between topics and a node restart are tested. Motion stays off.
+
+### Stage 7 — One real Pinky, then four
+
+- Branch: `feature/main-control-pinky`
+- Goal: one taxi ride on the track with PINKY-01, then four vehicles.
+- Depends on: driving baseline on each vehicle (KC-151), operator present, battery
+  above 7.0 V. Record physical results separately from simulated ones.
+- Done when: call → dispatch → pickup → boarding (vision or the "출발" fallback) →
+  destination → alighting → return, with logs; then two and four vehicles.
+
+### Stage 8 — Intersections (IF-06, KC-39)
+
+- Branch: `feature/main-control-intersection`
+- Goal: `STOP_LINE_ARRIVED` → `INTERSECTION_GRANT` → `INTERSECTION_EXITED`, one vehicle
+  at a time, green signal and a free exit required.
+- Note: send the path only up to the stop line, then the next segment after the
+  grant, so Nav2's progress checker does not fail at a red light.
+- Done when: two vehicles meeting at one intersection are tested in simulation and on
+  the track.
+
+## Open decisions
+
+| Item | Owner | Current default |
+| --- | --- | --- |
+| Interface v2: per-stream `seq`, register reports state, `ASSIGNED -> WAITING_DISPATCH`, new event types | 관제 팀장 + driving | Implemented as proposals |
+| Energy drain rate and battery curve | driving | 1 %/min, Pinky default line |
+| No-show timeout, `valid_until` | 관제 | 60 s, 30 s |
+| Topic namespace by `vehicle_id` or `vehicle_no` | 관제 + driving | `vehicle_id` |
+| Who writes `amo_vehicle_agent` (KC-152) | 관제 + driving | Undecided |

@@ -1,7 +1,7 @@
 # 장애물 회피 (`lane_avoid`) 사용법
 
 차로 위에 서 있는 장애물을 같은 방향 공간으로 옆으로 비켜 지나간 뒤 원래 차로로 돌아오는 노드입니다.
-비킬 수 없으면 멈춥니다. 기존 파일은 하나도 고치지 않았고, 새 파일만 추가했습니다.
+비킬 수 없으면 멈춥니다. 원래 방법대로 로봇을 띄우면 자동으로 함께 동작합니다(추가 절차 없음).
 
 - 검증 상태 (2026-12-08): ROS 통합 시뮬(MuJoCo + Nav2, 시험 맵)에서 회피 후 복귀 주행(확인 C)과
   회피 불가 시 정지(확인 D)를 확인했습니다. 실물 주행은 아직 확인하지 않았습니다.
@@ -59,7 +59,7 @@
 
 | 이름 | 기본값 | 뜻 |
 |---|---|---|
-| `dry_run` | `true` | true면 판단·로그·`/lane_avoid/path`만, 로봇에 명령 없음 |
+| `dry_run` | `false` | false면 회피 동작. true면 판단·로그·`/lane_avoid/path`만, 로봇에 명령 없음 |
 | `period_s` | 0.1 | 판단 주기(초) |
 | `scan_wait_s` | 2.0 | 스캔 시각의 TF를 기다리는 한도(초) |
 | `wall_gap_m` | 0.05 | 지도 벽에서 이 안의 점은 벽으로 봄 |
@@ -77,56 +77,30 @@
 
 값을 한 번만 바꿔 띄우려면 실행 명령 끝에 `-p 이름:=값`을 붙입니다.
 
-## 4. 실행 명령
+## 4. 실행
 
-```bash
-python3 -m amode_driving.lane_avoid_node --ros-args --params-file $(ros2 pkg prefix amode_driving)/share/amode_driving/config/obstacle_avoid.yaml
-```
+따로 띄울 것이 없습니다. 원래 방법(`config/baseline_20261204/start_baseline.sh`)으로 주행 스택을 띄우면 tmux 창 `AV`에서 `lane_avoid`가 함께 뜨고, 회피가 켜진 상태(`dry_run: false`)로 동작합니다. `stop_baseline.sh`로 끄면 함께 꺼집니다.
 
-- 실제로 명령을 보내려면 끝에 `-p dry_run:=false`
-- 시뮬에서는 끝에 `-p use_sim_time:=true`
+- 로그 보기: `tmux attach -t amode` 후 `AV` 창
+- Pinky의 `~/baseline_20261204/start_baseline.sh`는 레포 파일의 사본이므로, 레포를 받은 뒤 한 번 다시 복사해야 합니다.
 
-## 5. 실물 사용 (아직 실물 미검증, 아래 6절 주의 먼저 읽을 것)
+## 5. 끄기와 미리 보기 (실물 미검증, 아래 6절 주의 먼저 읽을 것)
 
-베이스라인(`config/baseline_20261204/start_baseline.sh`)을 띄우고 RViz에서 초기 위치를 준 뒤, 터미널을 하나 더 열어 `lane_avoid`만 추가로 띄웁니다. 베이스라인 스크립트와 값은 그대로 둡니다.
+`config/obstacle_avoid.yaml`의 `dry_run`이 스위치입니다.
 
-### 5-1. 미리 보기 (로봇 정지 상태, 먼저 할 것)
+| 값 | 동작 |
+|---|---|
+| `dry_run: false` (기본) | 회피 동작 |
+| `dry_run: true` | 판단·로그·`/lane_avoid/path`만 내고 로봇에 아무것도 보내지 않음 (끄기 = 미리 보기) |
 
-`lane_avoid`만 dry_run으로 두어도 `lane_planner`는 실제로 주행합니다. 로봇을 세워 둔 채 보려면 `lane_planner`도 dry_run으로 다시 띄웁니다.
-
-#### 터미널 A (Pinky): lane_planner를 dry_run으로 다시 띄움 (계속 켜 둠)
-
-tmux 세션 `amode`의 P5 창에서 Ctrl+C로 끈 뒤 같은 창에서 실행합니다.
+파일을 고친 뒤에는 `colcon build --packages-select amode_driving`를 하고 다시 띄웁니다. 파일을 고치지 않고 한 번만 바꾸려면 `AV` 창에서 Ctrl+C 후 아래처럼 띄웁니다.
 
 ```bash
 source ~/amode_env.sh
-ros2 run amode_driving lane_planner --ros-args --params-file ~/baseline_20261204/params/lane_planner.yaml -p dry_run:=true
+python3 -m amode_driving.lane_avoid_node --ros-args --params-file $(ros2 pkg prefix amode_driving)/share/amode_driving/config/obstacle_avoid.yaml -p dry_run:=true
 ```
 
-#### 터미널 B (Pinky): lane_avoid 미리 보기 (계속 켜 둠)
-
-```bash
-source ~/amode_env.sh
-python3 -m amode_driving.lane_avoid_node --ros-args --params-file $(ros2 pkg prefix amode_driving)/share/amode_driving/config/obstacle_avoid.yaml
-```
-
-RViz에서 **Add → By topic → `/lane_avoid/path` → Path**를 추가하고 목적지를 줍니다. 볼 것:
-
-- 장애물이 없는데 `send`나 `cancel`이 나오지 않는지 (오감지)
-- 장애물을 두었을 때 `send`의 거리·방향이 실제와 맞는지, RViz의 경로가 벽과 장애물에서 떨어져 있는지
-
-### 5-2. 실제 주행
-
-터미널 A를 Ctrl+C로 끄고 `-p dry_run:=true` 없이 다시 띄웁니다. 터미널 B는 Ctrl+C로 끄고 아래로 다시 띄웁니다.
-
-#### 터미널 B (Pinky): lane_avoid 주행 (계속 켜 둠)
-
-```bash
-source ~/amode_env.sh
-python3 -m amode_driving.lane_avoid_node --ros-args --params-file $(ros2 pkg prefix amode_driving)/share/amode_driving/config/obstacle_avoid.yaml -p dry_run:=false
-```
-
-끄면 회피 기능만 사라지고 베이스라인 주행은 그대로입니다. 급할 때는 베이스라인의 `stop_baseline.sh`를 씁니다.
+미리 보기에서 볼 것: 장애물이 없는데 `send`나 `cancel`이 나오지 않는지, 장애물을 두었을 때 `send`의 거리·방향이 실제와 맞는지. RViz에서 **Add → By topic → `/lane_avoid/path` → Path**로 경로를 볼 수 있습니다.
 
 ## 6. 실물 주의
 
@@ -206,7 +180,7 @@ ros2 topic pub -1 -w 2 /lane_goal geometry_msgs/msg/PoseStamped "{header: {frame
 
 기대 순서: 터미널 6 `send` → 터미널 5 `Finished status=6` → 터미널 6 `handback` → 터미널 5 `Path ... m`, `Finished status=4`. 로봇이 장애물에 닿지 않고 지나가 목적지에 섭니다.
 
-미리 보기만 하려면 터미널 5를 `-p dry_run:=true`로, 터미널 6을 `-p dry_run:=false` 없이 띄웁니다. 로봇은 움직이지 않고 `send ... (dry_run: nothing sent)`와 RViz의 `/lane_avoid/path`만 나옵니다.
+미리 보기만 하려면 터미널 5와 6을 모두 `-p dry_run:=true`로 띄웁니다. 로봇은 움직이지 않고 `send ... (dry_run: nothing sent)`와 RViz의 `/lane_avoid/path`만 나옵니다.
 
 ### 확인 D: 회피할 수 없으면 멈춤
 

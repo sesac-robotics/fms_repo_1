@@ -158,3 +158,23 @@ tests/integration/README.md
 ```
 
 </details>
+
+## 장애물 회피 (lane_avoid)
+
+원래 방법(`start_baseline.sh`)으로 주행 스택을 띄우면 자동으로 함께 켜집니다. 따로 할 일은 없습니다.
+
+- 하는 일: 차로 위에 서 있는 장애물을 같은 방향 공간으로 옆으로 비켜 지나간 뒤 원래 차로로 돌아옵니다. 비킬 수 없으면 멈춥니다.
+- 한계: 반대 방향 차로로는 넘어가지 않습니다. 움직이는 장애물, 교차로 안 장애물, 다른 길로 재경로, 멈춘 뒤 재출발은 없습니다. 실물 트랙(v3.1)은 반대 방향 차로가 가까워 대부분 회피 대신 정지합니다.
+- 검증: MuJoCo ROS 통합 시뮬에서 회피 후 복귀와 회피 불가 시 정지를 확인했습니다. 실물은 아직 확인하지 않았습니다.
+- 끄기 / 미리 보기: `config/obstacle_avoid.yaml`의 `dry_run`을 `true`로 바꾸면 판단과 로그만 내고 로봇에 아무것도 보내지 않습니다.
+
+| 로그 (tmux `amode` 세션의 `AV` 창) | 뜻 |
+|---|---|
+| `lane_avoid ready: ... dry_run=...` | 준비 완료 |
+| `Waiting for: ...` | 아직 못 받은 입력(지도, 스캔, 경로 등) |
+| `send: obstacle 0.55 m ahead ...: detour +0.155 m, clearance 0.020 m` | 0.55 m 앞 장애물을 왼쪽(+)으로 0.155 m 비키는 경로를 보냄 |
+| `handback: passed, back on lane at s ...` | 장애물을 지나 원래 차로 주행으로 돌려줌 |
+| `cancel: ...: no detour, stopping` | 비킬 수 없어 멈춤. 스스로 다시 출발하지 않음 |
+| 줄 끝의 `(dry_run: nothing sent)` | 미리 보기라 로봇에 보내지 않음 |
+
+설정값, 시뮬 절차, 실물 주의 사항은 [README_obstacle_avoid.md](Device/AMOVehicle/AmoControlBoard/DrivingController/amode_driving/README_obstacle_avoid.md)에 있습니다.

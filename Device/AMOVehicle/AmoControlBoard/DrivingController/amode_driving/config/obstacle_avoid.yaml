@@ -4,7 +4,7 @@
 # 여기 없는 기준값은 코드 기본값을 쓴다 (obstacle_points.py, detour_path.py, avoid_state.py).
 lane_avoid:
   ros__parameters:
-    dry_run: true            # true 면 판단·로그·/lane_avoid/path 발행만 하고 로봇에 명령을 안 보냄
+    dry_run: false           # false 면 회피 동작. true 면 판단·로그·/lane_avoid/path 발행만 하고 로봇에 명령을 안 보냄
     period_s: 0.1            # 판단 주기(초)
     scan_wait_s: 2.0         # 스캔 시각의 TF 를 기다리는 한도(초), 넘으면 그 스캔은 버림
 

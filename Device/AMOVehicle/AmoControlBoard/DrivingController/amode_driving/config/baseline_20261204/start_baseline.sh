@@ -26,5 +26,6 @@ run P3 "ros2 run nav2_map_server map_server --ros-args -r __node:=lane_map_serve
 for i in $(seq 1 20); do ros2 node list 2> /dev/null | grep -qx /lane_map_server && break; sleep 1; done
 ros2 lifecycle set /lane_map_server configure; ros2 lifecycle set /lane_map_server activate
 run P5 "ros2 run amode_driving lane_planner --ros-args --params-file $B/params/lane_planner.yaml"
+run AV "python3 -m amode_driving.lane_avoid_node --ros-args --params-file \$(ros2 pkg prefix amode_driving)/share/amode_driving/config/obstacle_avoid.yaml"  # 장애물 회피 (끄려면 obstacle_avoid.yaml 의 dry_run: true)
 sleep 10; $B/preflight.sh --topics
 echo "✅ 준비 완료 → PC RViz에서 2D Pose Estimate, 그다음 목표 지정"

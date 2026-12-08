@@ -82,6 +82,7 @@ class FmsContext:
             params=dict(params),
             epoch=vehicle.epoch,
             issued_at=now,
+            valid_until=now + timedelta(seconds=self.settings.command_valid_s),
         )
         self.store.commands[command.id] = command
         self._outbox.append(
@@ -95,7 +96,7 @@ class FmsContext:
                 target_place_key=params.get('target_place_key', ''),
                 wait_mode=params.get('wait_mode', ''),
                 reason_code=params.get('reason_code', ''),
-                valid_until=now + timedelta(seconds=self.settings.command_valid_s),
+                valid_until=command.valid_until,
             )
         )
         return command
@@ -133,8 +134,10 @@ class FmsContext:
         failed: list[Command] = []
         with self._send_lock:
             # The store lock keeps another thread's uncommitted commands queued.
-            with self.store.transaction():
-                outbox, self._outbox = self._outbox, []
+            with self.store.transaction() as store:
+                queued, self._outbox = self._outbox, []
+                # A command whose transaction failed has no record: never send it.
+                outbox = [m for m in queued if m.command_id in store.commands]
             for message in outbox:
                 try:
                     self.link.send(message)

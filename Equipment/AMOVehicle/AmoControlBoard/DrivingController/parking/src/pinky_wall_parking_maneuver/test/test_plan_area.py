@@ -10,18 +10,27 @@
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
-from dataclasses import replace                                                     # 칸 크기 바꾸기
-import math                                                                         # 각도
+import math  # 각도
+from dataclasses import replace  # 칸 크기 바꾸기
 
 # --- 이 패키지 ---------------------------------------------------------------------
-from pinky_wall_parking_maneuver.car_path import CarParams                          # 차량 파라미터
-from pinky_wall_parking_maneuver.obstacles import ObsParams                         # 장애물 파라미터
-from pinky_wall_parking_maneuver.slot_parallel import plan_area                     # 시험 대상
-from pinky_wall_parking_maneuver.slot_parallel import plan_slot_parallel            # 전체 경로
-from pinky_wall_parking_maneuver.slot_parallel import Slot                          # 칸
-from pinky_wall_parking_maneuver.slot_parallel import SlotParams                    # 칸 파라미터
+from pinky_wall_parking_maneuver.car_path import CarParams  # 차량 파라미터
+from pinky_wall_parking_maneuver.obstacles import ObsParams  # 장애물 파라미터
+from pinky_wall_parking_maneuver.slot_parallel import (
+    Slot,  # 칸
+    SlotParams,  # 칸 파라미터
+    plan_area,  # 시험 대상
+    plan_slot_parallel,  # 전체 경로
+)
 
-SP = replace(SlotParams(), length=0.240, width=0.126, style="multi", entry_gear=1, keep_lines=True)
+SP = replace(
+    SlotParams(),
+    length=0.240,
+    width=0.126,
+    style='multi',
+    entry_gear=1,
+    keep_lines=True,
+)
 
 
 def real_case(x0):
@@ -43,17 +52,32 @@ def test_area_covers_slot_and_start():
 
 def test_area_moves_with_odom_origin():
     b0, b1 = plan_area(*real_case(0.0), SP), plan_area(*real_case(0.822), SP)
-    assert all(math.isclose(v1 - v0, d, abs_tol=1e-9) for v0, v1, d in zip(b0, b1, (0.822, 0.822, 0.0, 0.0)))
+    assert all(
+        math.isclose(v1 - v0, d, abs_tol=1e-9)
+        for v0, v1, d in zip(b0, b1, (0.822, 0.822, 0.0, 0.0), strict=False)
+    )
 
 
 def test_area_scales_with_slot_size():
     start, slot = real_case(0.0)
-    small, big = plan_area(start, slot, replace(SP, length=0.170)), plan_area(start, slot, replace(SP, length=0.340))
+    small, big = (
+        plan_area(start, slot, replace(SP, length=0.170)),
+        plan_area(start, slot, replace(SP, length=0.340)),
+    )
     assert big[1] - big[0] > small[1] - small[0] and big[3] > small[3]
 
 
 def test_real_slot_plans_at_any_odom_origin():
     for x0 in (0.0, 0.822):
         start, slot, why = *real_case(x0), {}
-        gears = plan_slot_parallel(start, slot, [], plan_area(start, slot, SP), CarParams(), ObsParams(), SP, why=why)
-        assert gears and why["reason"] == "ok", (x0, why)
+        gears = plan_slot_parallel(
+            start,
+            slot,
+            [],
+            plan_area(start, slot, SP),
+            CarParams(),
+            ObsParams(),
+            SP,
+            why=why,
+        )
+        assert gears and why['reason'] == 'ok', (x0, why)

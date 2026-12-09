@@ -13,19 +13,25 @@
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
-import math                                                                         # 방향 <-> 쿼터니언
+import math  # 방향 <-> 쿼터니언
 
 # --- ROS 2 -------------------------------------------------------------------------
-from geometry_msgs.msg import Pose                                                  # 이웃 차 중심
-from geometry_msgs.msg import PoseArray                                             # 이웃 차 목록
-from geometry_msgs.msg import PoseStamped                                           # 칸 자세
-from geometry_msgs.msg import Vector3Stamped                                        # 잰 칸 크기
+from geometry_msgs.msg import (
+    Pose,  # 이웃 차 중심
+    PoseArray,  # 이웃 차 목록
+    PoseStamped,  # 칸 자세
+    Vector3Stamped,  # 잰 칸 크기
+)
 
 # --- 이 패키지 ---------------------------------------------------------------------
-from pinky_wall_parking_maneuver.pose_math import stamp                             # 메시지 시각
+from pinky_wall_parking_maneuver.pose_math import stamp  # 메시지 시각
 
-TOPICS = ((Vector3Stamped, "slot_parallel/goal_size"), (PoseArray, "slot_parallel/goal_cars"),
-          (PoseArray, "slot_parallel/goal_occ"), (PoseStamped, "slot_parallel/goal"))  # 보내는 순서
+TOPICS = (
+    (Vector3Stamped, 'slot_parallel/goal_size'),
+    (PoseArray, 'slot_parallel/goal_cars'),
+    (PoseArray, 'slot_parallel/goal_occ'),
+    (PoseStamped, 'slot_parallel/goal'),
+)  # 보내는 순서
 
 
 def points_msg(header, pts):
@@ -41,10 +47,13 @@ def points_msg(header, pts):
 def pack(pose, size, cars, now, occ=()):
     """Return (size, cars, occ, goal) messages: slot pose (x, y, yaw), size (length, width), cars, cells; time now."""
     goal = PoseStamped()
-    goal.header.frame_id, goal.header.stamp = "odom", now
+    goal.header.frame_id, goal.header.stamp = 'odom', now
     goal.pose.position.x, goal.pose.position.y = float(pose[0]), float(pose[1])
-    goal.pose.orientation.z, goal.pose.orientation.w = math.sin(pose[2] / 2), math.cos(pose[2] / 2)
-    dims = Vector3Stamped(header=goal.header)                                       # goal 과 같은 시각
+    goal.pose.orientation.z, goal.pose.orientation.w = (
+        math.sin(pose[2] / 2),
+        math.cos(pose[2] / 2),
+    )
+    dims = Vector3Stamped(header=goal.header)  # goal 과 같은 시각
     dims.vector.x, dims.vector.y = float(size[0]), float(size[1])
     return dims, points_msg(goal.header, cars), points_msg(goal.header, occ), goal
 
@@ -56,7 +65,7 @@ class GoalSender:
         self.pubs = [node.create_publisher(kind, name, 10) for kind, name in TOPICS]
 
     def send(self, pose, size, cars, now, occ=()):
-        for pub, msg in zip(self.pubs, pack(pose, size, cars, now, occ)):
+        for pub, msg in zip(self.pubs, pack(pose, size, cars, now, occ), strict=False):
             pub.publish(msg)
 
 
@@ -64,24 +73,39 @@ class GoalInbox:
     """Keep sizes, cars and occupied cells by header time; call on_goal(pose (x, y, yaw), time) when a goal arrives."""
 
     def __init__(self, node, on_goal):
-        self.sizes, self.cars, self.occ, self.on_goal = {}, {}, {}, on_goal         # 시각 -> (길이, 폭) / [(x, y), ...]
-        for (kind, name), call in zip(TOPICS, (self.on_size, self.on_cars, self.on_occ, self.on_pose)):
+        self.sizes, self.cars, self.occ, self.on_goal = (
+            {},
+            {},
+            {},
+            on_goal,
+        )  # 시각 -> (길이, 폭) / [(x, y), ...]
+        for (kind, name), call in zip(
+            TOPICS,
+            (self.on_size, self.on_cars, self.on_occ, self.on_pose),
+            strict=False,
+        ):
             node.create_subscription(kind, name, call, 10)
 
     @staticmethod
     def keep(store, key, value):
-        return {**dict(list(store.items())[-4:]), key: value}                       # 최근 5 개
+        return {**dict(list(store.items())[-4:]), key: value}  # 최근 5 개
 
     def on_size(self, msg):
         self.sizes = self.keep(self.sizes, stamp(msg), (msg.vector.x, msg.vector.y))
 
     def on_cars(self, msg):
-        self.cars = self.keep(self.cars, stamp(msg), [(p.position.x, p.position.y) for p in msg.poses])
+        self.cars = self.keep(
+            self.cars, stamp(msg), [(p.position.x, p.position.y) for p in msg.poses]
+        )
 
     def on_occ(self, msg):
-        self.occ = self.keep(self.occ, stamp(msg), [(p.position.x, p.position.y) for p in msg.poses])
+        self.occ = self.keep(
+            self.occ, stamp(msg), [(p.position.x, p.position.y) for p in msg.poses]
+        )
 
     def on_pose(self, msg):
         p, q = msg.pose.position, msg.pose.orientation
-        yaw = math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
+        yaw = math.atan2(
+            2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z)
+        )
         self.on_goal((p.x, p.y, yaw), stamp(msg))

@@ -8,19 +8,24 @@
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
-import glob                                                                         # mcap 파일 찾기
-import math                                                                         # 각도
-import os                                                                           # 경로
-import sys                                                                          # 패키지 경로
+import glob  # mcap 파일 찾기
+import math  # 각도
+import os  # 경로
+import sys  # 패키지 경로
 
 # --- 외부 라이브러리 ---------------------------------------------------------------
-import numpy as np                                                                  # 배열
+import numpy as np  # 배열
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [HERE, os.path.join(HERE, "../../src/pinky_wall_parking_maneuver")]  # 도구 폴더, 패키지 (빌드 없이)
-from bag_read import Cdr                                                            # noqa: E402  CDR 읽개
-from bag_read import read_mcap                                                      # noqa: E402  MCAP 읽기
-from pinky_wall_parking_maneuver.pose_math import compose                           # noqa: E402  자세 곱
+sys.path[:0] = [
+    HERE,
+    os.path.join(HERE, '../../src/pinky_wall_parking_maneuver'),
+]  # 도구 폴더, 패키지 (빌드 없이)
+from bag_read import (  # noqa: E402
+    Cdr,  # noqa: E402  CDR 읽개
+    read_mcap,  # noqa: E402  MCAP 읽기
+)
+from pinky_wall_parking_maneuver.pose_math import compose  # noqa: E402  자세 곱
 
 
 def yaw(q):
@@ -35,7 +40,7 @@ def dec_string(d):
 def dec_odom(d):
     c = Cdr(d)
     t, _ = c.header()
-    c.string()                                                                      # child_frame_id
+    c.string()  # child_frame_id
     p = c.pose()
     return t, p[0], p[1], yaw(p[3:])
 
@@ -43,9 +48,9 @@ def dec_odom(d):
 def dec_scan(d):
     c = Cdr(d)
     t, frame = c.header()
-    a0, _, da, _, _, rmin, rmax = c.get("7f", 4)
-    n = c.get("I", 4)[0]
-    r = np.frombuffer(c.d, "<f4", n, c.o)
+    a0, _, da, _, _, rmin, rmax = c.get('7f', 4)
+    n = c.get('I', 4)[0]
+    r = np.frombuffer(c.d, '<f4', n, c.o)
     return t, frame, a0, da, rmin, rmax, r
 
 
@@ -60,7 +65,7 @@ def dec_path(d):
     c = Cdr(d)
     c.header()
     pts = []
-    for _ in range(c.get("I", 4)[0]):
+    for _ in range(c.get('I', 4)[0]):
         c.header()
         p = c.pose()
         pts.append((p[0], p[1], yaw(p[3:7])))
@@ -70,14 +75,14 @@ def dec_path(d):
 def dec_vec3_stamped(d):
     c = Cdr(d)
     t, _ = c.header()
-    return t, c.get("3d", 8)
+    return t, c.get('3d', 8)
 
 
 def dec_pose_array(d):
     c = Cdr(d)
     t, _ = c.header()
     pts = []
-    for _ in range(c.get("I", 4)[0]):
+    for _ in range(c.get('I', 4)[0]):
         p = c.pose()
         pts.append((p[0], p[1]))
     return t, pts
@@ -86,21 +91,21 @@ def dec_pose_array(d):
 def dec_image(d):
     c = Cdr(d)
     t, _ = c.header()
-    c.string()                                                                      # format
-    n = c.get("I", 4)[0]
-    return t, c.d[c.o:c.o + n]
+    c.string()  # format
+    n = c.get('I', 4)[0]
+    return t, c.d[c.o : c.o + n]
 
 
 def dec_twist(d):
     c = Cdr(d)
-    v = c.get("6d", 8)
+    v = c.get('6d', 8)
     return v[0], v[5]
 
 
 def dec_tf(d):
     """Return [(parent, child, (x, y, yaw))] of a TFMessage."""
     c, out = Cdr(d), []
-    for _ in range(c.get("I", 4)[0]):
+    for _ in range(c.get('I', 4)[0]):
         _, parent = c.header()
         child = c.string()
         p = c.pose()
@@ -108,7 +113,7 @@ def dec_tf(d):
     return out
 
 
-def mount(tf_static, frame, base="base_footprint"):
+def mount(tf_static, frame, base='base_footprint'):
     """Return the 2D pose of frame in base from static transforms (identity if unknown)."""
     parent = {child: (par, p) for par, child, p in tf_static}
     chain, f = [], frame
@@ -121,44 +126,68 @@ def mount(tf_static, frame, base="base_footprint"):
     return pose
 
 
-TOPICS = {"/odom", "/scan", "/camera/image_raw/compressed", "/cmd_vel", "/tf_static", "/slot_search/state",
-          "/slot_parallel/state", "/slot_parallel/path", "/slot_parallel/goal", "/slot_parallel/goal_size",
-          "/slot_parallel/goal_occ"}
+TOPICS = {
+    '/odom',
+    '/scan',
+    '/camera/image_raw/compressed',
+    '/cmd_vel',
+    '/tf_static',
+    '/slot_search/state',
+    '/slot_parallel/state',
+    '/slot_parallel/path',
+    '/slot_parallel/goal',
+    '/slot_parallel/goal_size',
+    '/slot_parallel/goal_occ',
+}
 
 
 def load(bag_dir):
-    files = sorted(glob.glob(os.path.join(bag_dir, "*.mcap")))
+    files = sorted(glob.glob(os.path.join(bag_dir, '*.mcap')))
     if not files:
-        raise SystemExit(f"mcap 없음: {bag_dir}")
+        raise SystemExit(f'mcap 없음: {bag_dir}')
     msgs = [m for f in files for m in read_mcap(f, TOPICS)]
     msgs.sort(key=lambda m: m[1])
-    ev = {k: [] for k in ("odom", "scan", "img", "cmd", "search", "park", "path", "goal", "size", "occ")}
+    ev = {
+        k: []
+        for k in (
+            'odom',
+            'scan',
+            'img',
+            'cmd',
+            'search',
+            'park',
+            'path',
+            'goal',
+            'size',
+            'occ',
+        )
+    }
     tf_static = []
     for topic, t, d in msgs:
-        if topic == "/odom":
-            ev["odom"].append(dec_odom(d))
-        elif topic == "/scan":
-            ev["scan"].append((t, dec_scan(d)))
-        elif topic == "/camera/image_raw/compressed":
-            ev["img"].append((t, d))                                                # 풀기는 쓸 때만
-        elif topic == "/cmd_vel":
-            ev["cmd"].append((t, dec_twist(d)))
-        elif topic == "/tf_static":
+        if topic == '/odom':
+            ev['odom'].append(dec_odom(d))
+        elif topic == '/scan':
+            ev['scan'].append((t, dec_scan(d)))
+        elif topic == '/camera/image_raw/compressed':
+            ev['img'].append((t, d))  # 풀기는 쓸 때만
+        elif topic == '/cmd_vel':
+            ev['cmd'].append((t, dec_twist(d)))
+        elif topic == '/tf_static':
             tf_static += dec_tf(d)
-        elif topic == "/slot_search/state":
-            ev["search"].append((t, dec_string(d)))
-        elif topic == "/slot_parallel/state":
-            ev["park"].append((t, dec_string(d)))
-        elif topic == "/slot_parallel/path":
-            ev["path"].append((t, dec_path(d)))
-        elif topic == "/slot_parallel/goal":
-            ev["goal"].append((t, dec_pose_stamped(d)[1]))
-        elif topic == "/slot_parallel/goal_size":
-            ev["size"].append((t, dec_vec3_stamped(d)[1]))
-        elif topic == "/slot_parallel/goal_occ":
-            ev["occ"].append((t, dec_pose_array(d)[1]))
-    if not ev["odom"]:
-        raise SystemExit("odom 없음: 영상을 만들 수 없음")
+        elif topic == '/slot_search/state':
+            ev['search'].append((t, dec_string(d)))
+        elif topic == '/slot_parallel/state':
+            ev['park'].append((t, dec_string(d)))
+        elif topic == '/slot_parallel/path':
+            ev['path'].append((t, dec_path(d)))
+        elif topic == '/slot_parallel/goal':
+            ev['goal'].append((t, dec_pose_stamped(d)[1]))
+        elif topic == '/slot_parallel/goal_size':
+            ev['size'].append((t, dec_vec3_stamped(d)[1]))
+        elif topic == '/slot_parallel/goal_occ':
+            ev['occ'].append((t, dec_pose_array(d)[1]))
+    if not ev['odom']:
+        raise SystemExit('odom 없음: 영상을 만들 수 없음')
     return ev, tf_static
 
 

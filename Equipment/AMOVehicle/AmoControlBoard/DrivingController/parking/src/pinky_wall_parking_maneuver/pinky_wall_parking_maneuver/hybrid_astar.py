@@ -13,19 +13,23 @@
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
-from dataclasses import dataclass                                                   # 파라미터 묶음
-import heapq                                                                        # 우선순위 큐
-import math                                                                         # 삼각 함수
-import time                                                                         # 시간 제한
+import heapq  # 우선순위 큐
+import math  # 삼각 함수
+import time  # 시간 제한
+from dataclasses import dataclass  # 파라미터 묶음
 
 # --- 외부 라이브러리 ---------------------------------------------------------------
-import numpy as np                                                                  # 점 배열
+import numpy as np  # 점 배열
 
 # --- 이 패키지 ---------------------------------------------------------------------
-from pinky_wall_parking_maneuver.car_path import planner                            # rsplan Reeds-Shepp
-from pinky_wall_parking_maneuver.car_path import wrap                               # 각도 정리
-from pinky_wall_parking_maneuver.grid_heuristic import GridHeuristic                # 장애물 반영 2D 거리
-from pinky_wall_parking_maneuver.obstacles import pose_collides                     # 자세 충돌
+from pinky_wall_parking_maneuver.car_path import (
+    planner,  # rsplan Reeds-Shepp
+    wrap,  # 각도 정리
+)
+from pinky_wall_parking_maneuver.grid_heuristic import (
+    GridHeuristic,  # 장애물 반영 2D 거리
+)
+from pinky_wall_parking_maneuver.obstacles import pose_collides  # 자세 충돌
 
 
 # ==================================================================================
@@ -33,56 +37,61 @@ from pinky_wall_parking_maneuver.obstacles import pose_collides                 
 # ==================================================================================
 @dataclass
 class HaParams:
-    xy_res:      float = 0.02                                                       # 격자 x, y (m)
-    yaw_bins:    int = 72                                                           # 격자 yaw 칸 수 (5 deg)
-    step:        float = 0.05                                                       # 펼치기 호 길이 (m)
-    sample:      float = 0.01                                                       # 충돌 검사 / 경로 점 간격 (m)
-    steer:       tuple = (-1.0, -0.5, 0.0, 0.5, 1.0)                                # 곡률 / (1 / R_plan)
-    rev_cost:    float = 1.5                                                        # 후진 거리 가중
-    switch_cost: float = 0.05                                                       # 기어 전환 비용 (m)
-    steer_cost:  float = 0.005                                                      # 조향 변화 비용 (m)
-    shot_every:  int = 10                                                           # 분석적 확장 주기 (노드)
-    max_nodes:   int = 8000                                                         # 펼칠 노드 한도 (PC 속도 무관, 3981 x 2)
-    timeout:     float = 60.0                                                       # 안전 시간 한도 (s, 보통은 max_nodes 가 먼저)
+    xy_res: float = 0.02  # 격자 x, y (m)
+    yaw_bins: int = 72  # 격자 yaw 칸 수 (5 deg)
+    step: float = 0.05  # 펼치기 호 길이 (m)
+    sample: float = 0.01  # 충돌 검사 / 경로 점 간격 (m)
+    steer: tuple = (-1.0, -0.5, 0.0, 0.5, 1.0)  # 곡률 / (1 / R_plan)
+    rev_cost: float = 1.5  # 후진 거리 가중
+    switch_cost: float = 0.05  # 기어 전환 비용 (m)
+    steer_cost: float = 0.005  # 조향 변화 비용 (m)
+    shot_every: int = 10  # 분석적 확장 주기 (노드)
+    max_nodes: int = 8000  # 펼칠 노드 한도 (PC 속도 무관, 3981 x 2)
+    timeout: float = 60.0  # 안전 시간 한도 (s, 보통은 max_nodes 가 먼저)
 
 
 @dataclass
 class Node:
-    pose:   tuple                                                                   # (x, y, yaw)
-    g:      float                                                                   # 지나온 비용
-    d:      int                                                                     # 방향 (+1, -1, 0 = 시작)
-    k:      float                                                                   # 곡률 계수
-    pts:    list                                                                    # 이 노드까지 점 [(x, y, yaw, d)]
-    parent: object                                                                  # 부모 노드
+    pose: tuple  # (x, y, yaw)
+    g: float  # 지나온 비용
+    d: int  # 방향 (+1, -1, 0 = 시작)
+    k: float  # 곡률 계수
+    pts: list  # 이 노드까지 점 [(x, y, yaw, d)]
+    parent: object  # 부모 노드
 
 
 def arc(pose, d, kappa, length, ds):
     """Return poses every ds along a constant-curvature path (direction d, curvature kappa)."""
-    x, y, yaw = pose                                                                # 시작 자세
-    out = []                                                                        # 결과
-    n = max(1, int(round(length / ds)))                                             # 점 수
+    x, y, yaw = pose  # 시작 자세
+    out = []  # 결과
+    n = max(1, int(round(length / ds)))  # 점 수
     for i in range(1, n + 1):
-        s = d * length * i / n                                                      # 부호 있는 호 길이
+        s = d * length * i / n  # 부호 있는 호 길이
         if abs(kappa) < 1e-9:
             out.append((x + s * math.cos(yaw), y + s * math.sin(yaw), yaw))
         else:
-            th = yaw + kappa * s                                                    # 끝 방향
-            out.append((x + (math.sin(th) - math.sin(yaw)) / kappa,
-                        y - (math.cos(th) - math.cos(yaw)) / kappa, wrap(th)))
+            th = yaw + kappa * s  # 끝 방향
+            out.append(
+                (
+                    x + (math.sin(th) - math.sin(yaw)) / kappa,
+                    y - (math.cos(th) - math.cos(yaw)) / kappa,
+                    wrap(th),
+                )
+            )
     return out
 
 
 def gears_of(points, min_gear=0.001):
     """Group [(x, y, yaw, d)] into [(points (N, 3), d), ...] by direction."""
-    gears = []                                                                      # 기어 목록
+    gears = []  # 기어 목록
     for x, y, yaw, d in points:
         if not gears or gears[-1][1] != d:
-            start = [gears[-1][0][-1]] if gears else []                             # 전환점 이어 붙임
+            start = [gears[-1][0][-1]] if gears else []  # 전환점 이어 붙임
             gears.append((start, d))
         gears[-1][0].append((x, y, yaw))
-    out = []                                                                        # 결과
+    out = []  # 결과
     for pts, d in gears:
-        pts = np.array(pts, dtype=float)                                            # 점 배열
+        pts = np.array(pts, dtype=float)  # 점 배열
         if len(pts) >= 2 and np.hypot(*np.diff(pts[:, :2], axis=0).T).sum() >= min_gear:
             out.append((pts, d))
     return out
@@ -92,36 +101,55 @@ class HybridAStar:
     """Car-like planner over obstacles inside a rectangle (xmin, xmax, ymin, ymax)."""
 
     def __init__(self, obs, bounds, car, op, hp=None):
-        self.obs, self.bounds, self.car, self.op = obs, bounds, car, op             # 장애물, 영역, 차량, 장애물 파라미터
-        self.hp     = hp or HaParams()                                              # 탐색 파라미터
-        self.radius = car.turn_radius * car.plan_margin                             # 계획 반경 R_plan
-        self.expanded = 0                                                           # 펼친 노드 수 (진단)
-        hl  = (op.body_x[1] - op.body_x[0]) / 2                                     # 차체 반길이
-        off = (op.body_x[0] + op.body_x[1]) / 2                                     # 차체 중심 x
-        self.off  = off                                                             # 차체 중심 x
-        self.r_me = math.hypot(hl + op.margin, op.body_w + op.margin)               # 차체 감싸는 원
-        near = [((b.cx, b.cy), math.hypot(b.hl, b.hw)) for b in obs.boxes]          # 상자 감싸는 원
-        near += [(tuple(c), r) for c, r in obs.circles] + [(tuple(q), 0.0) for q in obs.points]
-        self.near_c = np.array([c for c, _ in near]).reshape(-1, 2)                 # 감싸는 원 중심
-        self.near_r = np.array([r for _, r in near]) + self.r_me                    # 겹칠 수 있는 거리
+        self.obs, self.bounds, self.car, self.op = (
+            obs,
+            bounds,
+            car,
+            op,
+        )  # 장애물, 영역, 차량, 장애물 파라미터
+        self.hp = hp or HaParams()  # 탐색 파라미터
+        self.radius = car.turn_radius * car.plan_margin  # 계획 반경 R_plan
+        self.expanded = 0  # 펼친 노드 수 (진단)
+        hl = (op.body_x[1] - op.body_x[0]) / 2  # 차체 반길이
+        off = (op.body_x[0] + op.body_x[1]) / 2  # 차체 중심 x
+        self.off = off  # 차체 중심 x
+        self.r_me = math.hypot(hl + op.margin, op.body_w + op.margin)  # 차체 감싸는 원
+        near = [
+            ((b.cx, b.cy), math.hypot(b.hl, b.hw)) for b in obs.boxes
+        ]  # 상자 감싸는 원
+        near += [(tuple(c), r) for c, r in obs.circles] + [
+            (tuple(q), 0.0) for q in obs.points
+        ]
+        self.near_c = np.array([c for c, _ in near]).reshape(-1, 2)  # 감싸는 원 중심
+        self.near_r = np.array([r for _, r in near]) + self.r_me  # 겹칠 수 있는 거리
 
     def free(self, pose):
         """Return True if the robot at pose is inside the bounds and hits nothing."""
-        x, y, yaw = pose                                                            # 자세
-        c, s = math.cos(yaw), math.sin(yaw)                                         # 방향 성분
-        bx, bw = self.op.body_x, self.op.body_w                                     # 차체 치수
+        x, y, yaw = pose  # 자세
+        c, s = math.cos(yaw), math.sin(yaw)  # 방향 성분
+        bx, bw = self.op.body_x, self.op.body_w  # 차체 치수
         for lx, ly in ((bx[0], -bw), (bx[0], bw), (bx[1], -bw), (bx[1], bw)):
-            px, py = x + c * lx - s * ly, y + s * lx + c * ly                       # 꼭짓점
-            if not (self.bounds[0] <= px <= self.bounds[1] and self.bounds[2] <= py <= self.bounds[3]):
+            px, py = x + c * lx - s * ly, y + s * lx + c * ly  # 꼭짓점
+            if not (
+                self.bounds[0] <= px <= self.bounds[1]
+                and self.bounds[2] <= py <= self.bounds[3]
+            ):
                 return False
-        cx, cy = x + c * self.off, y + s * self.off                                 # 차체 중심
-        d = np.hypot(self.near_c[:, 0] - cx, self.near_c[:, 1] - cy)                # 감싸는 원 거리
+        cx, cy = x + c * self.off, y + s * self.off  # 차체 중심
+        d = np.hypot(self.near_c[:, 0] - cx, self.near_c[:, 1] - cy)  # 감싸는 원 거리
         return not (np.any(d <= self.near_r) and pose_collides(pose, self.obs, self.op))
 
     def key(self, pose):
         """Return the grid cell of a pose."""
-        b = int(round(wrap(pose[2]) / (2 * math.pi / self.hp.yaw_bins))) % self.hp.yaw_bins
-        return (int(round(pose[0] / self.hp.xy_res)), int(round(pose[1] / self.hp.xy_res)), b)
+        b = (
+            int(round(wrap(pose[2]) / (2 * math.pi / self.hp.yaw_bins)))
+            % self.hp.yaw_bins
+        )
+        return (
+            int(round(pose[0] / self.hp.xy_res)),
+            int(round(pose[1] / self.hp.xy_res)),
+            b,
+        )
 
     def rs(self, a, b):
         """Return the Reeds-Shepp path from a to b (rsplan)."""
@@ -129,67 +157,98 @@ class HybridAStar:
 
     def center(self, pose):
         """Return the body center of a pose."""
-        return pose[0] + self.off * math.cos(pose[2]), pose[1] + self.off * math.sin(pose[2])
+        return pose[0] + self.off * math.cos(pose[2]), pose[1] + self.off * math.sin(
+            pose[2]
+        )
 
     def h(self, pose, pre):
         """Return max(Reeds-Shepp length, obstacle-aware 2D distance) to pre (inf if unreachable)."""
-        d2 = self.grid(self.center(pose))                                           # 2D 거리
+        d2 = self.grid(self.center(pose))  # 2D 거리
         return d2 if math.isinf(d2) else max(d2, self.rs(pose, pre).total_length)
 
     def shot(self, node, pre):
         """Return Reeds-Shepp points [(x, y, yaw, d)] to pre if collision free, else None."""
-        wps = [(w.x, w.y, w.yaw, int(w.driving_direction)) for w in self.rs(node.pose, pre).waypoints()]
+        wps = [
+            (w.x, w.y, w.yaw, int(w.driving_direction))
+            for w in self.rs(node.pose, pre).waypoints()
+        ]
         return wps if all(self.free(w[:3]) for w in wps[1:]) else None
 
     def plan(self, start, goal, final_dir=-1):
         """Return gears from start to goal (runway in final_dir), or None if not found."""
-        hp, run = self.hp, self.car.runway                                          # 파라미터, runway 길이
-        gx, gy, gyaw = goal                                                         # 목표
-        pre = (gx - final_dir * run * math.cos(gyaw), gy - final_dir * run * math.sin(gyaw), gyaw)
+        hp, run = self.hp, self.car.runway  # 파라미터, runway 길이
+        gx, gy, gyaw = goal  # 목표
+        pre = (
+            gx - final_dir * run * math.cos(gyaw),
+            gy - final_dir * run * math.sin(gyaw),
+            gyaw,
+        )
         runway = [(*p, final_dir) for p in arc(pre, final_dir, 0.0, run, hp.sample)]
-        if not self.free(start) or not all(self.free(p[:3]) for p in [pre] + [r[:3] for r in runway]):
+        if not self.free(start) or not all(
+            self.free(p[:3]) for p in [pre] + [r[:3] for r in runway]
+        ):
             return None
-        self.grid = GridHeuristic(self.obs, self.bounds, self.center(pre), self.op.body_w)
+        self.grid = GridHeuristic(
+            self.obs, self.bounds, self.center(pre), self.op.body_w
+        )
         if math.isinf(self.h(start, pre)):
-            return None                                                             # 2D 로도 못 감
-        root = Node(tuple(start), 0.0, 0, 0.0, [(*start, 0)], None)                 # 시작 노드
+            return None  # 2D 로도 못 감
+        root = Node(tuple(start), 0.0, 0, 0.0, [(*start, 0)], None)  # 시작 노드
         heap, best, t0 = [(self.h(start, pre), 0, root, True)], {}, time.monotonic()
-        tie, self.expanded = 1, 0                                                   # 같은 f 정렬용, 진단
-        while heap and self.expanded < hp.max_nodes and time.monotonic() - t0 < hp.timeout:
+        tie, self.expanded = 1, 0  # 같은 f 정렬용, 진단
+        while (
+            heap and self.expanded < hp.max_nodes and time.monotonic() - t0 < hp.timeout
+        ):
             f, _, node, exact = heapq.heappop(heap)
-            if not exact:                                                           # 지연 휴리스틱: 꺼낼 때 RS 반영
-                heapq.heappush(heap, (node.g + max(f - node.g, self.rs(node.pose, pre).total_length), tie, node, True))
+            if not exact:  # 지연 휴리스틱: 꺼낼 때 RS 반영
+                heapq.heappush(
+                    heap,
+                    (
+                        node.g + max(f - node.g, self.rs(node.pose, pre).total_length),
+                        tie,
+                        node,
+                        True,
+                    ),
+                )
                 tie += 1
                 continue
             self.expanded += 1
             if self.expanded % hp.shot_every == 1:
-                tail = self.shot(node, pre)                                         # 분석적 확장
+                tail = self.shot(node, pre)  # 분석적 확장
                 if tail is not None:
                     return self.build(node, tail[1:] + runway)
             for d in (1, -1):
                 for k in hp.steer:
-                    pts = arc(node.pose, d, k / self.radius, hp.step, hp.sample)    # 펼치기
+                    pts = arc(
+                        node.pose, d, k / self.radius, hp.step, hp.sample
+                    )  # 펼치기
                     if not all(self.free(p) for p in pts):
                         continue
-                    g = node.g + hp.step * (hp.rev_cost if d < 0 else 1.0)          # 거리 비용
-                    g += hp.switch_cost * (node.d != 0 and node.d != d) + hp.steer_cost * abs(k - node.k)
-                    cell = self.key(pts[-1])                                        # 격자 칸
-                    hv = self.grid(self.center(pts[-1]))                            # 2D 거리 (RS 는 꺼낼 때)
+                    g = node.g + hp.step * (hp.rev_cost if d < 0 else 1.0)  # 거리 비용
+                    g += hp.switch_cost * (
+                        node.d != 0 and node.d != d
+                    ) + hp.steer_cost * abs(k - node.k)
+                    cell = self.key(pts[-1])  # 격자 칸
+                    hv = self.grid(self.center(pts[-1]))  # 2D 거리 (RS 는 꺼낼 때)
                     if math.isinf(hv) or (cell in best and best[cell] <= g):
                         continue
                     best[cell] = g
-                    child = Node(pts[-1], g, d, k, [(*p, d) for p in pts], node)    # 자식 노드
+                    child = Node(
+                        pts[-1], g, d, k, [(*p, d) for p in pts], node
+                    )  # 자식 노드
                     heapq.heappush(heap, (g + hv, tie, child, False))
                     tie += 1
         return None
 
     def build(self, node, tail):
         """Return gears from the node chain plus the tail points."""
-        chain = []                                                                  # 노드 점 (거꾸로)
+        chain = []  # 노드 점 (거꾸로)
         while node is not None:
             chain.append(node.pts)
             node = node.parent
-        pts = [p for seg in reversed(chain) for p in seg] + list(tail)              # 전체 점
-        first = next((p[3] for p in pts if p[3] != 0), 1)                           # 첫 방향
-        pts = [(x, y, yaw, d if d != 0 else first) for x, y, yaw, d in pts]         # 시작점 방향 채움
+        pts = [p for seg in reversed(chain) for p in seg] + list(tail)  # 전체 점
+        first = next((p[3] for p in pts if p[3] != 0), 1)  # 첫 방향
+        pts = [
+            (x, y, yaw, d if d != 0 else first) for x, y, yaw, d in pts
+        ]  # 시작점 방향 채움
         return gears_of(pts, self.car.min_gear)

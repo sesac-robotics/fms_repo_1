@@ -11,15 +11,15 @@
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
-import math                                                                         # 부호
+import math  # 부호
 
 # --- 외부 라이브러리 ---------------------------------------------------------------
-import numpy as np                                                                  # 상자 배열
+import numpy as np  # 상자 배열
 
 # --- 이 패키지 ---------------------------------------------------------------------
-from pinky_wall_parking_maneuver.slot_search import sat_hit                         # 상자 겹침
+from pinky_wall_parking_maneuver.slot_search import sat_hit  # 상자 겹침
 
-EPS = 1e-6                                                                          # 맞닿음 = 겹침으로 보는 판정 대비 (m)
+EPS = 1e-6  # 맞닿음 = 겹침으로 보는 판정 대비 (m)
 
 
 def free_lines(ins, p, cars):
@@ -27,16 +27,19 @@ def free_lines(ins, p, cars):
 
     Boxes after the first `cars` are lines (curb, then the neighbor slots); car boxes are never changed.
     """
-    cx, cy, c, s, hl, hw = ins.body(p)                                              # 차체 상자
-    ex, ey = hl * abs(c) + hw * abs(s), hl * abs(s) + hw * abs(c)                   # 칸 좌표 축으로 본 차체 반치수
+    cx, cy, c, s, hl, hw = ins.body(p)  # 차체 상자
+    ex, ey = (
+        hl * abs(c) + hw * abs(s),
+        hl * abs(s) + hw * abs(c),
+    )  # 칸 좌표 축으로 본 차체 반치수
     for i in range(cars, len(ins.boxes)):
-        bx, by, _, _, bl, bw = b = ins.boxes[i]                                     # 선 상자 (칸 방향과 나란함)
+        bx, by, _, _, bl, bw = b = ins.boxes[i]  # 선 상자 (칸 방향과 나란함)
         if not sat_hit((cx, cy, c, s, hl, hw), b):
             continue
-        if i == cars:                                                               # 연석: 윗변을 차체 아랫끝까지 내림
-            d = (by + bw - (cy - ey)) / 2 + EPS                                     # 내릴 양의 절반
+        if i == cars:  # 연석: 윗변을 차체 아랫끝까지 내림
+            d = (by + bw - (cy - ey)) / 2 + EPS  # 내릴 양의 절반
             ins.boxes[i] = (bx, by - d, 1.0, 0.0, bl, bw - d)
-        else:                                                                       # 이웃 칸: 칸 쪽 끝을 차체 끝까지 물림
+        else:  # 이웃 칸: 칸 쪽 끝을 차체 끝까지 물림
             d = (bl - abs(bx) + math.copysign(cx, bx * cx) + ex) / 2 + EPS
             ins.boxes[i] = (bx + math.copysign(d, bx), by, 1.0, 0.0, bl - d, bw)
-    ins.bx = np.array(ins.boxes).T[:, None, :]                                      # 탐색이 쓰는 상자 배열
+    ins.bx = np.array(ins.boxes).T[:, None, :]  # 탐색이 쓰는 상자 배열

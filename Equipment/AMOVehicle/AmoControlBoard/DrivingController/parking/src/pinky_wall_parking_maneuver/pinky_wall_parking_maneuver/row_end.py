@@ -14,10 +14,10 @@
 """
 
 # --- 외부 라이브러리 ---------------------------------------------------------------
-import numpy as np                                                                  # 벡터
+import numpy as np  # 벡터
 
 # --- 이 패키지 ---------------------------------------------------------------------
-from pinky_wall_parking_maneuver.lane_frame import frame                            # 차선 쪽 선
+from pinky_wall_parking_maneuver.lane_frame import frame  # 차선 쪽 선
 
 
 def row_end(lines, robot, fp, lmap):
@@ -26,22 +26,26 @@ def row_end(lines, robot, fp, lmap):
     if fr is None:
         return None
     e, n, t0, (_, s1) = fr
-    end = e * s1 + n * t0                                                           # 선 끝 (지도)
-    if not lmap.clear_ahead(end, e, fp.tol_l):                                      # 끝 너머를 아직 못 봄 / 선이 이어짐
+    end = e * s1 + n * t0  # 선 끝 (지도)
+    if not lmap.clear_ahead(end, e, fp.tol_l):  # 끝 너머를 아직 못 봄 / 선이 이어짐
         return None
-    half = (fp.len_max if fp.size_free else fp.length) / 2                          # size_free = 가장 긴 칸 기준
+    half = (
+        fp.len_max if fp.size_free else fp.length
+    ) / 2  # size_free = 가장 긴 칸 기준
     s_robot, reach = float(e @ np.asarray(robot[:2])), s1 - lmap.lp.far + half
     if s_robot < reach:
         return None
-    return (f"row end: lane line ends at ({end[0]:.3f}, {end[1]:.3f}), no free slot "
-            f"(robot {s_robot:.3f} >= {reach:.3f} m along the line)")
+    return (
+        f'row end: lane line ends at ({end[0]:.3f}, {end[1]:.3f}), no free slot '
+        f'(robot {s_robot:.3f} >= {reach:.3f} m along the line)'
+    )
 
 
 class Streak:
     """Pass a value on only after it was given (not None) in n updates in a row."""
 
     def __init__(self, n):
-        self.n, self.count = max(1, int(n)), 0                                      # 필요 장 수, 연속 수
+        self.n, self.count = max(1, int(n)), 0  # 필요 장 수, 연속 수
 
     def update(self, value):
         """Return value if it is the n-th non-None value in a row, else None."""

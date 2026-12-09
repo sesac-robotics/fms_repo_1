@@ -11,28 +11,32 @@
 """
 
 # --- ROS 2 -------------------------------------------------------------------------
-from geometry_msgs.msg import Twist                                                 # 속도 명령
-import rclpy                                                                        # ROS 2 파이썬
-from rclpy.executors import ExternalShutdownException                               # launch 종료 (SIGINT 처리 후)
-from rclpy.node import Node                                                         # 노드 기본 클래스
+import rclpy  # ROS 2 파이썬
+from geometry_msgs.msg import Twist  # 속도 명령
+from rclpy.executors import ExternalShutdownException  # launch 종료 (SIGINT 처리 후)
+from rclpy.node import Node  # 노드 기본 클래스
 
 # --- 이 패키지 ---------------------------------------------------------------------
-from pinky_wall_parking_sim.drive_model import DriveLag                             # 지연 모델
+from pinky_wall_parking_sim.drive_model import DriveLag  # 지연 모델
 
 
 class DriveLagNode(Node):
-
     def __init__(self):
-        super().__init__("drive_lag")
+        super().__init__('drive_lag')
         base = DriveLag()
-        p    = {n: self.declare_parameter(n, getattr(base, n)).value for n in ("delay", "tau", "timeout")}
-        rate = self.declare_parameter("rate", 100.0).value
+        p = {
+            n: self.declare_parameter(n, getattr(base, n)).value
+            for n in ('delay', 'tau', 'timeout')
+        }
+        rate = self.declare_parameter('rate', 100.0).value
         self.model = DriveLag(**p)
-        self.pub   = self.create_publisher(Twist, "cmd_out", 10)
-        self.create_subscription(Twist, "cmd_in", self.on_cmd, 10)
+        self.pub = self.create_publisher(Twist, 'cmd_out', 10)
+        self.create_subscription(Twist, 'cmd_in', self.on_cmd, 10)
         self.create_timer(1.0 / rate, self.tick)
-        self.get_logger().info(f"drive_lag: delay {p['delay']} s, tau {p['tau']} s, timeout {p['timeout']} s, "
-                               f"{rate:.0f} Hz")
+        self.get_logger().info(
+            f'drive_lag: delay {p["delay"]} s, tau {p["tau"]} s, timeout {p["timeout"]} s, '
+            f'{rate:.0f} Hz'
+        )
 
     def now(self):
         return self.get_clock().now().nanoseconds * 1e-9

@@ -7,10 +7,10 @@
 """
 
 # --- 외부 라이브러리 ---------------------------------------------------------------
-import pytest                                                                       # 근삿값 비교
+import pytest  # 근삿값 비교
 
 # --- 이 패키지 ---------------------------------------------------------------------
-from pinky_wall_parking_sim.drive_model import DriveLag                             # 시험 대상
+from pinky_wall_parking_sim.drive_model import DriveLag  # 시험 대상
 
 
 def run(model, cmd, until, hz=100):
@@ -31,7 +31,7 @@ def test_no_lag_passes_the_command_through():
 
 def test_fixed_delay_only_shifts_the_command():
     out = run(DriveLag(delay=0.1, tau=0.0), lambda t: (0.02, 0.0), 0.3)
-    assert out[0.09][0] == 0.0 and out[0.1][0] == 0.02                              # delay 뒤에 한 번에
+    assert out[0.09][0] == 0.0 and out[0.1][0] == 0.02  # delay 뒤에 한 번에
 
 
 def test_first_order_lag_reaches_63_percent_after_tau():
@@ -41,16 +41,22 @@ def test_first_order_lag_reaches_63_percent_after_tau():
 
 def test_default_looks_like_the_real_robot():
     out = run(DriveLag(), lambda t: (0.020, 0.0), 0.4)
-    assert out[0.04][0] == 0.0                                                      # 늦게 시작
-    assert 0.007 < out[0.1][0] < 0.013 and 0.014 < out[0.2][0] < 0.018 and out[0.3][0] > 0.018
+    assert out[0.04][0] == 0.0  # 늦게 시작
+    assert (
+        0.007 < out[0.1][0] < 0.013
+        and 0.014 < out[0.2][0] < 0.018
+        and out[0.3][0] > 0.018
+    )
 
 
 def test_reversal_passes_through_zero_late():
     out = run(DriveLag(), lambda t: (0.02, 0.0) if t < 1.0 else (-0.02, 0.0), 1.5)
-    assert out[1.04][0] > 0.019 and out[1.1][0] > 0.0 and out[1.4][0] < -0.018      # 전환 뒤에도 잠깐 앞으로 감
+    assert (
+        out[1.04][0] > 0.019 and out[1.1][0] > 0.0 and out[1.4][0] < -0.018
+    )  # 전환 뒤에도 잠깐 앞으로 감
 
 
 def test_stops_when_commands_stop():
     out = run(DriveLag(), lambda t: (0.02, 0.1) if t < 0.5 else None, 1.5)
-    assert out[0.7][0] > 0.019                                                      # timeout 안에는 마지막 명령 유지
-    assert abs(out[1.5][0]) < 1e-4 and abs(out[1.5][1]) < 1e-3                      # 그 뒤 정지
+    assert out[0.7][0] > 0.019  # timeout 안에는 마지막 명령 유지
+    assert abs(out[1.5][0]) < 1e-4 and abs(out[1.5][1]) < 1e-3  # 그 뒤 정지

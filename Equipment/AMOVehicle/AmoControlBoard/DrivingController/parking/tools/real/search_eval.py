@@ -24,52 +24,64 @@
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
-import argparse                                                                     # 인자
-import csv                                                                          # 결과 표
-import math                                                                         # 각도
-import os                                                                           # 경로
-import sys                                                                          # 같은 폴더 도구 경로
-import time                                                                         # 파일 이름
-from types import SimpleNamespace                                                   # 스캔 메시지 꼴
+import argparse  # 인자
+import csv  # 결과 표
+import math  # 각도
+import os  # 경로
+import sys  # 같은 폴더 도구 경로
+import time  # 파일 이름
+from types import SimpleNamespace  # 스캔 메시지 꼴
 
 # --- 외부 라이브러리 ---------------------------------------------------------------
-import cv2                                                                          # 영상 풀기
-import numpy as np                                                                  # 배열
+import cv2  # 영상 풀기
+import numpy as np  # 배열
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from bag_decode import dec_image                                                    # noqa: E402  영상 풀기
-from bag_decode import load                                                         # noqa: E402  bag 읽기
-from bag_decode import mount                                                        # noqa: E402  라이다 장착 자세
-from pinky_wall_parking_maneuver.fusion_params import FusionParams                  # noqa: E402
-from pinky_wall_parking_maneuver.obstacles import ObsParams                         # noqa: E402
-from pinky_wall_parking_maneuver.pose_math import compose                           # noqa: E402
-from pinky_wall_parking_maneuver.pose_math import relative                          # noqa: E402
-from pinky_wall_parking_maneuver.pose_math import scan_points                       # noqa: E402
-from pinky_wall_parking_maneuver.search_core import DEFAULTS                        # noqa: E402  노드 기본값
-from pinky_wall_parking_maneuver.search_core import SearchCore                      # noqa: E402  탐색 계산
-from pinky_wall_parking_maneuver.search_guard import clearance                      # noqa: E402
-from pinky_wall_parking_perception.line_extraction import REAL_NEAR                 # noqa: E402
-from search_snap import snap_image                                                  # noqa: E402  장면 그림
-from search_trace import trace_text                                                 # noqa: E402  장마다 한 줄
+from bag_decode import (  # noqa: E402
+    dec_image,  # noqa: E402  영상 풀기
+    load,  # noqa: E402  bag 읽기
+    mount,  # noqa: E402  라이다 장착 자세
+)
+from pinky_wall_parking_maneuver.fusion_params import FusionParams  # noqa: E402
+from pinky_wall_parking_maneuver.obstacles import ObsParams  # noqa: E402
+from pinky_wall_parking_maneuver.pose_math import (  # noqa: E402
+    compose,  # noqa: E402
+    relative,  # noqa: E402
+    scan_points,  # noqa: E402
+)
+from pinky_wall_parking_maneuver.search_core import (  # noqa: E402
+    DEFAULTS,  # noqa: E402  노드 기본값
+    SearchCore,  # noqa: E402  탐색 계산
+)
+from pinky_wall_parking_maneuver.search_guard import clearance  # noqa: E402
+from pinky_wall_parking_perception.line_extraction import REAL_NEAR  # noqa: E402
+from search_snap import snap_image  # noqa: E402  장면 그림
+from search_trace import trace_text  # noqa: E402  장마다 한 줄
 
-PERIOD, MIN_SCANS, MAX_DIST = 0.2, 3, 1.0                                           # 노드 기본값 (max_dist 는 실물 launch)
+PERIOD, MIN_SCANS, MAX_DIST = 0.2, 3, 1.0  # 노드 기본값 (max_dist 는 실물 launch)
 
 
 def run(ev, tfs, cam, free, laser_yaw, over=None, trace=False, snap=None):
     """Return a result dict of one search over the bag (see the module docstring)."""
-    od = np.array(ev["odom"])
+    od = np.array(ev['odom'])
     od[:, 3] = np.unwrap(od[:, 3])
-    cruise = next(t for t, s in ev["search"] if s == "CRUISE")
-    stop = next((t for t, s in ev["search"] if t > cruise and s in ("STOP", "FAIL")), od[-1, 0])
+    cruise = next(t for t, s in ev['search'] if s == 'CRUISE')
+    stop = next(
+        (t for t, s in ev['search'] if t > cruise and s in ('STOP', 'FAIL')), od[-1, 0]
+    )
 
     def pose(t):
         return tuple(float(np.interp(t, od[:, 0], od[:, i])) for i in (1, 2, 3))
+
     start, op = pose(cruise), ObsParams()
-    fp = FusionParams(size_free=free, **(over or {}))                               # 칸 규격 (--fp 로 바꾼 값)
-    core = SearchCore({**DEFAULTS, "camera_file": cam}, fp, op)                     # 노드와 같은 계산
+    fp = FusionParams(size_free=free, **(over or {}))  # 칸 규격 (--fp 로 바꾼 값)
+    core = SearchCore({**DEFAULTS, 'camera_file': cam}, fp, op)  # 노드와 같은 계산
     mounts, img_t, snap_t = {}, -1e9, -1e9
-    events = sorted([(t, 0, s) for t, s in ev["scan"]] + [(t, 1, d) for t, d in ev["img"]], key=lambda q: q[:2])
-    out = {"result": "NONE", "orig_stop_s": round(stop - cruise, 1)}
+    events = sorted(
+        [(t, 0, s) for t, s in ev['scan']] + [(t, 1, d) for t, d in ev['img']],
+        key=lambda q: q[:2],
+    )
+    out = {'result': 'NONE', 'orig_stop_s': round(stop - cruise, 1)}
     for t, kind, data in events:
         if t < cruise:
             continue
@@ -82,14 +94,22 @@ def run(ev, tfs, cam, free, laser_yaw, over=None, trace=False, snap=None):
                 mounts[fr] = (m[0], m[1], m[2] + math.radians(laser_yaw))
             robot = relative(start, pose(st))
             sensor = compose(robot, mounts[fr])
-            msg = SimpleNamespace(ranges=r, angle_min=a0, angle_increment=da, range_min=rmin, range_max=rmax)
-            pts = scan_points(msg, sensor, REAL_NEAR)                               # 노드 near_correction (실물 launch)
-            hit = core.scan(pts, robot, sensor[:2])                                 # 노드라면 hit 에서 정지 + FAIL
-            gap = clearance(pts, robot, op, 1)                                      # 앞 / 칸 쪽 옆 가장 가까운 점
-            if gap * 1000 < out.get("min_gap_mm", math.inf):
-                out["min_gap_mm"] = round(gap * 1000)
-            if hit and "guard" not in out:
-                out["guard"] = f"{t - cruise:.1f} s: {hit}"
+            msg = SimpleNamespace(
+                ranges=r,
+                angle_min=a0,
+                angle_increment=da,
+                range_min=rmin,
+                range_max=rmax,
+            )
+            pts = scan_points(
+                msg, sensor, REAL_NEAR
+            )  # 노드 near_correction (실물 launch)
+            hit = core.scan(pts, robot, sensor[:2])  # 노드라면 hit 에서 정지 + FAIL
+            gap = clearance(pts, robot, op, 1)  # 앞 / 칸 쪽 옆 가장 가까운 점
+            if gap * 1000 < out.get('min_gap_mm', math.inf):
+                out['min_gap_mm'] = round(gap * 1000)
+            if hit and 'guard' not in out:
+                out['guard'] = f'{t - cruise:.1f} s: {hit}'
             continue
         if core.scans < MIN_SCANS or t - img_t < PERIOD:
             continue
@@ -101,68 +121,141 @@ def run(ev, tfs, cam, free, laser_yaw, over=None, trace=False, snap=None):
         odom = relative(start, pose(st))
         done = core.image(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB), odom, t)
         if core.lane.note:
-            out["lane_note"] = (out.get("lane_note", "") + f" | {t - cruise:.1f} s {core.lane.note}").strip(" |")
-        here = {**out, "t_s": round(t - cruise, 1), "robot_x_mm": round(odom[0] * 1000)}
-        if core.end and core.end.startswith("lane lost"):                           # 차선을 못 본 채 lane_lost 넘게 감
-            return {**here, "result": "FAIL", "src": "lane lost"}
+            out['lane_note'] = (
+                out.get('lane_note', '') + f' | {t - cruise:.1f} s {core.lane.note}'
+            ).strip(' |')
+        here = {**out, 't_s': round(t - cruise, 1), 'robot_x_mm': round(odom[0] * 1000)}
+        if core.end and core.end.startswith(
+            'lane lost'
+        ):  # 차선을 못 본 채 lane_lost 넘게 감
+            return {**here, 'result': 'FAIL', 'src': 'lane lost'}
         cands, hits = core.cands, core.hits
-        if snap and (cands or t - snap_t >= 1.0):                                   # 그림: 후보가 있는 장 + 1 s 마다
+        if snap and (cands or t - snap_t >= 1.0):  # 그림: 후보가 있는 장 + 1 s 마다
             snap_t = t
-            snap_image(os.path.join(snap, f"t{t - cruise:05.1f}.png"), bgr, core.boxes, core.map, core.raw, core.lines,
-                       core.occ, cands, odom, core.fp, op, f"{t - cruise:.1f} s  cand {len(cands)}  hits {len(hits)}")
+            snap_image(
+                os.path.join(snap, f't{t - cruise:05.1f}.png'),
+                bgr,
+                core.boxes,
+                core.map,
+                core.raw,
+                core.lines,
+                core.occ,
+                cands,
+                odom,
+                core.fp,
+                op,
+                f'{t - cruise:.1f} s  cand {len(cands)}  hits {len(hits)}',
+            )
         if trace:
-            print(f"[trace] {t - cruise:5.1f} s {trace_text(core, odom)}", flush=True)
+            print(f'[trace] {t - cruise:5.1f} s {trace_text(core, odom)}', flush=True)
         if done:
             best = hits[-1]
-            return {**here, "result": "DONE", "slot_x_mm": round(np.mean([h.cx for h in hits]) * 1000),
-                    "slot_y_mm": round(np.mean([h.cy for h in hits]) * 1000),
-                    "length_mm": round(np.mean([h.length for h in hits]) * 1000),
-                    "width_mm": round(np.mean([h.width for h in hits]) * 1000),
-                    "src": f"near {best.src['near']} far {best.src['far']} curb {best.src['curb']}"}
+            return {
+                **here,
+                'result': 'DONE',
+                'slot_x_mm': round(np.mean([h.cx for h in hits]) * 1000),
+                'slot_y_mm': round(np.mean([h.cy for h in hits]) * 1000),
+                'length_mm': round(np.mean([h.length for h in hits]) * 1000),
+                'width_mm': round(np.mean([h.width for h in hits]) * 1000),
+                'src': f'near {best.src["near"]} far {best.src["far"]} curb {best.src["curb"]}',
+            }
         if core.end or math.hypot(odom[0], odom[1]) > MAX_DIST:
-            return {**here, "result": "FAIL", "src": "row end" if core.end else "max_dist"}
-    return {**out, "hits": len(core.hits)}
+            return {
+                **here,
+                'result': 'FAIL',
+                'src': 'row end' if core.end else 'max_dist',
+            }
+    return {**out, 'hits': len(core.hits)}
 
 
 def main():
-    ap = argparse.ArgumentParser(description="bag 으로 칸 찾기 표준 / 잰 값만 비교 (순서대로 처리)")
-    ap.add_argument("bags", nargs="+")
-    ap.add_argument("--laser-yaw", type=float, default=-2.2, help="라이다 장착 yaw 보정 deg (launch 로그 값)")
-    ap.add_argument("--camera", default=None, help="카메라 파일 (기본 vision config/camera_pinky1.yaml)")
-    ap.add_argument("--trace", action="store_true", help="영상 장마다 기준 차선·후보·연속 수 출력")
-    ap.add_argument("--fp", action="append", default=[], help="FusionParams 값 바꾸기 (예: --fp ref_len=1e9)")
-    ap.add_argument("--snap", action="store_true", help="장면 그림 저장 (bag 폴더 안 snap/, 영상 + 선 지도)")
-    ap.add_argument("--modes", default="standard,measured", help="돌릴 방식 (쉼표)")
+    ap = argparse.ArgumentParser(
+        description='bag 으로 칸 찾기 표준 / 잰 값만 비교 (순서대로 처리)'
+    )
+    ap.add_argument('bags', nargs='+')
+    ap.add_argument(
+        '--laser-yaw',
+        type=float,
+        default=-2.2,
+        help='라이다 장착 yaw 보정 deg (launch 로그 값)',
+    )
+    ap.add_argument(
+        '--camera',
+        default=None,
+        help='카메라 파일 (기본 vision config/camera_pinky1.yaml)',
+    )
+    ap.add_argument(
+        '--trace', action='store_true', help='영상 장마다 기준 차선·후보·연속 수 출력'
+    )
+    ap.add_argument(
+        '--fp',
+        action='append',
+        default=[],
+        help='FusionParams 값 바꾸기 (예: --fp ref_len=1e9)',
+    )
+    ap.add_argument(
+        '--snap',
+        action='store_true',
+        help='장면 그림 저장 (bag 폴더 안 snap/, 영상 + 선 지도)',
+    )
+    ap.add_argument('--modes', default='standard,measured', help='돌릴 방식 (쉼표)')
     a = ap.parse_args()
-    over = {k: float(v) for k, v in (q.split("=") for q in a.fp)}
+    over = {k: float(v) for k, v in (q.split('=') for q in a.fp)}
     repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    cam = a.camera or os.path.join(repo, "src/pinky_wall_parking_vision/config/camera_pinky1.yaml")
-    keys = ["bag", "mode", "result", "t_s", "robot_x_mm", "slot_x_mm", "slot_y_mm", "length_mm", "width_mm", "src",
-            "orig_stop_s", "hits", "min_gap_mm", "guard", "lane_note"]
+    cam = a.camera or os.path.join(
+        repo, 'src/pinky_wall_parking_vision/config/camera_pinky1.yaml'
+    )
+    keys = [
+        'bag',
+        'mode',
+        'result',
+        't_s',
+        'robot_x_mm',
+        'slot_x_mm',
+        'slot_y_mm',
+        'length_mm',
+        'width_mm',
+        'src',
+        'orig_stop_s',
+        'hits',
+        'min_gap_mm',
+        'guard',
+        'lane_note',
+    ]
     rows = []
     for b in a.bags:
-        b = os.path.expanduser(b).rstrip("/")
-        print(f"[eval] 읽는 중: {b}", flush=True)
+        b = os.path.expanduser(b).rstrip('/')
+        print(f'[eval] 읽는 중: {b}', flush=True)
         ev, tfs = load(b)
-        if not any(s == "CRUISE" for _, s in ev["search"]):
-            print("[eval]   탐색 시작 (CRUISE) 없음: 건너뜀", flush=True)
+        if not any(s == 'CRUISE' for _, s in ev['search']):
+            print('[eval]   탐색 시작 (CRUISE) 없음: 건너뜀', flush=True)
             continue
-        for mode in a.modes.split(","):
-            sdir = os.path.join(b, "snap") if a.snap else None
+        for mode in a.modes.split(','):
+            sdir = os.path.join(b, 'snap') if a.snap else None
             if sdir:
                 os.makedirs(sdir, exist_ok=True)
-            r = {"bag": os.path.basename(b), "mode": mode,
-                 **run(ev, tfs, cam, mode == "measured", a.laser_yaw, over, a.trace, sdir)}
+            r = {
+                'bag': os.path.basename(b),
+                'mode': mode,
+                **run(
+                    ev, tfs, cam, mode == 'measured', a.laser_yaw, over, a.trace, sdir
+                ),
+            }
             rows.append(r)
-            print("[eval]   " + " ".join(f"{k} {r[k]}" for k in keys[1:] if k in r), flush=True)
-    out = os.path.join(os.path.dirname(os.path.expanduser(a.bags[0]).rstrip("/")),
-                       time.strftime("search_eval_%Y%m%d_%H%M.csv"))
-    with open(out, "w", newline="") as f:
+            print(
+                '[eval]   ' + ' '.join(f'{k} {r[k]}' for k in keys[1:] if k in r),
+                flush=True,
+            )
+    out = os.path.join(
+        os.path.dirname(os.path.expanduser(a.bags[0]).rstrip('/')),
+        time.strftime('search_eval_%Y%m%d_%H%M.csv'),
+    )
+    with open(out, 'w', newline='') as f:
         w = csv.DictWriter(f, keys)
         w.writeheader()
-        w.writerows({k: r.get(k, "") for k in keys} for r in rows)
-    print(f"[eval] 저장: {out}")
+        w.writerows({k: r.get(k, '') for k in keys} for r in rows)
+    print(f'[eval] 저장: {out}')
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()

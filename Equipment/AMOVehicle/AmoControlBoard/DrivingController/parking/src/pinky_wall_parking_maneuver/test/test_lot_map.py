@@ -9,25 +9,29 @@
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
-import math                                                                         # 각도
-from pathlib import Path                                                            # 지도 파일
+import math  # 각도
+from pathlib import Path  # 지도 파일
 
 # --- 외부 라이브러리 ---------------------------------------------------------------
-import pytest                                                                       # 오류 확인
-import yaml                                                                         # 틀린 지도 만들기
+import pytest  # 오류 확인
+import yaml  # 틀린 지도 만들기
 
 # --- 이 패키지 ---------------------------------------------------------------------
-from pinky_wall_parking_maneuver.lane_keep import LaneKeep                          # 탐색 옆 거리
-from pinky_wall_parking_maneuver.lot_map import load_lot                            # 시험 대상
-from pinky_wall_parking_maneuver.lot_map import search_span                         # 시험 대상
-from pinky_wall_parking_maneuver.lot_map import search_start                        # 시험 대상
-from pinky_wall_parking_maneuver.lot_map import side                                # 시험 대상
-from pinky_wall_parking_maneuver.lot_map import slot_center                         # 시험 대상
-from pinky_wall_parking_maneuver.lot_map import slot_size                           # 시험 대상
-from pinky_wall_parking_maneuver.lot_map import travel                              # 시험 대상
+from pinky_wall_parking_maneuver.lane_keep import LaneKeep  # 탐색 옆 거리
+from pinky_wall_parking_maneuver.lot_map import (
+    load_lot,  # 시험 대상
+    search_span,  # 시험 대상
+    search_start,  # 시험 대상
+    side,  # 시험 대상
+    slot_center,  # 시험 대상
+    slot_size,  # 시험 대상
+    travel,  # 시험 대상
+)
 
-CONFIG = Path(__file__).resolve().parents[2] / "pinky_wall_parking_sim" / "config"  # 장면·지도 폴더
-MAP = CONFIG / "lot_v28_map.yaml"
+CONFIG = (
+    Path(__file__).resolve().parents[2] / 'pinky_wall_parking_sim' / 'config'
+)  # 장면·지도 폴더
+MAP = CONFIG / 'lot_v28_map.yaml'
 
 
 @pytest.fixture
@@ -41,18 +45,20 @@ def test_start_is_the_entry_arrow(lot):
 
 
 def test_parallel_row_follows_the_drawing(lot):
-    row, yaw = lot.rows["PAR"], lot.start[2]
+    row, yaw = lot.rows['PAR'], lot.start[2]
     u = travel(row, yaw)
-    assert u == pytest.approx([-1.0, 0.0])                                          # 입구에서 왼쪽으로
-    assert side(row, u) == 1                                                        # 칸 = 진행 오른쪽 (slot_side 1)
+    assert u == pytest.approx([-1.0, 0.0])  # 입구에서 왼쪽으로
+    assert side(row, u) == 1  # 칸 = 진행 오른쪽 (slot_side 1)
     assert slot_size(row, u) == pytest.approx((0.24, 0.13))
-    assert slot_center(row, yaw, "A")[:2] == pytest.approx((0.96, 1.385))           # 입구 쪽 첫 칸
-    assert slot_center(row, yaw, "C")[:2] == pytest.approx((0.48, 1.385))
+    assert slot_center(row, yaw, 'A')[:2] == pytest.approx(
+        (0.96, 1.385)
+    )  # 입구 쪽 첫 칸
+    assert slot_center(row, yaw, 'C')[:2] == pytest.approx((0.48, 1.385))
     assert search_span(row, yaw, 0.49) == pytest.approx(0.72 + 0.49)
 
 
 def test_search_start_is_lead_before_the_first_divider(lot):
-    row, yaw = lot.rows["PAR"], lot.start[2]
+    row, yaw = lot.rows['PAR'], lot.start[2]
     off = LaneKeep(0.0, 0.0).offset
     x, y, a = search_start(row, yaw, off, 0.3)
     assert (x, y) == pytest.approx((1.08 + 0.3, 1.32 - off))
@@ -61,9 +67,9 @@ def test_search_start_is_lead_before_the_first_divider(lot):
 
 def test_divider_count_must_match_slots(tmp_path):
     spec = yaml.safe_load(MAP.read_text())
-    spec["rows"]["PAR"]["slots"] = ["A", "B"]                                       # 나눔 선 4 개, 칸 2 개
-    spec["scene"] = str(CONFIG / spec["scene"])
-    bad = tmp_path / "bad_map.yaml"
+    spec['rows']['PAR']['slots'] = ['A', 'B']  # 나눔 선 4 개, 칸 2 개
+    spec['scene'] = str(CONFIG / spec['scene'])
+    bad = tmp_path / 'bad_map.yaml'
     bad.write_text(yaml.safe_dump(spec))
     with pytest.raises(ValueError):
         load_lot(bad)

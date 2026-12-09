@@ -7,34 +7,52 @@
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
-from pathlib import Path                                                            # 파일 찾기
-import subprocess                                                                   # flake8 실행
-import sys                                                                          # 지금 파이썬
+import subprocess  # flake8 실행
+import sys  # 지금 파이썬
+from pathlib import Path  # 파일 찾기
 
 # --- 외부 라이브러리 ---------------------------------------------------------------
-import pytest                                                                       # 건너뛰기
+import pytest  # 건너뛰기
 
-ROOT = Path(__file__).resolve().parents[3]                                          # 저장소 맨 위
-MAX_LINES = 200                                                                     # 파일 길이 한도 (사용자 기본 규칙)
+ROOT = Path(__file__).resolve().parents[3]  # 저장소 맨 위
+MAX_LINES = 200  # 파일 길이 한도 (사용자 기본 규칙)
 
 
 def sources():
     """Return the .py / .sh files of our packages and tools (not the pinky_pro submodule, not build output)."""
-    if not (ROOT / "tools").is_dir() or not (ROOT / "src").is_dir():
-        pytest.skip("not in the repository")
-    dirs = sorted((ROOT / "src").glob("pinky_wall_parking_*")) + [ROOT / "tools"]
-    return [f for d in dirs for f in sorted(d.rglob("*")) if f.suffix in (".py", ".sh") and "build" not in f.parts]
+    if not (ROOT / 'tools').is_dir() or not (ROOT / 'src').is_dir():
+        pytest.skip('not in the repository')
+    dirs = sorted((ROOT / 'src').glob('pinky_wall_parking_*')) + [ROOT / 'tools']
+    return [
+        f
+        for d in dirs
+        for f in sorted(d.rglob('*'))
+        if f.suffix in ('.py', '.sh') and 'build' not in f.parts
+    ]
 
 
 def test_every_file_is_200_lines_or_less():
-    long = [f"{f.relative_to(ROOT)} {n}" for f in sources()
-            if (n := len(f.read_text(encoding="utf-8").splitlines())) > MAX_LINES]
-    assert not long, f"files over {MAX_LINES} lines: " + ", ".join(long)
+    long = [
+        f'{f.relative_to(ROOT)} {n}'
+        for f in sources()
+        if (n := len(f.read_text(encoding='utf-8').splitlines())) > MAX_LINES
+    ]
+    assert not long, f'files over {MAX_LINES} lines: ' + ', '.join(long)
 
 
 def test_tools_pass_flake8():
-    pytest.importorskip("flake8")
-    sources()                                                                       # 저장소 밖이면 건너뜀
-    run = subprocess.run([sys.executable, "-m", "flake8", "--config", str(ROOT / "tools" / ".flake8"),
-                          str(ROOT / "tools")], capture_output=True, text=True)
+    pytest.importorskip('flake8')
+    sources()  # 저장소 밖이면 건너뜀
+    run = subprocess.run(
+        [
+            sys.executable,
+            '-m',
+            'flake8',
+            '--config',
+            str(ROOT / 'tools' / '.flake8'),
+            str(ROOT / 'tools'),
+        ],
+        capture_output=True,
+        text=True,
+    )
     assert run.returncode == 0, run.stdout + run.stderr

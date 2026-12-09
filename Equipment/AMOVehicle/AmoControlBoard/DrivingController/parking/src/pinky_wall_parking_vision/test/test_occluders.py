@@ -10,47 +10,60 @@
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
-import math                                                                         # 각도
-from pathlib import Path                                                            # 시험 자료 경로
+import math  # 각도
+from pathlib import Path  # 시험 자료 경로
 
 # --- 외부 라이브러리 ---------------------------------------------------------------
-import cv2                                                                          # 영상 읽기
-import numpy as np                                                                  # 배열
+import cv2  # 영상 읽기
+import numpy as np  # 배열
 
 # --- 이 패키지 ---------------------------------------------------------------------
-from pinky_wall_parking_vision.line_extract import line_top                         # 선 마스크
-from pinky_wall_parking_vision.line_fit import fit_lines                            # 직선 맞춤
-from pinky_wall_parking_vision.line_map import LineMap                              # 카메라·파라미터 묶음
-from pinky_wall_parking_vision.line_slot import occluder_mask                       # 시험 대상
+from pinky_wall_parking_vision.line_extract import line_top  # 선 마스크
+from pinky_wall_parking_vision.line_fit import fit_lines  # 직선 맞춤
+from pinky_wall_parking_vision.line_map import LineMap  # 카메라·파라미터 묶음
+from pinky_wall_parking_vision.line_slot import occluder_mask  # 시험 대상
 
 ROOT = Path(__file__).resolve().parents[1]
-DATA = ROOT / "test" / "data"
-MAP  = LineMap.with_camera(str(DATA / "camera_pinky1_2026-11-30.yaml"))             # 1호기 카메라 (기준을 잡은 때의 값)
-HALF, TALL = 0.005, 1.0                                                             # 격자 반크기, 모르는 높이 (m)
+DATA = ROOT / 'test' / 'data'
+MAP = LineMap.with_camera(
+    str(DATA / 'camera_pinky1_2026-11-30.yaml')
+)  # 1호기 카메라 (기준을 잡은 때의 값)
+HALF, TALL = 0.005, 1.0  # 격자 반크기, 모르는 높이 (m)
 
 
 def lines(rgb, boxes):
     """Return [(angle from the heading in deg, length m)] of the lines found in one image."""
     top = line_top(rgb, occluder_mask(boxes, MAP.cam, MAP.lp), MAP.cam, MAP.lp, MAP.xp)
-    return [(abs(math.degrees(math.remainder(th, math.pi))), s1 - s0) for th, _, s0, s1 in fit_lines(top, MAP.lp)]
+    return [
+        (abs(math.degrees(math.remainder(th, math.pi))), s1 - s0)
+        for th, _, s0, s1 in fit_lines(top, MAP.lp)
+    ]
 
 
 def test_tall_box_hides_up_to_the_image_top():
-    spot = (0.60, -0.10, 0.0, HALF, HALF)                                           # 0.6 m 앞 바닥의 한 격자
-    low, tall = occluder_mask([spot], MAP.cam, MAP.lp), occluder_mask([spot + (TALL,)], MAP.cam, MAP.lp)
-    u, v = (int(round(p)) for p in MAP.cam.pixel(np.array([spot[:2]]))[0][0])       # 그 격자의 픽셀
-    assert tall[0, u] and tall[v - 2, u] and not tall[v + 12, u]                    # 바닥 지점부터 맨 위 줄까지
-    assert not low[0, u] and low[v - 2, u]                                          # 높이 없음 (0.15 m): 맨 위까지는 아님
+    spot = (0.60, -0.10, 0.0, HALF, HALF)  # 0.6 m 앞 바닥의 한 격자
+    low, tall = (
+        occluder_mask([spot], MAP.cam, MAP.lp),
+        occluder_mask([spot + (TALL,)], MAP.cam, MAP.lp),
+    )
+    u, v = (
+        int(round(p)) for p in MAP.cam.pixel(np.array([spot[:2]]))[0][0]
+    )  # 그 격자의 픽셀
+    assert (
+        tall[0, u] and tall[v - 2, u] and not tall[v + 12, u]
+    )  # 바닥 지점부터 맨 위 줄까지
+    assert not low[0, u] and low[v - 2, u]  # 높이 없음 (0.15 m): 맨 위까지는 아님
 
 
 def test_lidar_spots_remove_block_streaks():
-    rgb   = cv2.cvtColor(cv2.imread(str(DATA / "r1_block_w10.jpg")), cv2.COLOR_BGR2RGB)
-    spots = np.loadtxt(DATA / "r1_block_w10_boxes.txt")
+    rgb = cv2.cvtColor(cv2.imread(str(DATA / 'r1_block_w10.jpg')), cv2.COLOR_BGR2RGB)
+    spots = np.loadtxt(DATA / 'r1_block_w10_boxes.txt')
     boxes = [(x, y, yaw, HALF, HALF, TALL) for x, y, yaw in spots]
 
     def streaks(found, min_len):
         return [f for f in found if 10.0 < f[0] < 40.0 and f[1] >= min_len]
-    assert len(streaks(lines(rgb, []), 0.10)) >= 3                                  # 가림 없음: 가짜 선 여러 개
+
+    assert len(streaks(lines(rgb, []), 0.10)) >= 3  # 가림 없음: 가짜 선 여러 개
     found = lines(rgb, boxes)
-    assert not streaks(found, 0.05)                                                 # 가림 있음: 없음
-    assert any(a < 3.0 and n > 0.30 for a, n in found)                              # 차선 쪽 선은 그대로
+    assert not streaks(found, 0.05)  # 가림 있음: 없음
+    assert any(a < 3.0 and n > 0.30 for a, n in found)  # 차선 쪽 선은 그대로

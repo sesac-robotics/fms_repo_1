@@ -16,26 +16,37 @@
 """
 
 # --- 외부 라이브러리 ---------------------------------------------------------------
-import numpy as np                                                                  # 점 배열
+import numpy as np  # 점 배열
 
 # --- 이 패키지 ---------------------------------------------------------------------
-from pinky_wall_parking_maneuver.obstacles import cluster                           # 점 묶음
-from pinky_wall_parking_maneuver.obstacles import fit_puck                          # 원 맞춤
-from pinky_wall_parking_maneuver.obstacles import PuckTrack                         # 원통 누적
+from pinky_wall_parking_maneuver.obstacles import (
+    PuckTrack,  # 원통 누적
+    cluster,  # 점 묶음
+    fit_puck,  # 원 맞춤
+)
 
 
 class LidarView:
     """Accumulate puck centers and occupied cells from scan points in a fixed frame."""
 
     def __init__(self, op, cell=0.01, min_hits=3, max_range=1.2, alone=0.10):
-        self.op, self.cell, self.min_hits, self.max_range, self.alone = op, cell, min_hits, max_range, alone
-        self.track, self.count = PuckTrack(op), {}                                  # 원통 누적, 격자 -> 맞은 장 수
+        self.op, self.cell, self.min_hits, self.max_range, self.alone = (
+            op,
+            cell,
+            min_hits,
+            max_range,
+            alone,
+        )
+        self.track, self.count = PuckTrack(op), {}  # 원통 누적, 격자 -> 맞은 장 수
 
     def update(self, pts, sensor):
         """Add one scan: pts (Nx2, scan order) seen from the lidar at sensor (x, y)."""
         pts = np.atleast_2d(np.asarray(pts, dtype=float)).reshape(-1, 2)
         self.track.update(self.lone_pucks(pts, np.asarray(sensor, dtype=float)))
-        near = pts[np.linalg.norm(pts - np.asarray(sensor, dtype=float), axis=1) <= self.max_range]
+        near = pts[
+            np.linalg.norm(pts - np.asarray(sensor, dtype=float), axis=1)
+            <= self.max_range
+        ]
         for key in {tuple(k) for k in np.floor(near / self.cell).astype(int).tolist()}:
             self.count[key] = self.count.get(key, 0) + 1
 
@@ -46,7 +57,11 @@ class LidarView:
             fit = fit_puck(g, sensor, self.op)
             if fit is None or np.linalg.norm(fit[0] - sensor) > self.max_range:
                 continue
-            side = [groups[i - 1][-1] - g[0], groups[(i + 1) % len(groups)][0] - g[-1]] if len(groups) > 1 else []
+            side = (
+                [groups[i - 1][-1] - g[0], groups[(i + 1) % len(groups)][0] - g[-1]]
+                if len(groups) > 1
+                else []
+            )
             if all(np.linalg.norm(d) > self.alone for d in side):
                 centers.append(fit[0])
         return centers
@@ -58,10 +73,22 @@ class LidarView:
     def occupied(self):
         """Return the centers (Nx2) of cells hit in at least min_hits scans."""
         keys = [k for k, n in self.count.items() if n >= self.min_hits]
-        return (np.array(keys, dtype=float) + 0.5) * self.cell if keys else np.zeros((0, 2))
+        return (
+            (np.array(keys, dtype=float) + 0.5) * self.cell
+            if keys
+            else np.zeros((0, 2))
+        )
 
     def occluders(self, pose, tall=1.0):
         """Return boxes (x, y, yaw, hl, hw, height) in the robot frame at pose for occupied cells ahead of the robot."""
-        occ, (c, s), half = self.occupied() - pose[:2], (np.cos(pose[2]), np.sin(pose[2])), self.cell / 2
-        x, y = occ @ (c, s), occ @ (-s, c)                                          # 로봇 기준 (앞, 왼쪽)
-        return [(float(a), float(b), -pose[2], half, half, tall) for a, b in zip(x, y) if a > 0.0]
+        occ, (c, s), half = (
+            self.occupied() - pose[:2],
+            (np.cos(pose[2]), np.sin(pose[2])),
+            self.cell / 2,
+        )
+        x, y = occ @ (c, s), occ @ (-s, c)  # 로봇 기준 (앞, 왼쪽)
+        return [
+            (float(a), float(b), -pose[2], half, half, tall)
+            for a, b in zip(x, y, strict=False)
+            if a > 0.0
+        ]

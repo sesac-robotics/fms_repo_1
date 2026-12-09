@@ -12,21 +12,23 @@
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
-from functools import lru_cache                                                     # 같은 위치 영상 재사용
-import math                                                                         # 각도
+import math  # 각도
+from functools import cache  # 같은 위치 영상 재사용
 
 # --- 외부 라이브러리 ---------------------------------------------------------------
-import numpy as np                                                                  # 배열
-from test_line_slot import render                                                   # 합성 영상 (같은 폴더)
+import numpy as np  # 배열
 
 # --- 이 패키지 ---------------------------------------------------------------------
-from pinky_wall_parking_vision.line_map import LineMap                              # 시험 대상
-from pinky_wall_parking_vision.line_map import MapParams                            # 보정 켜고 끄기
+from pinky_wall_parking_vision.line_map import (
+    LineMap,  # 시험 대상
+    MapParams,  # 보정 켜고 끄기
+)
+from test_line_slot import render  # 합성 영상 (같은 폴더)
 
-XS = np.arange(0.0, 0.56, 0.05)                                                     # 찍는 위치 (m)
+XS = np.arange(0.0, 0.56, 0.05)  # 찍는 위치 (m)
 
 
-@lru_cache(maxsize=None)
+@cache
 def shot(x):
     return render((x, 0.0, 0.0))
 
@@ -36,7 +38,7 @@ def build(drift_deg_per_m=0.0, correct=False):
     lm, th, ox, oy, prev = LineMap(mp=MapParams(correct=correct)), 0.0, 0.0, 0.0, 0.0
     for x in XS:
         ds, prev = x - prev, x
-        th += math.radians(drift_deg_per_m) * ds                                    # odom 방향 쏠림
+        th += math.radians(drift_deg_per_m) * ds  # odom 방향 쏠림
         ox, oy = ox + ds * math.cos(th), oy + ds * math.sin(th)
         pose = lm.add(shot(float(x)), (ox, oy, th))
     return lm, pose
@@ -48,7 +50,11 @@ def empty_slot(lm):
 
 def test_no_drift_finds_lines_and_slot():
     lm, _ = build()
-    par = [(d if th < math.pi / 2 else -d) for th, d, _, _ in lm.lines() if min(th, math.pi - th) < 0.17]
+    par = [
+        (d if th < math.pi / 2 else -d)
+        for th, d, _, _ in lm.lines()
+        if min(th, math.pi - th) < 0.17
+    ]
     for want in (-0.14, -0.26):
         assert min(abs(d - want) for d in par) < 0.003
     r = empty_slot(lm)
@@ -58,34 +64,48 @@ def test_no_drift_finds_lines_and_slot():
 
 def dividers(lm, sure=False):
     """Return the x (map) of the lines across the lane (sure: only from what was seen within the sure range)."""
-    return [-d if math.sin(th) > 0 else d for th, d, _, _ in lm.lines(sure) if abs(math.cos(th)) < 0.3]
+    return [
+        -d if math.sin(th) > 0 else d
+        for th, d, _, _ in lm.lines(sure)
+        if abs(math.cos(th)) < 0.3
+    ]
 
 
 def test_far_ground_left_out_with_px_tol():
     for tol in (0.005, None):
-        lm = LineMap.with_camera("", px_tol=tol)
+        lm = LineMap.with_camera('', px_tol=tol)
         for x in (0.05, 0.10):
             lm.add(render((x, -0.06, 0.0)), (x, -0.06, 0.0))
         xs = dividers(lm)
-        assert any(abs(v - 0.485) < 0.015 for v in xs), (tol, xs)                  # 앞 0.385-0.435 m: 있음
-        assert any(abs(v - 0.715) < 0.01 for v in xs) == (tol is None), (tol, xs)  # 앞 0.615-0.665 m
+        assert any(abs(v - 0.485) < 0.015 for v in xs), (
+            tol,
+            xs,
+        )  # 앞 0.385-0.435 m: 있음
+        assert any(abs(v - 0.715) < 0.01 for v in xs) == (tol is None), (
+            tol,
+            xs,
+        )  # 앞 0.615-0.665 m
 
 
 def test_sure_lines_need_a_near_view():
     lm, same = LineMap(sure=0.36), LineMap()
-    for x in (0.05, 0.10):                                                          # 나눔 선 x 0.485 = 앞 0.385-0.435 m
+    for x in (0.05, 0.10):  # 나눔 선 x 0.485 = 앞 0.385-0.435 m
         lm.add(render((x, -0.06, 0.0)), (x, -0.06, 0.0))
         same.add(render((x, -0.06, 0.0)), (x, -0.06, 0.0))
-    assert any(abs(v - 0.485) < 0.015 for v in dividers(lm)) and not dividers(lm, sure=True)
-    assert same.lines(sure=True) == same.lines()                                    # 믿을 거리 = far 이면 같은 선
-    for x in (0.14, 0.15):                                                          # 앞 0.335-0.345 m
+    assert any(abs(v - 0.485) < 0.015 for v in dividers(lm)) and not dividers(
+        lm, sure=True
+    )
+    assert same.lines(sure=True) == same.lines()  # 믿을 거리 = far 이면 같은 선
+    for x in (0.14, 0.15):  # 앞 0.335-0.345 m
         lm.add(render((x, -0.06, 0.0)), (x, -0.06, 0.0))
-    assert any(abs(v - 0.485) < 0.002 for v in dividers(lm, sure=True)), dividers(lm, sure=True)
+    assert any(abs(v - 0.485) < 0.002 for v in dividers(lm, sure=True)), dividers(
+        lm, sure=True
+    )
 
 
 def test_correction_reduces_heading_drift():
     for drift in (3.0, -3.0):
-        _, raw = build(drift)                                                       # 보정 끔 (기본)
+        _, raw = build(drift)  # 보정 끔 (기본)
         _, fix = build(drift, correct=True)
-        assert abs(math.degrees(raw[2])) > 1.6                                      # 0.55 m x 3 deg/m
+        assert abs(math.degrees(raw[2])) > 1.6  # 0.55 m x 3 deg/m
         assert abs(math.degrees(fix[2])) < abs(math.degrees(raw[2]))

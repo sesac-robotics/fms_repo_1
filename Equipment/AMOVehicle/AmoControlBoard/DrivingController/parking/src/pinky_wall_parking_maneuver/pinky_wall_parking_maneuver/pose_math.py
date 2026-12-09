@@ -6,19 +6,21 @@
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
-import math                                                                         # 삼각 함수
+import math  # 삼각 함수
 
 # --- 외부 라이브러리 ---------------------------------------------------------------
-import numpy as np                                                                  # 점 배열
+import numpy as np  # 점 배열
 
 
 def yaw_of(q):
-    return math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
+    return math.atan2(
+        2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z)
+    )
 
 
 def compose(a, b):
     """Return pose a o b, each (x, y, yaw)."""
-    c, s = math.cos(a[2]), math.sin(a[2])                                           # a 방향
+    c, s = math.cos(a[2]), math.sin(a[2])  # a 방향
     return a[0] + c * b[0] - s * b[1], a[1] + s * b[0] + c * b[1], a[2] + b[2]
 
 
@@ -39,9 +41,12 @@ def pose_at(hist, t, latest):
     A sensor message arrives late (camera over Wi-Fi: seconds), so its pose is the one at its own time stamp.
     """
     h = np.array(hist, dtype=float).reshape(-1, 4)
-    if len(h) < 2 or t < h[0, 0]:                                                   # 기록 없음 / 기록보다 오래됨
+    if len(h) < 2 or t < h[0, 0]:  # 기록 없음 / 기록보다 오래됨
         return latest
-    return tuple(float(np.interp(t, h[:, 0], col)) for col in (h[:, 1], h[:, 2], np.unwrap(h[:, 3])))
+    return tuple(
+        float(np.interp(t, h[:, 0], col))
+        for col in (h[:, 1], h[:, 2], np.unwrap(h[:, 3]))
+    )
 
 
 def scan_points(msg, sensor, near=None):
@@ -49,12 +54,14 @@ def scan_points(msg, sensor, near=None):
 
     near: real lidar near-range table (cut, [(range, bias), ...]) as line_extraction.REAL_NEAR, None = off.
     """
-    r = np.asarray(msg.ranges, dtype=float)                                         # 거리
-    a = sensor[2] + msg.angle_min + msg.angle_increment * np.arange(len(r))         # 방향 각
-    ok = np.isfinite(r) & (r >= msg.range_min) & (r <= msg.range_max)               # 유효 점
-    if near is not None:                                                            # line_extraction 과 같은 보정
+    r = np.asarray(msg.ranges, dtype=float)  # 거리
+    a = sensor[2] + msg.angle_min + msg.angle_increment * np.arange(len(r))  # 방향 각
+    ok = np.isfinite(r) & (r >= msg.range_min) & (r <= msg.range_max)  # 유효 점
+    if near is not None:  # line_extraction 과 같은 보정
         cut, table = near
-        ok &= r >= cut                                                              # 너무 가까운 값 버림
+        ok &= r >= cut  # 너무 가까운 값 버림
         r_tab, d_tab = np.array(table).T
         r = r - np.interp(r, r_tab, d_tab, left=d_tab[0], right=0.0)
-    return np.column_stack([sensor[0] + r[ok] * np.cos(a[ok]), sensor[1] + r[ok] * np.sin(a[ok])])
+    return np.column_stack(
+        [sensor[0] + r[ok] * np.cos(a[ok]), sensor[1] + r[ok] * np.sin(a[ok])]
+    )

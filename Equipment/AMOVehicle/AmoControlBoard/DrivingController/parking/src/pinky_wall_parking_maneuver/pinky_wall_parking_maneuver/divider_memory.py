@@ -10,14 +10,16 @@
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
-import math                                                                         # 각도
+import math  # 각도
 
 # --- 외부 라이브러리 ---------------------------------------------------------------
-import numpy as np                                                                  # 벡터
+import numpy as np  # 벡터
 
 # --- 이 패키지 ---------------------------------------------------------------------
-from pinky_wall_parking_maneuver.lane_frame import classify                         # 나란한 선 / 수직인 선
-from pinky_wall_parking_maneuver.lane_frame import frame                            # 차선 쪽 선 좌표
+from pinky_wall_parking_maneuver.lane_frame import (
+    classify,  # 나란한 선 / 수직인 선
+    frame,  # 차선 쪽 선 좌표
+)
 
 
 def merge_close(vals, tol):
@@ -35,7 +37,7 @@ class DividerMemory:
     """Remember divider lines (where they cross the lane-side line) and curb widths seen during one search."""
 
     def __init__(self, fp):
-        self.fp, self.pts, self.widths = fp, [], []                                 # [x, y, 본 수], 잰 폭
+        self.fp, self.pts, self.widths = fp, [], []  # [x, y, 본 수], 잰 폭
 
     def update(self, lines, robot):
         """Add the dividers and curb width of the current map lines (size_free rules)."""
@@ -48,18 +50,30 @@ class DividerMemory:
         if curb:
             self.widths.append(min(curb))
         lim = min(curb) if curb else self.fp.wid_max
-        for s in merge_close([s for s, ta, tb in per if tb > 0.0 and ta < lim], self.fp.div_merge):
-            p = e * s + n * t0                                                      # 나눔 선 x 차선 쪽 선
-            near = [q for q in self.pts if math.hypot(q[0] - p[0], q[1] - p[1]) < self.fp.div_merge]
+        for s in merge_close(
+            [s for s, ta, tb in per if tb > 0.0 and ta < lim], self.fp.div_merge
+        ):
+            p = e * s + n * t0  # 나눔 선 x 차선 쪽 선
+            near = [
+                q
+                for q in self.pts
+                if math.hypot(q[0] - p[0], q[1] - p[1]) < self.fp.div_merge
+            ]
             if near:
                 q = near[0]
-                q[0], q[1], q[2] = (q[0] * q[2] + p[0]) / (q[2] + 1), (q[1] * q[2] + p[1]) / (q[2] + 1), q[2] + 1
+                q[0], q[1], q[2] = (
+                    (q[0] * q[2] + p[0]) / (q[2] + 1),
+                    (q[1] * q[2] + p[1]) / (q[2] + 1),
+                    q[2] + 1,
+                )
             else:
                 self.pts.append([float(p[0]), float(p[1]), 1])
 
     def divs(self, e):
         """Return the lane-direction positions (s along e) of dividers seen at least div_hits times."""
-        return [float(np.array(q[:2]) @ e) for q in self.pts if q[2] >= self.fp.div_hits]
+        return [
+            float(np.array(q[:2]) @ e) for q in self.pts if q[2] >= self.fp.div_hits
+        ]
 
     def width(self):
         """Return the median measured curb width, or None."""

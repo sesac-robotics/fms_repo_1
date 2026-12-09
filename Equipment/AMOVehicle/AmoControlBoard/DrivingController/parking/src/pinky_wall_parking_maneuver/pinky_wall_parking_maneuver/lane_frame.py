@@ -11,10 +11,10 @@
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
-import math                                                                         # 각도
+import math  # 각도
 
 # --- 외부 라이브러리 ---------------------------------------------------------------
-import numpy as np                                                                  # 벡터
+import numpy as np  # 벡터
 
 
 def pick(lines, robot, fp, ref=None):
@@ -26,19 +26,27 @@ def pick(lines, robot, fp, ref=None):
     """
     best, lim, p = None, math.cos(math.radians(fp.lane_deg)), np.array(robot[:2])
     for th, d, s0, s1 in lines:
-        m, u = np.array([-math.sin(th), math.cos(th)]), np.array([math.cos(th), math.sin(th)])
-        r = m @ p - d                                                               # 로봇 -> 선 (부호 있는 거리)
-        q = m * d + u * min(s1, max(s0, float(u @ p)))                              # 선분 위 가장 가까운 점
-        dist = float(np.hypot(*(p - q)))                                            # 로봇 -> 선분 거리
+        m, u = (
+            np.array([-math.sin(th), math.cos(th)]),
+            np.array([math.cos(th), math.sin(th)]),
+        )
+        r = m @ p - d  # 로봇 -> 선 (부호 있는 거리)
+        q = m * d + u * min(s1, max(s0, float(u @ p)))  # 선분 위 가장 가까운 점
+        dist = float(np.hypot(*(p - q)))  # 로봇 -> 선분 거리
         if ref is None:
-            along = abs(math.cos(th - robot[2])) >= lim                             # 진행 방향과 나란함
-        else:                                                                       # 기준 선과 나란하고 그 띠 안
+            along = abs(math.cos(th - robot[2])) >= lim  # 진행 방향과 나란함
+        else:  # 기준 선과 나란하고 그 띠 안
             mid = m * d + u * (s0 + s1) / 2
-            along = abs(u @ ref[0]) >= lim and abs(float(mid @ ref[1]) - ref[2]) <= fp.lane_band
+            along = (
+                abs(u @ ref[0]) >= lim
+                and abs(float(mid @ ref[1]) - ref[2]) <= fp.lane_band
+            )
         if not along or s1 - s0 < fp.min_lane:
             continue
-        if best is None or (s1 - s0 > best[4] - best[3] if ref is not None else dist < best[5]):
-            best = (th, d, r, s0, s1, dist)                                         # 기준 있으면 가장 긴 선
+        if best is None or (
+            s1 - s0 > best[4] - best[3] if ref is not None else dist < best[5]
+        ):
+            best = (th, d, r, s0, s1, dist)  # 기준 있으면 가장 긴 선
     return best
 
 
@@ -48,22 +56,47 @@ def frame(lines, robot, fp):
     If lines carries a lane reference (Lines.lane_ref from LaneRef): the longest line in its band is chosen (direction
     and position are still those of the chosen line), and if none is seen the reference lane itself is returned.
     """
-    ref = getattr(lines, "lane_ref", None)
+    ref = getattr(lines, 'lane_ref', None)
     best = pick(lines, robot, fp, ref)
     if best is None:
-        return None if ref is None else (ref[0], ref[1], ref[2], ref[3])         # 못 보면 마지막 차선 그대로
+        return (
+            None if ref is None else (ref[0], ref[1], ref[2], ref[3])
+        )  # 못 보면 마지막 차선 그대로
     th, d, r = best[:3]
     u = np.array([math.cos(th), math.sin(th)])
-    flip = u @ [math.cos(robot[2]), math.sin(robot[2])] < 0                         # 로봇 진행 방향 쪽으로
-    e = -u if flip else u                                                           # 방향·위치는 그 장에서 본 선 (기준은 고르기만)
-    n = -math.copysign(1.0, r) * np.array([-math.sin(th), math.cos(th)])            # 로봇 반대쪽 = 칸 쪽
-    t_best, segs = float(n @ (np.array([-math.sin(th), math.cos(th)]) * d + u * (best[3] + best[4]) / 2)), []
-    for th2, d2, a0, a1 in lines:                                                   # 같은 차선 쪽 선 조각 묶기
-        u2, m2 = np.array([math.cos(th2), math.sin(th2)]), np.array([-math.sin(th2), math.cos(th2)]) * d2
-        p0, p1 = m2 + u2 * a0, m2 + u2 * a1                                         # 끝점
-        if abs(u2 @ n) < math.sin(math.radians(fp.par_deg)) and abs((p0 + p1) / 2 @ n - t_best) < fp.lane_merge:
-            segs.append((float((p0 + p1) / 2 @ n), a1 - a0, sorted((float(p0 @ e), float(p1 @ e)))))
-    t0 = sum(t * w for t, w, _ in segs) / sum(w for _, w, _ in segs)                # 길이 가중 평균
+    flip = u @ [math.cos(robot[2]), math.sin(robot[2])] < 0  # 로봇 진행 방향 쪽으로
+    e = -u if flip else u  # 방향·위치는 그 장에서 본 선 (기준은 고르기만)
+    n = -math.copysign(1.0, r) * np.array(
+        [-math.sin(th), math.cos(th)]
+    )  # 로봇 반대쪽 = 칸 쪽
+    t_best, segs = (
+        float(
+            n
+            @ (
+                np.array([-math.sin(th), math.cos(th)]) * d
+                + u * (best[3] + best[4]) / 2
+            )
+        ),
+        [],
+    )
+    for th2, d2, a0, a1 in lines:  # 같은 차선 쪽 선 조각 묶기
+        u2, m2 = (
+            np.array([math.cos(th2), math.sin(th2)]),
+            np.array([-math.sin(th2), math.cos(th2)]) * d2,
+        )
+        p0, p1 = m2 + u2 * a0, m2 + u2 * a1  # 끝점
+        if (
+            abs(u2 @ n) < math.sin(math.radians(fp.par_deg))
+            and abs((p0 + p1) / 2 @ n - t_best) < fp.lane_merge
+        ):
+            segs.append(
+                (
+                    float((p0 + p1) / 2 @ n),
+                    a1 - a0,
+                    sorted((float(p0 @ e), float(p1 @ e))),
+                )
+            )
+    t0 = sum(t * w for t, w, _ in segs) / sum(w for _, w, _ in segs)  # 길이 가중 평균
     return e, n, t0, (min(q[0] for _, _, q in segs), max(q[1] for _, _, q in segs))
 
 
@@ -73,7 +106,7 @@ def classify(lines, e, n, t0, fp):
     for th, d, s0, s1 in lines:
         u = np.array([math.cos(th), math.sin(th)])
         m = np.array([-math.sin(th), math.cos(th)]) * d
-        a, b = m + u * s0, m + u * s1                                               # 끝점
+        a, b = m + u * s0, m + u * s1  # 끝점
         if abs(u @ n) < math.sin(math.radians(fp.par_deg)):
             par.append(float((a + b) / 2 @ n - t0))
         elif abs(u @ e) < math.sin(math.radians(fp.par_deg)):

@@ -17,23 +17,31 @@
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
-import math                                                                         # 각도
+import math  # 각도
 
 # --- 외부 라이브러리 ---------------------------------------------------------------
-import numpy as np                                                                  # 배열
-import test_line_slot                                                               # 장면 선 (바꿔 그리기)
-from test_line_slot import CAM                                                      # 카메라 모델 (같은 폴더)
-from test_line_slot import render                                                   # 합성 영상 (같은 폴더)
+import numpy as np  # 배열
+import test_line_slot  # 장면 선 (바꿔 그리기)
 
 # --- 이 패키지 ---------------------------------------------------------------------
-from pinky_wall_parking_vision.line_extract import detect                           # 시험 대상
-from pinky_wall_parking_vision.line_extract import ExtractParams                    # 대비 / 색
+from pinky_wall_parking_vision.line_extract import (
+    ExtractParams,  # 대비 / 색
+    detect,  # 시험 대상
+)
+from test_line_slot import (
+    CAM,  # 카메라 모델 (같은 폴더)
+    render,  # 합성 영상 (같은 폴더)
+)
 
-POSE = (0.1, 0.0, 0.0)                                                              # 차선을 따라, 칸 옆 200 mm
+POSE = (0.1, 0.0, 0.0)  # 차선을 따라, 칸 옆 200 mm
 BLUE, BLACK, WHITE = (26.0, 77.0, 204.0), (25.0, 25.0, 25.0), (235.0, 235.0, 235.0)
-SCENES = {"white+blue": (BLUE, WHITE), "white+black": (BLACK, WHITE), "black+white": (WHITE, BLACK),
-          "gray+yellow": ((242.0, 194.0, 13.0), (110.0, 110.0, 110.0)),
-          "green+white": (WHITE, (30.0, 70.0, 40.0))}                               # 선, 바닥
+SCENES = {
+    'white+blue': (BLUE, WHITE),
+    'white+black': (BLACK, WHITE),
+    'black+white': (WHITE, BLACK),
+    'gray+yellow': ((242.0, 194.0, 13.0), (110.0, 110.0, 110.0)),
+    'green+white': (WHITE, (30.0, 70.0, 40.0)),
+}  # 선, 바닥
 
 
 def lane_and_curb(lines):
@@ -41,47 +49,65 @@ def lane_and_curb(lines):
     found = [(math.degrees(th), d if th < math.pi / 2 else -d) for th, d, _, _ in lines]
     for want in (-0.14, -0.26):
         best = min(found, key=lambda f: abs(f[1] - want), default=None)
-        if best is None or abs(best[1] - want) >= 0.003 or min(best[0], 180 - best[0]) >= 1.0:
+        if (
+            best is None
+            or abs(best[1] - want) >= 0.003
+            or min(best[0], 180 - best[0]) >= 1.0
+        ):
             return False
     return True
 
 
 def test_contrast_finds_lines_any_colors():
     for name, (line, floor) in SCENES.items():
-        assert lane_and_curb(detect(render(POSE, line=np.array(line), floor=np.array(floor)))[1]), name
+        assert lane_and_curb(
+            detect(render(POSE, line=np.array(line), floor=np.array(floor)))[1]
+        ), name
 
 
 def test_color_mode_only_blue():
-    xp = ExtractParams(mode="color")
+    xp = ExtractParams(mode='color')
     assert lane_and_curb(detect(render(POSE), xp=xp)[1])
-    for line, floor in (SCENES["white+black"], SCENES["black+white"]):
-        assert detect(render(POSE, line=np.array(line), floor=np.array(floor)), xp=xp)[1] == []
+    for line, floor in (SCENES['white+black'], SCENES['black+white']):
+        assert (
+            detect(render(POSE, line=np.array(line), floor=np.array(floor)), xp=xp)[1]
+            == []
+        )
 
 
 def test_wide_blob_is_not_a_line(monkeypatch):
-    monkeypatch.setattr(test_line_slot, "LINES", [((0.345, -0.05), (0.455, -0.05))])  # 길이 110 + 폭 = 120 mm
+    monkeypatch.setattr(
+        test_line_slot, 'LINES', [((0.345, -0.05), (0.455, -0.05))]
+    )  # 길이 110 + 폭 = 120 mm
     _, lines, top = detect(render(POSE, width=0.110, line=np.array(BLACK)))
     assert lines == [] and not top.any()
 
 
 def test_fixed_polarity():
-    rgb = render(POSE, line=np.array(WHITE), floor=np.array(BLACK))                 # 검은 바닥 + 흰 선
-    assert lane_and_curb(detect(rgb, xp=ExtractParams(polarity="bright"))[1])
-    assert lane_and_curb(detect(rgb, xp=ExtractParams(polarity="both"))[1])
-    assert detect(rgb, xp=ExtractParams(polarity="dark"))[1] == []                  # 어두운 선만 찾으면 없음
+    rgb = render(POSE, line=np.array(WHITE), floor=np.array(BLACK))  # 검은 바닥 + 흰 선
+    assert lane_and_curb(detect(rgb, xp=ExtractParams(polarity='bright'))[1])
+    assert lane_and_curb(detect(rgb, xp=ExtractParams(polarity='both'))[1])
+    assert (
+        detect(rgb, xp=ExtractParams(polarity='dark'))[1] == []
+    )  # 어두운 선만 찾으면 없음
 
 
 def test_polarity_from_lines_not_floor_brightness():
-    for line, floor in ((245.0, 166.0), (25.0, 120.0)):                             # 실물 검은 판 반사, 그늘진 흰 판
+    for line, floor in (
+        (245.0, 166.0),
+        (25.0, 120.0),
+    ):  # 실물 검은 판 반사, 그늘진 흰 판
         rgb = render(POSE, line=np.full(3, line), floor=np.full(3, floor))
         assert lane_and_curb(detect(rgb)[1]), (line, floor)
 
 
 def test_low_contrast_line_above_floor_noise():
     rng = np.random.default_rng(0)
-    for line in (140.0, 110.0):                                                     # 바닥 110: 대비 30 선 / 선 없음
+    for line in (140.0, 110.0):  # 바닥 110: 대비 30 선 / 선 없음
         rgb = render(POSE, line=np.full(3, line), floor=np.full(3, 110.0))
-        rgb = np.clip(rgb + rng.normal(0.0, 2.0, rgb.shape[:2])[..., None], 0, 255).astype(np.uint8)
+        rgb = np.clip(
+            rgb + rng.normal(0.0, 2.0, rgb.shape[:2])[..., None], 0, 255
+        ).astype(np.uint8)
         lines = detect(rgb)[1]
         assert lane_and_curb(lines) if line > 110.0 else lines == [], line
 
@@ -102,24 +128,34 @@ def board_ys(lines, pose):
     c, s, ys = math.cos(pose[2]), math.sin(pose[2]), []
     for th, d, _, _ in lines:
         if abs(math.sin(th + pose[2])) < math.sin(math.radians(2)):
-            px, py = -math.sin(th) * d, math.cos(th) * d                            # 선 위 한 점 (로봇 좌표)
+            px, py = -math.sin(th) * d, math.cos(th) * d  # 선 위 한 점 (로봇 좌표)
             ys.append(pose[1] + s * px + c * py)
     return ys
 
 
 def test_polarity_with_bright_room_floor():
-    pose = (0.3, -0.05, -math.radians(45))                                          # 칸 쪽으로 돈 자세
-    rgb = off_board(render(pose, line=np.array(WHITE), floor=np.array(BLACK)), pose, -0.28)
+    pose = (0.3, -0.05, -math.radians(45))  # 칸 쪽으로 돈 자세
+    rgb = off_board(
+        render(pose, line=np.array(WHITE), floor=np.array(BLACK)), pose, -0.28
+    )
     ys = board_ys(detect(rgb)[1], pose)
-    for want in (-0.14, -0.26):                                                     # 흰 차선 쪽 선, 연석 선
+    for want in (-0.14, -0.26):  # 흰 차선 쪽 선, 연석 선
         assert min((abs(y - want) for y in ys), default=1.0) < 0.003, (want, ys)
 
 
 def test_board_edge_is_not_a_line():
     def edge_found(pose, xp):
-        rgb = off_board(render(pose, line=np.array(WHITE), floor=np.array(BLACK)), pose, -0.32)
+        rgb = off_board(
+            render(pose, line=np.array(WHITE), floor=np.array(BLACK)), pose, -0.32
+        )
         return any(abs(y + 0.32) < 0.010 for y in board_ys(detect(rgb, xp=xp)[1], pose))
+
     turned = (0.1, 0.0, -math.radians(10))
-    for pose in ((0.1, 0.0, 0.0), turned, (0.1, 0.0, -math.radians(20)), (0.1, -0.04, 0.0)):
+    for pose in (
+        (0.1, 0.0, 0.0),
+        turned,
+        (0.1, 0.0, -math.radians(20)),
+        (0.1, -0.04, 0.0),
+    ):
         assert not edge_found(pose, ExtractParams()), pose
-    assert edge_found(turned, ExtractParams(step=0))                                # 경계 응답을 안 버리면 잡힘
+    assert edge_found(turned, ExtractParams(step=0))  # 경계 응답을 안 버리면 잡힘

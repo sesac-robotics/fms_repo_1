@@ -10,27 +10,35 @@
 """
 
 # --- ROS 2 -------------------------------------------------------------------------
-import rclpy                                                                        # ROS 2 파이썬
-from rclpy.node import Node                                                         # 노드 기본 클래스
-from std_msgs.msg import String                                                     # 상태
-from visualization_msgs.msg import Marker                                           # 글자 마커
+import rclpy  # ROS 2 파이썬
+from rclpy.node import Node  # 노드 기본 클래스
+from std_msgs.msg import String  # 상태
+from visualization_msgs.msg import Marker  # 글자 마커
 
 
 def label(search, park, age):
     """Return the one-line state text shown above the robot."""
-    return f"search {search or '-'} | park {park or '-'} ({age:.1f} s)"
+    return f'search {search or "-"} | park {park or "-"} ({age:.1f} s)'
 
 
 class StateTextNode(Node):
-
     def __init__(self):
-        super().__init__("state_text")
-        self.p = {n: self.declare_parameter(n, v).value for n, v in (
-            ("frame", "base_footprint"), ("height", 0.20), ("size", 0.04))}
-        self.state, self.t_change = {"search": "", "park": ""}, self.now()          # 최신 상태, 바뀐 시각
-        self.pub = self.create_publisher(Marker, "slot_view/state_text", 10)
-        self.create_subscription(String, "slot_search/state", lambda m: self.on_state("search", m.data), 10)
-        self.create_subscription(String, "slot_parallel/state", lambda m: self.on_state("park", m.data), 10)
+        super().__init__('state_text')
+        self.p = {
+            n: self.declare_parameter(n, v).value
+            for n, v in (('frame', 'base_footprint'), ('height', 0.20), ('size', 0.04))
+        }
+        self.state, self.t_change = (
+            {'search': '', 'park': ''},
+            self.now(),
+        )  # 최신 상태, 바뀐 시각
+        self.pub = self.create_publisher(Marker, 'slot_view/state_text', 10)
+        self.create_subscription(
+            String, 'slot_search/state', lambda m: self.on_state('search', m.data), 10
+        )
+        self.create_subscription(
+            String, 'slot_parallel/state', lambda m: self.on_state('park', m.data), 10
+        )
         self.create_timer(0.5, self.publish)
 
     def now(self):
@@ -39,16 +47,25 @@ class StateTextNode(Node):
     def on_state(self, who, text):
         if text != self.state[who]:
             self.state[who], self.t_change = text, self.now()
-            self.get_logger().info(f"{who} {text}")
+            self.get_logger().info(f'{who} {text}')
         self.publish()
 
     def publish(self):
         m = Marker()
-        m.header.frame_id, m.header.stamp = self.p["frame"], self.get_clock().now().to_msg()
-        m.ns, m.id, m.type, m.action = "state", 0, Marker.TEXT_VIEW_FACING, Marker.ADD
-        m.pose.position.z, m.pose.orientation.w, m.scale.z = self.p["height"], 1.0, self.p["size"]
+        m.header.frame_id, m.header.stamp = (
+            self.p['frame'],
+            self.get_clock().now().to_msg(),
+        )
+        m.ns, m.id, m.type, m.action = 'state', 0, Marker.TEXT_VIEW_FACING, Marker.ADD
+        m.pose.position.z, m.pose.orientation.w, m.scale.z = (
+            self.p['height'],
+            1.0,
+            self.p['size'],
+        )
         m.color.r, m.color.g, m.color.b, m.color.a = 1.0, 1.0, 1.0, 1.0
-        m.text = label(self.state["search"], self.state["park"], self.now() - self.t_change)
+        m.text = label(
+            self.state['search'], self.state['park'], self.now() - self.t_change
+        )
         self.pub.publish(m)
 
 

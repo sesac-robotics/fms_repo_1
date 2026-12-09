@@ -13,55 +13,64 @@
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
-from dataclasses import dataclass                                                   # 줄 묶음
-import math                                                                         # 각도
-from pathlib import Path                                                            # 장면 파일 경로
+import math  # 각도
+from dataclasses import dataclass  # 줄 묶음
+from pathlib import Path  # 장면 파일 경로
 
 # --- 외부 라이브러리 ---------------------------------------------------------------
-import numpy as np                                                                  # 벡터
-import yaml                                                                         # 지도·장면 파일
+import numpy as np  # 벡터
+import yaml  # 지도·장면 파일
 
 
 @dataclass
 class Row:
-    name:  str                                                                      # 줄 이름 (PAR, N, M, P)
-    kind:  str                                                                      # parallel | perp
-    lane:  np.ndarray                                                               # 차선 쪽 선 양 끝 (2, 2)
-    curb:  np.ndarray                                                               # 반대쪽 선 양 끝 (2, 2)
-    divs:  list                                                                     # 나눔 선 양 끝 [(2, 2), ...]
-    slots: list                                                                     # 칸 이름 (진행 순서)
+    name: str  # 줄 이름 (PAR, N, M, P)
+    kind: str  # parallel | perp
+    lane: np.ndarray  # 차선 쪽 선 양 끝 (2, 2)
+    curb: np.ndarray  # 반대쪽 선 양 끝 (2, 2)
+    divs: list  # 나눔 선 양 끝 [(2, 2), ...]
+    slots: list  # 칸 이름 (진행 순서)
 
 
 @dataclass
 class Lot:
-    start: tuple                                                                    # 출발 자세 (x, y, yaw)
-    rows:  dict                                                                     # 줄 이름 -> Row
-    scene: str                                                                      # 장면 파일 이름 (지도 폴더 기준)
+    start: tuple  # 출발 자세 (x, y, yaw)
+    rows: dict  # 줄 이름 -> Row
+    scene: str  # 장면 파일 이름 (지도 폴더 기준)
 
 
 def ends(line):
     """Return the two end points (2, 2) of a scene line dict."""
-    return np.array([line["p0"], line["p1"]], float)
+    return np.array([line['p0'], line['p1']], float)
 
 
 def load_lot(path):
     """Read a lot map YAML (and the scene YAML it names) into a Lot."""
     path = Path(path)
     spec = yaml.safe_load(path.read_text())
-    scene = yaml.safe_load((path.parent / spec["scene"]).read_text())
-    lines = {ln["name"]: ln for ln in scene.get("lines", []) if "name" in ln}
-    s = scene.get("start", {})
-    start = (s.get("x", 0.0), s.get("y", 0.0), math.radians(s.get("yaw_deg", 0.0)))
-    if "entry" in spec:                                                             # 입구 화살표 = 출발 자세
-        p0, p1 = ends(lines[spec["entry"]])
+    scene = yaml.safe_load((path.parent / spec['scene']).read_text())
+    lines = {ln['name']: ln for ln in scene.get('lines', []) if 'name' in ln}
+    s = scene.get('start', {})
+    start = (s.get('x', 0.0), s.get('y', 0.0), math.radians(s.get('yaw_deg', 0.0)))
+    if 'entry' in spec:  # 입구 화살표 = 출발 자세
+        p0, p1 = ends(lines[spec['entry']])
         start = (float(p0[0]), float(p0[1]), math.atan2(p1[1] - p0[1], p1[0] - p0[0]))
     rows = {}
-    for name, r in spec["rows"].items():
-        divs = [ends(ln) for n, ln in lines.items() if n.startswith(r["dividers"])]
-        if len(divs) != len(r["slots"]) + 1:                                        # 칸 n 개 = 나눔 선 n + 1 개
-            raise ValueError(f"row {name}: {len(divs)} dividers for {len(r['slots'])} slots")
-        rows[name] = Row(name, r["kind"], ends(lines[r["lane"]]), ends(lines[r["curb"]]), divs, list(r["slots"]))
-    return Lot(start, rows, spec["scene"])
+    for name, r in spec['rows'].items():
+        divs = [ends(ln) for n, ln in lines.items() if n.startswith(r['dividers'])]
+        if len(divs) != len(r['slots']) + 1:  # 칸 n 개 = 나눔 선 n + 1 개
+            raise ValueError(
+                f'row {name}: {len(divs)} dividers for {len(r["slots"])} slots'
+            )
+        rows[name] = Row(
+            name,
+            r['kind'],
+            ends(lines[r['lane']]),
+            ends(lines[r['curb']]),
+            divs,
+            list(r['slots']),
+        )
+    return Lot(start, rows, spec['scene'])
 
 
 def travel(row, yaw):
@@ -73,14 +82,14 @@ def travel(row, yaw):
 
 def normal_to_curb(row, u):
     """Return the unit normal (2,) of the lane line that points from the lane line to the curb line."""
-    n = np.array([-u[1], u[0]])                                                     # 진행 왼쪽
+    n = np.array([-u[1], u[0]])  # 진행 왼쪽
     return n if n @ (row.curb.mean(0) - row.lane.mean(0)) > 0 else -n
 
 
 def side(row, u):
     """Return the slot side seen while driving along u: +1 right, -1 left (slot_search slot_side)."""
     n = normal_to_curb(row, u)
-    return 1 if u[0] * n[1] - u[1] * n[0] < 0 else -1                              # 외적 < 0 = 오른쪽
+    return 1 if u[0] * n[1] - u[1] * n[0] < 0 else -1  # 외적 < 0 = 오른쪽
 
 
 def stations(row, u):
@@ -91,7 +100,9 @@ def stations(row, u):
 def slot_size(row, u):
     """Return (length, width) of the row slots: mean divider spacing and lane-to-curb distance (line centers)."""
     s = stations(row, u)
-    return float(np.mean(np.diff(s))), float(normal_to_curb(row, u) @ (row.curb.mean(0) - row.lane.mean(0)))
+    return float(np.mean(np.diff(s))), float(
+        normal_to_curb(row, u) @ (row.curb.mean(0) - row.lane.mean(0))
+    )
 
 
 def search_start(row, yaw, offset, lead):

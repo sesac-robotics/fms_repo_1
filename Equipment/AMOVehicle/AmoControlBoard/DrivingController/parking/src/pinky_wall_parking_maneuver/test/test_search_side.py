@@ -7,19 +7,31 @@
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
-from types import SimpleNamespace                                                   # 가짜 탐색 상태
+from types import SimpleNamespace  # 가짜 탐색 상태
 
 # --- 이 패키지 ---------------------------------------------------------------------
-from pinky_wall_parking_maneuver.fusion_params import FusedSlot                     # 칸 후보
-from pinky_wall_parking_maneuver.search_core import SearchCore                      # 시험 대상
+from pinky_wall_parking_maneuver.fusion_params import FusedSlot  # 칸 후보
+from pinky_wall_parking_maneuver.search_core import SearchCore  # 시험 대상
 
-SRC = {"lane": "cam", "curb": "cam", "near": "cam", "far": "cam", "check": "cam+lidar"}
+SRC = {'lane': 'cam', 'curb': 'cam', 'near': 'cam', 'far': 'cam', 'check': 'cam+lidar'}
 
 
 def fake(side=1, k=6):
     """Return a stand-in for the search state with the attributes check() uses."""
-    return SimpleNamespace(p={"pick": 0, "need": "cam+lidar", "confirm_k": k, "confirm_tol": 0.005, "slot_side": side},
-                           hits=[], dbg_t=-1e9, log=[], last={}, cands=[])
+    return SimpleNamespace(
+        p={
+            'pick': 0,
+            'need': 'cam+lidar',
+            'confirm_k': k,
+            'confirm_tol': 0.005,
+            'slot_side': side,
+        },
+        hits=[],
+        dbg_t=-1e9,
+        log=[],
+        last={},
+        cands=[],
+    )
 
 
 def slot(y, side):
@@ -28,12 +40,19 @@ def slot(y, side):
 
 def test_wrong_side_never_confirms():
     core = fake()
-    done = [SearchCore.check(core, [slot(-0.081, -1)], 6, [], {"reason": "ok"}, 0.0) for _ in range(8)]
-    assert core.hits == [] and not any(done) and "wrong_side 1" in core.log[0]
+    done = [
+        SearchCore.check(core, [slot(-0.081, -1)], 6, [], {'reason': 'ok'}, 0.0)
+        for _ in range(8)
+    ]
+    assert core.hits == [] and not any(done) and 'wrong_side 1' in core.log[0]
 
 
 def test_right_side_kept_when_both_seen():
     core = fake()
-    done = [SearchCore.check(core, [slot(-0.081, -1), slot(-0.200, 1)], 6, [], {"reason": "ok"}, 0.0)
-            for _ in range(6)]
+    done = [
+        SearchCore.check(
+            core, [slot(-0.081, -1), slot(-0.200, 1)], 6, [], {'reason': 'ok'}, 0.0
+        )
+        for _ in range(6)
+    ]
     assert all(h.side == 1 for h in core.hits) and done == [False] * 5 + [True]

@@ -9,52 +9,74 @@
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
-import heapq                                                                        # 우선순위 큐
-import math                                                                         # 제곱근
+import heapq  # 우선순위 큐
+import math  # 제곱근
 
 # --- 외부 라이브러리 ---------------------------------------------------------------
-import numpy as np                                                                  # 격자 배열
+import numpy as np  # 격자 배열
 
 
 class GridHeuristic:
     """Obstacle-aware 2D distance to a goal point on a grid over bounds."""
 
     def __init__(self, obs, bounds, goal_xy, clear, res=0.02):
-        self.x0, self.y0, self.res = bounds[0], bounds[2], res                      # 격자 원점, 칸 크기
-        self.nx = int(math.ceil((bounds[1] - bounds[0]) / res)) + 1                 # x 칸 수
-        self.ny = int(math.ceil((bounds[3] - bounds[2]) / res)) + 1                 # y 칸 수
-        gx, gy = np.meshgrid(self.x0 + res * np.arange(self.nx), self.y0 + res * np.arange(self.ny), indexing="ij")
-        blocked = np.zeros((self.nx, self.ny), dtype=bool)                          # 막힌 칸
-        clear  -= res * math.sqrt(0.5)                                              # 칸 안 최대 오차만큼 줄임
+        self.x0, self.y0, self.res = bounds[0], bounds[2], res  # 격자 원점, 칸 크기
+        self.nx = int(math.ceil((bounds[1] - bounds[0]) / res)) + 1  # x 칸 수
+        self.ny = int(math.ceil((bounds[3] - bounds[2]) / res)) + 1  # y 칸 수
+        gx, gy = np.meshgrid(
+            self.x0 + res * np.arange(self.nx),
+            self.y0 + res * np.arange(self.ny),
+            indexing='ij',
+        )
+        blocked = np.zeros((self.nx, self.ny), dtype=bool)  # 막힌 칸
+        clear -= res * math.sqrt(0.5)  # 칸 안 최대 오차만큼 줄임
         for b in obs.boxes:
-            u, v = b.axes()                                                         # 상자 축
-            lx, ly = (gx - b.cx) * u[0] + (gy - b.cy) * u[1], (gx - b.cx) * v[0] + (gy - b.cy) * v[1]
-            blocked |= np.hypot(np.maximum(np.abs(lx) - b.hl, 0), np.maximum(np.abs(ly) - b.hw, 0)) <= clear
+            u, v = b.axes()  # 상자 축
+            lx, ly = (
+                (gx - b.cx) * u[0] + (gy - b.cy) * u[1],
+                (gx - b.cx) * v[0] + (gy - b.cy) * v[1],
+            )
+            blocked |= (
+                np.hypot(
+                    np.maximum(np.abs(lx) - b.hl, 0), np.maximum(np.abs(ly) - b.hw, 0)
+                )
+                <= clear
+            )
         for c, r in obs.circles:
             blocked |= np.hypot(gx - c[0], gy - c[1]) <= r + clear
         for q in obs.points:
             blocked |= np.hypot(gx - q[0], gy - q[1]) <= clear
-        self.dist = self.dijkstra(blocked, self.cell(goal_xy))                      # 목표까지 거리
+        self.dist = self.dijkstra(blocked, self.cell(goal_xy))  # 목표까지 거리
 
     def cell(self, xy):
         """Return the grid index of a point (clamped)."""
-        i = int(round((xy[0] - self.x0) / self.res))                                # x 칸
-        j = int(round((xy[1] - self.y0) / self.res))                                # y 칸
+        i = int(round((xy[0] - self.x0) / self.res))  # x 칸
+        j = int(round((xy[1] - self.y0) / self.res))  # y 칸
         return min(max(i, 0), self.nx - 1), min(max(j, 0), self.ny - 1)
 
     def dijkstra(self, blocked, start):
         """Return 8-connected distances (m) from start over free cells."""
-        dist = np.full((self.nx, self.ny), np.inf)                                  # 거리
+        dist = np.full((self.nx, self.ny), np.inf)  # 거리
         dist[start] = 0.0
-        heap = [(0.0, start)]                                                       # 큐
-        steps = [(di, dj, self.res * math.hypot(di, dj)) for di in (-1, 0, 1) for dj in (-1, 0, 1) if di or dj]
+        heap = [(0.0, start)]  # 큐
+        steps = [
+            (di, dj, self.res * math.hypot(di, dj))
+            for di in (-1, 0, 1)
+            for dj in (-1, 0, 1)
+            if di or dj
+        ]
         while heap:
             d, (i, j) = heapq.heappop(heap)
             if d > dist[i, j]:
                 continue
             for di, dj, c in steps:
-                a, b = i + di, j + dj                                               # 이웃 칸
-                if 0 <= a < self.nx and 0 <= b < self.ny and not blocked[a, b] and d + c < dist[a, b]:
+                a, b = i + di, j + dj  # 이웃 칸
+                if (
+                    0 <= a < self.nx
+                    and 0 <= b < self.ny
+                    and not blocked[a, b]
+                    and d + c < dist[a, b]
+                ):
                     dist[a, b] = d + c
                     heapq.heappush(heap, (d + c, (a, b)))
         return dist

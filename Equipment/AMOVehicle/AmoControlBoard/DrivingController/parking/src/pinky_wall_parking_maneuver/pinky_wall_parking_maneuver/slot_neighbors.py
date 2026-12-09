@@ -13,10 +13,10 @@
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
-import math                                                                         # 거리
+import math  # 거리
 
 # --- 이 패키지 ---------------------------------------------------------------------
-from pinky_wall_parking_maneuver.obstacles import Obb                               # 상자
+from pinky_wall_parking_maneuver.obstacles import Obb  # 상자
 
 
 def neighbor_boxes(occ, slot, sp, cell=0.01, min_cells=2, reach=None):
@@ -28,15 +28,30 @@ def neighbor_boxes(occ, slot, sp, cell=0.01, min_cells=2, reach=None):
     """
     reach, hw = (2.0 * sp.length + 0.05 if reach is None else reach), sp.width / 2
     pts = [slot.to_slot((x, y, 0.0))[:2] for x, y in occ]
-    pts = [(x, y) for x, y in pts if y >= -hw and math.hypot(x, y) <= reach]        # 연석 선 안쪽, 칸 둘레
-    count = {k: sum(abs(x - k * sp.length) <= sp.length / 2 and y <= hw for x, y in pts) for k in (-2, -1, 1, 2)}
-    full = [k for k, n in count.items() if n >= min_cells]                          # 찬 칸 (우리 칸 기준 몇 칸 옆)
-    boxes = [Obb(*slot.to_world((k * sp.length, 0.0, 0.0)), sp.length / 2, hw) for k in full]
-    loose = [(x, y) for x, y in pts
-             if not any(abs(x - k * sp.length) <= sp.length / 2 and y <= hw for k in full)]
+    pts = [
+        (x, y) for x, y in pts if y >= -hw and math.hypot(x, y) <= reach
+    ]  # 연석 선 안쪽, 칸 둘레
+    count = {
+        k: sum(abs(x - k * sp.length) <= sp.length / 2 and y <= hw for x, y in pts)
+        for k in (-2, -1, 1, 2)
+    }
+    full = [
+        k for k, n in count.items() if n >= min_cells
+    ]  # 찬 칸 (우리 칸 기준 몇 칸 옆)
+    boxes = [
+        Obb(*slot.to_world((k * sp.length, 0.0, 0.0)), sp.length / 2, hw) for k in full
+    ]
+    loose = [
+        (x, y)
+        for x, y in pts
+        if not any(abs(x - k * sp.length) <= sp.length / 2 and y <= hw for k in full)
+    ]
     boxes += [Obb(*slot.to_world((x, y, 0.0)), cell / 2, cell / 2) for x, y in loose]
     notes = []
     for k in (-1, 1):
-        ex, ey, _ = slot.to_world((k * sp.length, 0.0, 0.0))                        # 이웃 칸 중심
-        notes.append(f"slot ({ex:.3f}, {ey:.3f}): " + (f"occupied ({count[k]} cells)" if k in full else "empty"))
-    return boxes, notes + [f"{len(loose)} loose cells"]
+        ex, ey, _ = slot.to_world((k * sp.length, 0.0, 0.0))  # 이웃 칸 중심
+        notes.append(
+            f'slot ({ex:.3f}, {ey:.3f}): '
+            + (f'occupied ({count[k]} cells)' if k in full else 'empty')
+        )
+    return boxes, notes + [f'{len(loose)} loose cells']

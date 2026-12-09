@@ -9,21 +9,25 @@
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
-import json                                                                         # 다시 읽기
+import json  # 다시 읽기
 
 # --- 외부 라이브러리 ---------------------------------------------------------------
-import numpy as np                                                                  # numpy 값
+import numpy as np  # numpy 값
 
 # --- 이 패키지 ---------------------------------------------------------------------
-from pinky_wall_parking_maneuver.fusion_params import FusedSlot                     # 칸 후보
-from pinky_wall_parking_maneuver.fusion_params import FusionParams                  # 칸 규격
-from pinky_wall_parking_maneuver.search_record import record                        # 시험 대상
-from pinky_wall_parking_maneuver.search_record import to_json                       # 시험 대상
-from pinky_wall_parking_maneuver.search_record import VERSION                       # 형식 번호
+from pinky_wall_parking_maneuver.fusion_params import (
+    FusedSlot,  # 칸 후보
+    FusionParams,  # 칸 규격
+)
+from pinky_wall_parking_maneuver.search_record import (
+    VERSION,  # 형식 번호
+    record,  # 시험 대상
+    to_json,  # 시험 대상
+)
 
-SRC = {"lane": "cam", "curb": "cam", "near": "std", "far": "cam", "check": "cam+lidar"}
-LANE = (0.0, -0.14, 0.1, 0.6)                                                       # y = -0.14, x 0.1 ~ 0.6
-CURB = (0.0, -0.29, 0.1, 0.6)                                                       # 연석 선
+SRC = {'lane': 'cam', 'curb': 'cam', 'near': 'std', 'far': 'cam', 'check': 'cam+lidar'}
+LANE = (0.0, -0.14, 0.1, 0.6)  # y = -0.14, x 0.1 ~ 0.6
+CURB = (0.0, -0.29, 0.1, 0.6)  # 연석 선
 
 
 def slot(x):
@@ -32,32 +36,82 @@ def slot(x):
 
 def roundtrip(rec):
     text = to_json(rec)
-    assert "\n" not in text                                                         # 한 줄
+    assert '\n' not in text  # 한 줄
     return json.loads(text)
 
 
 def test_record_roundtrip_and_best_index():
     a, b = slot(0.4), slot(0.7)
-    rec = roundtrip(record(12.5, "image", "CRUISE", (0.2, -0.003, np.float64(0.01)), (0.03, -0.02), img=12.4,
-                           lines=[LANE, CURB], cands=[a, b], wrong_side=1, best=b, hits=3, spread=0.0042,
-                           diag={"reason": "ok", "cands": 2}, cars=[(0.1, -0.2), (0.95, -0.21)], occ=40,
-                           fp=FusionParams()))
-    assert rec["v"] == VERSION and rec["event"] == "image" and rec["phase"] == "CRUISE"
-    assert rec["best"] == 1 and rec["hits"] == 3 and rec["spread"] == 0.0042 and rec["wrong_side"] == 1
-    assert rec["cands"][1] == {"cx": 0.7, "cy": -0.215, "yaw": 0.0, "length": 0.23, "width": 0.125, "side": 1,
-                               "src": SRC}
-    assert rec["lane"] == [[0.1, -0.14], [0.6, -0.14]]                              # 가까운 차선 쪽 선 (연석 아님)
-    assert rec["cars"] == [[0.1, -0.2], [0.95, -0.21]] and rec["occ"] == 40 and rec["pose"][2] == 0.01
-    assert rec["diag"] == {"reason": "ok", "cands": "2"} and len(rec["lines"]) == 2
+    rec = roundtrip(
+        record(
+            12.5,
+            'image',
+            'CRUISE',
+            (0.2, -0.003, np.float64(0.01)),
+            (0.03, -0.02),
+            img=12.4,
+            lines=[LANE, CURB],
+            cands=[a, b],
+            wrong_side=1,
+            best=b,
+            hits=3,
+            spread=0.0042,
+            diag={'reason': 'ok', 'cands': 2},
+            cars=[(0.1, -0.2), (0.95, -0.21)],
+            occ=40,
+            fp=FusionParams(),
+        )
+    )
+    assert rec['v'] == VERSION and rec['event'] == 'image' and rec['phase'] == 'CRUISE'
+    assert (
+        rec['best'] == 1
+        and rec['hits'] == 3
+        and rec['spread'] == 0.0042
+        and rec['wrong_side'] == 1
+    )
+    assert rec['cands'][1] == {
+        'cx': 0.7,
+        'cy': -0.215,
+        'yaw': 0.0,
+        'length': 0.23,
+        'width': 0.125,
+        'side': 1,
+        'src': SRC,
+    }
+    assert rec['lane'] == [[0.1, -0.14], [0.6, -0.14]]  # 가까운 차선 쪽 선 (연석 아님)
+    assert (
+        rec['cars'] == [[0.1, -0.2], [0.95, -0.21]]
+        and rec['occ'] == 40
+        and rec['pose'][2] == 0.01
+    )
+    assert rec['diag'] == {'reason': 'ok', 'cands': '2'} and len(rec['lines']) == 2
 
 
 def test_record_without_choice_or_lines():
-    rec = roundtrip(record(1.0, "CRUISE", "CRUISE", (0.0, 0.0, 0.0), fp=FusionParams()))
-    assert rec["best"] is None and rec["lane"] is None and rec["cands"] == [] and rec["goal"] is None
+    rec = roundtrip(record(1.0, 'CRUISE', 'CRUISE', (0.0, 0.0, 0.0), fp=FusionParams()))
+    assert (
+        rec['best'] is None
+        and rec['lane'] is None
+        and rec['cands'] == []
+        and rec['goal'] is None
+    )
 
 
 def test_non_finite_becomes_null_and_goal_kept():
-    goal = {"start": [0.909, -0.199], "length": 0.23}
-    rec = roundtrip(record(2.0, "DONE", "DONE", (0.5, float("nan"), float("inf")), goal=goal, end=None,
-                           spread=np.float32(0.003)))
-    assert rec["pose"] == [0.5, None, None] and rec["goal"] == goal and abs(rec["spread"] - 0.003) < 1e-6
+    goal = {'start': [0.909, -0.199], 'length': 0.23}
+    rec = roundtrip(
+        record(
+            2.0,
+            'DONE',
+            'DONE',
+            (0.5, float('nan'), float('inf')),
+            goal=goal,
+            end=None,
+            spread=np.float32(0.003),
+        )
+    )
+    assert (
+        rec['pose'] == [0.5, None, None]
+        and rec['goal'] == goal
+        and abs(rec['spread'] - 0.003) < 1e-6
+    )

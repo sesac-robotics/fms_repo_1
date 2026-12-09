@@ -15,16 +15,16 @@
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
-import json                                                                         # 문자열로
-import math                                                                         # 유한 값 확인
+import json  # 문자열로
+import math  # 유한 값 확인
 
 # --- 외부 라이브러리 ---------------------------------------------------------------
-import numpy as np                                                                  # 선 끝
+import numpy as np  # 선 끝
 
 # --- 이 패키지 ---------------------------------------------------------------------
-from pinky_wall_parking_maneuver.lane_frame import frame                            # 차선 쪽 선
+from pinky_wall_parking_maneuver.lane_frame import frame  # 차선 쪽 선
 
-VERSION = 1                                                                         # 형식 바꾸면 올림
+VERSION = 1  # 형식 바꾸면 올림
 
 
 def rnd(v, k=4):
@@ -37,37 +37,77 @@ def rnd(v, k=4):
 
 def slot_dict(c):
     """Return a FusedSlot as a plain dict."""
-    return {"cx": rnd(c.cx), "cy": rnd(c.cy), "yaw": rnd(c.yaw), "length": rnd(c.length), "width": rnd(c.width),
-            "side": int(c.side), "src": {k: str(v) for k, v in c.src.items()}}
+    return {
+        'cx': rnd(c.cx),
+        'cy': rnd(c.cy),
+        'yaw': rnd(c.yaw),
+        'length': rnd(c.length),
+        'width': rnd(c.width),
+        'side': int(c.side),
+        'src': {k: str(v) for k, v in c.src.items()},
+    }
 
 
 def lane_ends(lines, pose, fp):
     """Return the two ends [[x, y], [x, y]] of the lane-side line near pose, or None."""
-    fr = frame(lines, pose, fp)                                                     # 선이 없어도 지킨 차선 (LaneRef)
+    fr = frame(lines, pose, fp)  # 선이 없어도 지킨 차선 (LaneRef)
     if fr is None:
         return None
     e, n, t0, (s0, s1) = fr
     return [[rnd(v) for v in e * s + n * t0] for s in (s0, s1)]
 
 
-def record(t, event, phase, pose, cmd=(0.0, 0.0), img=None, lines=(), cands=(), wrong_side=0, best=None,
-           hits=0, spread=None, diag=None, cars=(), occ=0, fp=None, end=None, goal=None):
+def record(
+    t,
+    event,
+    phase,
+    pose,
+    cmd=(0.0, 0.0),
+    img=None,
+    lines=(),
+    cands=(),
+    wrong_side=0,
+    best=None,
+    hits=0,
+    spread=None,
+    diag=None,
+    cars=(),
+    occ=0,
+    fp=None,
+    end=None,
+    goal=None,
+):
     """Build one JSON-ready search record; best is the chosen FusedSlot (or None), found by identity in cands."""
     cands = list(cands)
     idx = next((i for i, c in enumerate(cands) if c is best), None)
     return {
-        "v": VERSION, "t": rnd(t, 3), "img": rnd(img, 3), "event": event, "phase": phase,
-        "pose": [rnd(v) for v in pose], "cmd": [rnd(v) for v in cmd],
-        "lines": [[rnd(v) for v in ln] for ln in lines],
-        "lane": lane_ends(lines, pose, fp) if fp is not None else None,
-        "cars": [[rnd(v) for v in c[:2]] for c in cars], "occ": int(occ),
-        "cands": [slot_dict(c) for c in cands], "wrong_side": int(wrong_side),
-        "best": idx,
-        "hits": int(hits), "spread": rnd(spread), "diag": {k: str(v) for k, v in (diag or {}).items()},
-        "end": end, "goal": goal,
+        'v': VERSION,
+        't': rnd(t, 3),
+        'img': rnd(img, 3),
+        'event': event,
+        'phase': phase,
+        'pose': [rnd(v) for v in pose],
+        'cmd': [rnd(v) for v in cmd],
+        'lines': [[rnd(v) for v in ln] for ln in lines],
+        'lane': lane_ends(lines, pose, fp) if fp is not None else None,
+        'cars': [[rnd(v) for v in c[:2]] for c in cars],
+        'occ': int(occ),
+        'cands': [slot_dict(c) for c in cands],
+        'wrong_side': int(wrong_side),
+        'best': idx,
+        'hits': int(hits),
+        'spread': rnd(spread),
+        'diag': {k: str(v) for k, v in (diag or {}).items()},
+        'end': end,
+        'goal': goal,
     }
 
 
 def to_json(rec):
     """Return rec as a compact JSON string (one line)."""
-    return json.dumps(rec, separators=(",", ":"), ensure_ascii=False, default=lambda o: np.asarray(o).tolist())
+    return json.dumps(
+        rec,
+        separators=(',', ':'),
+        ensure_ascii=False,
+        default=lambda o: np.asarray(o).tolist(),
+    )

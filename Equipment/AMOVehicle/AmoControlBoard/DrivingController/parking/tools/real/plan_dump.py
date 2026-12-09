@@ -8,19 +8,21 @@
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
-import glob                                                                         # mcap 파일 찾기
-import json                                                                         # 출력
-import os                                                                           # 경로
-import sys                                                                          # 인자, 같은 폴더 도구 경로
+import glob  # mcap 파일 찾기
+import json  # 출력
+import os  # 경로
+import sys  # 인자, 같은 폴더 도구 경로
 
 # --- 외부 라이브러리 ---------------------------------------------------------------
-import numpy as np                                                                  # 배열
+import numpy as np  # 배열
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from bag_decode import dec_pose_array                                               # noqa: E402  이웃 차 목록
-from bag_decode import load                                                         # noqa: E402  bag 읽기
-from bag_decode import odom_at                                                      # noqa: E402  시각 t 의 odom
-from bag_read import read_mcap                                                      # noqa: E402  goal_cars 읽기
+from bag_decode import (  # noqa: E402
+    dec_pose_array,  # noqa: E402  이웃 차 목록
+    load,  # noqa: E402  bag 읽기
+    odom_at,  # noqa: E402  시각 t 의 odom
+)
+from bag_read import read_mcap  # noqa: E402  goal_cars 읽기
 
 
 def r3(v):
@@ -28,24 +30,31 @@ def r3(v):
 
 
 def main():
-    bag = os.path.expanduser(sys.argv[1]).rstrip("/")
+    bag = os.path.expanduser(sys.argv[1]).rstrip('/')
     ev, _ = load(bag)
-    if not ev["goal"]:
-        raise SystemExit("goal 없음: 탐색이 칸을 넘기지 않은 bag")
-    od = np.array(ev["odom"])
+    if not ev['goal']:
+        raise SystemExit('goal 없음: 탐색이 칸을 넘기지 않은 bag')
+    od = np.array(ev['odom'])
     od[:, 3] = np.unwrap(od[:, 3])
-    t, goal = ev["goal"][-1]
-    cars = [dec_pose_array(d)[1] for f in sorted(glob.glob(os.path.join(bag, "*.mcap")))
-            for _, _, d in read_mcap(f, {"/slot_parallel/goal_cars"})]
-    out = {"bag": os.path.basename(bag), "goal": r3(goal),
-           "size": r3(ev["size"][-1][1][:2]) if ev["size"] else None,
-           "pose_at_goal": r3(odom_at(od, t)), "pose_1s_later": r3(odom_at(od, t + 1.0)),
-           "cars": [r3(c) for c in (cars[-1] if cars else [])],
-           "occ": [r3(c) for c in (ev["occ"][-1][1] if ev["occ"] else [])],
-           "search": [(round(ts - t, 1), s) for ts, s in ev["search"]],
-           "park": [(round(ts - t, 1), s) for ts, s in ev["park"]]}
-    print(json.dumps(out, separators=(",", ":")))
+    t, goal = ev['goal'][-1]
+    cars = [
+        dec_pose_array(d)[1]
+        for f in sorted(glob.glob(os.path.join(bag, '*.mcap')))
+        for _, _, d in read_mcap(f, {'/slot_parallel/goal_cars'})
+    ]
+    out = {
+        'bag': os.path.basename(bag),
+        'goal': r3(goal),
+        'size': r3(ev['size'][-1][1][:2]) if ev['size'] else None,
+        'pose_at_goal': r3(odom_at(od, t)),
+        'pose_1s_later': r3(odom_at(od, t + 1.0)),
+        'cars': [r3(c) for c in (cars[-1] if cars else [])],
+        'occ': [r3(c) for c in (ev['occ'][-1][1] if ev['occ'] else [])],
+        'search': [(round(ts - t, 1), s) for ts, s in ev['search']],
+        'park': [(round(ts - t, 1), s) for ts, s in ev['park']],
+    }
+    print(json.dumps(out, separators=(',', ':')))
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()

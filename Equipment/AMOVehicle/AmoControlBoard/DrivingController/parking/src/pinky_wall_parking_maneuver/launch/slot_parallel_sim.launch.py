@@ -46,91 +46,216 @@
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
-import math                                                                         # 출발 방향 회전
-import os                                                                           # 경로 결합
+import math  # 출발 방향 회전
+import os  # 경로 결합
 
 # --- ROS 2 launch ------------------------------------------------------------------
-from ament_index_python.packages import get_package_share_directory                 # 패키지 설치 경로
-from launch import LaunchDescription                                                # 실행 구성
-from launch.actions import DeclareLaunchArgument                                    # 인자
-from launch.actions import IncludeLaunchDescription                                 # 다른 launch 포함
-from launch.actions import OpaqueFunction                                           # 인자 값으로 구성
-from launch.launch_description_sources import PythonLaunchDescriptionSource         # .launch.py 읽기
-from launch.substitutions import LaunchConfiguration                                # 인자 값 읽기
-from launch_ros.actions import Node                                                 # 노드 실행
+from ament_index_python.packages import get_package_share_directory  # 패키지 설치 경로
+from launch import LaunchDescription  # 실행 구성
+from launch.actions import (
+    DeclareLaunchArgument,  # 인자
+    IncludeLaunchDescription,  # 다른 launch 포함
+    OpaqueFunction,  # 인자 값으로 구성
+)
+from launch.launch_description_sources import (
+    PythonLaunchDescriptionSource,  # .launch.py 읽기
+)
+from launch.substitutions import LaunchConfiguration  # 인자 값 읽기
+from launch_ros.actions import Node  # 노드 실행
 
-SIM_ARGS  = [("use_gpu", "true"), ("viewer", "true"), ("camera", "false"),
-             ("physics_config", ""), ("lidar_model", "ideal"),                      # 시뮬로 넘기는 인자
-             ("drive_model", "ideal"), ("parked", ""), ("rtf", "1.0")]
-LIDARS    = {"ideal": ("/scan", 0.0, False),                                        # 시뮬 모델 -> (스캔, yaw, 근거리)
-             "real_c1": ("/scan_real", -2.2, True)}                                 # 짝을 launch 에서 고정
-DRIVES    = {"ideal": "cmd_vel", "real_pinky1": "/cmd_vel_cmd"}                     # 시뮬 모델 -> 노드 명령 토픽
-NODE_ARGS = [("scene", "scene_line_parallel.yaml"), ("slot_length", "0.170"), ("slot_width", "0.120"),
-             ("style", "multi"), ("entry_gear", "-1"), ("slot_x", "0.600"), ("slot_y", "-0.200"),
-             ("start_y", ""), ("start_yaw", ""), ("keep_lines", "false"), ("tol_x", ""), ("eval", "false"),
-             ("search", "false"), ("line_margin", ""), ("compressed", "false"),
-             ("pick", "0"), ("max_dist", ""), ("cruise_v", ""), ("start_x", ""),
-             ("size_free", "false"), ("slot_yaw", "")]                              # 노드 / 장면 인자
+SIM_ARGS = [
+    ('use_gpu', 'true'),
+    ('viewer', 'true'),
+    ('camera', 'false'),
+    ('physics_config', ''),
+    ('lidar_model', 'ideal'),  # 시뮬로 넘기는 인자
+    ('drive_model', 'ideal'),
+    ('parked', ''),
+    ('rtf', '1.0'),
+]
+LIDARS = {
+    'ideal': ('/scan', 0.0, False),  # 시뮬 모델 -> (스캔, yaw, 근거리)
+    'real_c1': ('/scan_real', -2.2, True),
+}  # 짝을 launch 에서 고정
+DRIVES = {
+    'ideal': 'cmd_vel',
+    'real_pinky1': '/cmd_vel_cmd',
+}  # 시뮬 모델 -> 노드 명령 토픽
+NODE_ARGS = [
+    ('scene', 'scene_line_parallel.yaml'),
+    ('slot_length', '0.170'),
+    ('slot_width', '0.120'),
+    ('style', 'multi'),
+    ('entry_gear', '-1'),
+    ('slot_x', '0.600'),
+    ('slot_y', '-0.200'),
+    ('start_y', ''),
+    ('start_yaw', ''),
+    ('keep_lines', 'false'),
+    ('tol_x', ''),
+    ('eval', 'false'),
+    ('search', 'false'),
+    ('line_margin', ''),
+    ('compressed', 'false'),
+    ('pick', '0'),
+    ('max_dist', ''),
+    ('cruise_v', ''),
+    ('start_x', ''),
+    ('size_free', 'false'),
+    ('slot_yaw', ''),
+]  # 노드 / 장면 인자
 
 
 def setup(context):
-    arg = {n: LaunchConfiguration(n).perform(context) for n, _ in NODE_ARGS}        # 인자 값
-    sim_share = get_package_share_directory("pinky_wall_parking_sim")
-    lidar     = LaunchConfiguration("lidar_model").perform(context)
-    if lidar not in LIDARS:                                                         # 오타를 launch 시작 때 알림
-        raise ValueError(f"lidar_model must be one of {sorted(LIDARS)}: {lidar}")
+    arg = {n: LaunchConfiguration(n).perform(context) for n, _ in NODE_ARGS}  # 인자 값
+    sim_share = get_package_share_directory('pinky_wall_parking_sim')
+    lidar = LaunchConfiguration('lidar_model').perform(context)
+    if lidar not in LIDARS:  # 오타를 launch 시작 때 알림
+        raise ValueError(f'lidar_model must be one of {sorted(LIDARS)}: {lidar}')
     scan, yaw_off, near = LIDARS[lidar]
-    drive     = LaunchConfiguration("drive_model").perform(context)
+    drive = LaunchConfiguration('drive_model').perform(context)
     if drive not in DRIVES:
-        raise ValueError(f"drive_model must be one of {sorted(DRIVES)}: {drive}")
-    remaps    = [("scan", scan), ("cmd_vel", DRIVES[drive])]                        # 스캔, 속도 명령 토픽
-    dx, dy    = float(arg["start_x"] or 0.0), float(arg["start_y"] or 0.0)          # 출발 위치 (장면 좌표)
-    yaw       = math.radians(float(arg["start_yaw"] or 0.0))                        # 출발 방향 (장면 좌표)
-    c, s      = math.cos(yaw), math.sin(yaw)
+        raise ValueError(f'drive_model must be one of {sorted(DRIVES)}: {drive}')
+    remaps = [('scan', scan), ('cmd_vel', DRIVES[drive])]  # 스캔, 속도 명령 토픽
+    dx, dy = (
+        float(arg['start_x'] or 0.0),
+        float(arg['start_y'] or 0.0),
+    )  # 출발 위치 (장면 좌표)
+    yaw = math.radians(float(arg['start_yaw'] or 0.0))  # 출발 방향 (장면 좌표)
+    c, s = math.cos(yaw), math.sin(yaw)
 
-    def to_start(x, y):                                                             # 장면 좌표 -> 출발 (odom) 기준
+    def to_start(x, y):  # 장면 좌표 -> 출발 (odom) 기준
         return c * (x - dx) + s * (y - dy), -s * (x - dx) + c * (y - dy)
-    sx, sy    = to_start(float(arg["slot_x"]), float(arg["slot_y"]))
-    sim_args  = {"scene": os.path.join(sim_share, "config", arg["scene"]), "start_x": arg["start_x"],
-                 "start_y": arg["start_y"], "start_yaw": arg["start_yaw"],
-                 **{n: LaunchConfiguration(n) for n, _ in SIM_ARGS}}
-    search    = arg["search"].lower() == "true"
-    if search:                                                                      # 칸 찾기 = 카메라 필요
-        cfg = LaunchConfiguration("physics_config").perform(context)
-        sim_args.update(camera="true", physics_config=cfg or "mujoco_real_camera.yaml")
-    slot_yaw  = float(arg["slot_yaw"] or 0.0)                                       # 칸 방향 (장면 좌표 deg)
-    params    = {"use_sim_time": True, "slot_x": sx, "slot_y": sy,
-                 "slot_yaw_deg": slot_yaw - math.degrees(yaw), "slot_side": 1, "length": float(arg["slot_length"]),
-                 "style": arg["style"], "entry_gear": int(arg["entry_gear"]),
-                 "keep_lines": arg["keep_lines"].lower() == "true",
-                 "laser_yaw_offset_deg": yaw_off, "near_correction": near,
-                 **({"tol_x": float(arg["tol_x"])} if arg["tol_x"] else {}),
-                 **({"line_margin": float(arg["line_margin"])} if arg["line_margin"] else {})}  # 비우면 SlotParams 기본
-    ev = [Node(package="pinky_wall_parking_maneuver", executable="slot_parallel_eval", name="slot_parallel_eval",
-               output="screen", parameters=[params])] if arg["eval"].lower() == "true" else []
-    jpeg = search and arg["compressed"].lower() == "true"                           # 압축 영상으로 탐색
-    ev += [Node(package="pinky_wall_parking_maneuver", executable="slot_search_node", name="slot_search",
-                output="screen", remappings=remaps,
-                parameters=[{"use_sim_time": True, "slot_side": 1, "laser_yaw_offset_deg": yaw_off,
-                             "near_correction": near, "compressed": jpeg,
-                             "image_topic": "camera/image_raw/compressed" if jpeg else "camera/image_raw",
-                             "slot_length": float(arg["slot_length"]), "slot_width": float(arg["slot_width"]),
-                             "pick": int(arg["pick"]),
-                             "size_free": arg["size_free"].lower() == "true",
-                             **({"max_dist": float(arg["max_dist"])} if arg["max_dist"] else {}),
-                             **({"cruise_v": float(arg["cruise_v"])} if arg["cruise_v"] else {})}])] if search else []
-    ev += [Node(package="image_transport", executable="republish", name="camera_compress",
-                parameters=[{"in_transport": "raw", "out_transport": "compressed", "use_sim_time": True}],
-                remappings=[("in", "camera/image_raw"),
-                            ("out/compressed", "camera/image_raw/compressed")])] if jpeg else []
-    return [*ev, IncludeLaunchDescription(PythonLaunchDescriptionSource(
-                os.path.join(sim_share, "launch", "scene_sim.launch.py")), launch_arguments=sim_args.items()),
-            Node(package="pinky_wall_parking_maneuver", executable="slot_parallel_node", name="slot_parallel",
-                 output="screen", parameters=[params], remappings=remaps)]
+
+    sx, sy = to_start(float(arg['slot_x']), float(arg['slot_y']))
+    sim_args = {
+        'scene': os.path.join(sim_share, 'config', arg['scene']),
+        'start_x': arg['start_x'],
+        'start_y': arg['start_y'],
+        'start_yaw': arg['start_yaw'],
+        **{n: LaunchConfiguration(n) for n, _ in SIM_ARGS},
+    }
+    search = arg['search'].lower() == 'true'
+    if search:  # 칸 찾기 = 카메라 필요
+        cfg = LaunchConfiguration('physics_config').perform(context)
+        sim_args.update(camera='true', physics_config=cfg or 'mujoco_real_camera.yaml')
+    slot_yaw = float(arg['slot_yaw'] or 0.0)  # 칸 방향 (장면 좌표 deg)
+    params = {
+        'use_sim_time': True,
+        'slot_x': sx,
+        'slot_y': sy,
+        'slot_yaw_deg': slot_yaw - math.degrees(yaw),
+        'slot_side': 1,
+        'length': float(arg['slot_length']),
+        'style': arg['style'],
+        'entry_gear': int(arg['entry_gear']),
+        'keep_lines': arg['keep_lines'].lower() == 'true',
+        'laser_yaw_offset_deg': yaw_off,
+        'near_correction': near,
+        **({'tol_x': float(arg['tol_x'])} if arg['tol_x'] else {}),
+        **({'line_margin': float(arg['line_margin'])} if arg['line_margin'] else {}),
+    }  # 비우면 SlotParams 기본
+    ev = (
+        [
+            Node(
+                package='pinky_wall_parking_maneuver',
+                executable='slot_parallel_eval',
+                name='slot_parallel_eval',
+                output='screen',
+                parameters=[params],
+            )
+        ]
+        if arg['eval'].lower() == 'true'
+        else []
+    )
+    jpeg = search and arg['compressed'].lower() == 'true'  # 압축 영상으로 탐색
+    ev += (
+        [
+            Node(
+                package='pinky_wall_parking_maneuver',
+                executable='slot_search_node',
+                name='slot_search',
+                output='screen',
+                remappings=remaps,
+                parameters=[
+                    {
+                        'use_sim_time': True,
+                        'slot_side': 1,
+                        'laser_yaw_offset_deg': yaw_off,
+                        'near_correction': near,
+                        'compressed': jpeg,
+                        'image_topic': 'camera/image_raw/compressed'
+                        if jpeg
+                        else 'camera/image_raw',
+                        'slot_length': float(arg['slot_length']),
+                        'slot_width': float(arg['slot_width']),
+                        'pick': int(arg['pick']),
+                        'size_free': arg['size_free'].lower() == 'true',
+                        **(
+                            {'max_dist': float(arg['max_dist'])}
+                            if arg['max_dist']
+                            else {}
+                        ),
+                        **(
+                            {'cruise_v': float(arg['cruise_v'])}
+                            if arg['cruise_v']
+                            else {}
+                        ),
+                    }
+                ],
+            )
+        ]
+        if search
+        else []
+    )
+    ev += (
+        [
+            Node(
+                package='image_transport',
+                executable='republish',
+                name='camera_compress',
+                parameters=[
+                    {
+                        'in_transport': 'raw',
+                        'out_transport': 'compressed',
+                        'use_sim_time': True,
+                    }
+                ],
+                remappings=[
+                    ('in', 'camera/image_raw'),
+                    ('out/compressed', 'camera/image_raw/compressed'),
+                ],
+            )
+        ]
+        if jpeg
+        else []
+    )
+    return [
+        *ev,
+        IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(
+                os.path.join(sim_share, 'launch', 'scene_sim.launch.py')
+            ),
+            launch_arguments=sim_args.items(),
+        ),
+        Node(
+            package='pinky_wall_parking_maneuver',
+            executable='slot_parallel_node',
+            name='slot_parallel',
+            output='screen',
+            parameters=[params],
+            remappings=remaps,
+        ),
+    ]
 
 
 def generate_launch_description():
-    return LaunchDescription([
-        *[DeclareLaunchArgument(name, default_value=value) for name, value in SIM_ARGS + NODE_ARGS],
-        OpaqueFunction(function=setup),
-    ])
+    return LaunchDescription(
+        [
+            *[
+                DeclareLaunchArgument(name, default_value=value)
+                for name, value in SIM_ARGS + NODE_ARGS
+            ],
+            OpaqueFunction(function=setup),
+        ]
+    )

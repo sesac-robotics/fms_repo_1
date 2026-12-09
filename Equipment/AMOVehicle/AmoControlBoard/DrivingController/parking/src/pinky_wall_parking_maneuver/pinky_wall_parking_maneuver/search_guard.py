@@ -15,10 +15,10 @@
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
-import math                                                                         # 각도
+import math  # 각도
 
 # --- 외부 라이브러리 ---------------------------------------------------------------
-import numpy as np                                                                  # 벡터
+import numpy as np  # 벡터
 
 
 def guard_hit(pts, pose, op, side, gap=0.03, min_pts=2, side_gap=None):
@@ -31,18 +31,26 @@ def guard_hit(pts, pose, op, side, gap=0.03, min_pts=2, side_gap=None):
         return None
     c, s = math.cos(pose[2]), math.sin(pose[2])
     d = pts - np.asarray(pose[:2], float)
-    x, y = d @ [c, s], d @ [-s, c]                                                  # 로봇 좌표 (앞, 왼쪽)
+    x, y = d @ [c, s], d @ [-s, c]  # 로봇 좌표 (앞, 왼쪽)
     rear, front, half = op.body_x[0], op.body_x[1], op.body_w
-    wide = gap if side_gap is None else side_gap                                    # 옆으로 보는 거리
-    ahead = (x > front) & (x <= front + gap) & (np.abs(y) <= half + wide)            # 앞 끝 바로 앞
-    lat = -side * y                                                                 # 칸 쪽으로 (+)
-    flank = (lat > half) & (lat <= half + wide) & (x >= rear) & (x <= front) if side else np.zeros(len(x), bool)
-    for name, hit in (("front", ahead), ("slot side", flank)):
+    wide = gap if side_gap is None else side_gap  # 옆으로 보는 거리
+    ahead = (
+        (x > front) & (x <= front + gap) & (np.abs(y) <= half + wide)
+    )  # 앞 끝 바로 앞
+    lat = -side * y  # 칸 쪽으로 (+)
+    flank = (
+        (lat > half) & (lat <= half + wide) & (x >= rear) & (x <= front)
+        if side
+        else np.zeros(len(x), bool)
+    )
+    for name, hit in (('front', ahead), ('slot side', flank)):
         if hit.sum() >= min_pts:
             k = np.flatnonzero(hit)
-            gapx = (x[k] - front) if name == "front" else (lat[k] - half)
-            return (f"guard: object {float(gapx.min()) * 1000:.0f} mm from the body {name} "
-                    f"({int(hit.sum())} lidar points), stop")
+            gapx = (x[k] - front) if name == 'front' else (lat[k] - half)
+            return (
+                f'guard: object {float(gapx.min()) * 1000:.0f} mm from the body {name} '
+                f'({int(hit.sum())} lidar points), stop'
+            )
     return None
 
 
@@ -55,6 +63,10 @@ def clearance(pts, pose, op, side):
     d = pts - np.asarray(pose[:2], float)
     x, y = d @ [c, s], d @ [-s, c]
     rear, front, half, lat = op.body_x[0], op.body_x[1], op.body_w, -side * y
-    ahead = (x[(x > front) & (np.abs(y) <= half)] - front)                          # 차체 폭 안 앞쪽
-    flank = (lat[(lat > half) & (x >= rear) & (x <= front)] - half) if side else np.array([])
+    ahead = x[(x > front) & (np.abs(y) <= half)] - front  # 차체 폭 안 앞쪽
+    flank = (
+        (lat[(lat > half) & (x >= rear) & (x <= front)] - half)
+        if side
+        else np.array([])
+    )
     return float(min(ahead.min(initial=math.inf), flank.min(initial=math.inf)))

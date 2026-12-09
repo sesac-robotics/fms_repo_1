@@ -11,55 +11,71 @@
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
-import json                                                                         # 기록 주고받기
+import json  # 기록 주고받기
 
 # --- ROS 2 -------------------------------------------------------------------------
-from geometry_msgs.msg import Twist                                                 # 속도 명령
-from nav_msgs.msg import Odometry                                                   # odom
-from rclpy.node import Node                                                         # 노드 기본 클래스
-from std_msgs.msg import String                                                     # 상태, 기록
-from std_srvs.srv import Trigger                                                    # 시작
+from geometry_msgs.msg import Twist  # 속도 명령
+from nav_msgs.msg import Odometry  # odom
+from rclpy.node import Node  # 노드 기본 클래스
+from std_msgs.msg import String  # 상태, 기록
+from std_srvs.srv import Trigger  # 시작
 
 # --- 이 패키지 ---------------------------------------------------------------------
-from pinky_wall_parking_maneuver.lot_drive import LotDrive                          # 주행 순서
-from pinky_wall_parking_maneuver.lot_map import load_lot                            # 지도
-from pinky_wall_parking_maneuver.pose_math import yaw_of                            # 쿼터니언 -> yaw
-from pinky_wall_parking_maneuver.ros_helpers import run                             # 노드 실행 (Ctrl+C 처리)
-from pinky_wall_parking_maneuver.ros_helpers import twist                           # 속도 메시지
+from pinky_wall_parking_maneuver.lot_drive import LotDrive  # 주행 순서
+from pinky_wall_parking_maneuver.lot_map import load_lot  # 지도
+from pinky_wall_parking_maneuver.pose_math import yaw_of  # 쿼터니언 -> yaw
+from pinky_wall_parking_maneuver.ros_helpers import (
+    run,  # 노드 실행 (Ctrl+C 처리)
+    twist,  # 속도 메시지
+)
 
-PARAMS = (("map_file", ""), ("park_type", "parallel"), ("lead_max", 0.49))
+PARAMS = (('map_file', ''), ('park_type', 'parallel'), ('lead_max', 0.49))
 
 
 class LotDriveNode(Node):
-
     def __init__(self):
-        super().__init__("lot_drive")
+        super().__init__('lot_drive')
         p = {n: self.declare_parameter(n, v).value for n, v in PARAMS}
-        if not p["map_file"]:
-            raise ValueError("map_file parameter is required (lot map YAML)")
-        self.drive = LotDrive(load_lot(p["map_file"]), p["park_type"], p["lead_max"])
-        self.odom, self.sent, self.driving = None, 0, False                         # odom, 발행한 기록 수, 명령 중
-        self.cmd_pub   = self.create_publisher(Twist, "cmd_vel", 10)
-        self.state_pub = self.create_publisher(String, "lot_drive/state", 10)
-        self.dbg_pub   = self.create_publisher(String, "lot_drive/debug", 50)       # 판단 기록 (학습 데이터)
-        self.search    = self.create_client(Trigger, "slot_search/start")
-        self.create_subscription(Odometry, "odom", self.on_odom, 10)
-        self.create_subscription(String, "slot_search/debug", self.on_search, 50)
-        self.create_subscription(String, "slot_parallel/state", self.on_park, 10)
-        self.create_service(Trigger, "lot_drive/start", self.on_start)
-        self.create_timer(0.05, self.on_timer)                                      # 20 Hz (탐색 노드와 같음)
-        self.get_logger().info(f"lot_drive ready: map {p['map_file']}, park_type {p['park_type']}, "
-                               f"lead_max {p['lead_max']} m, rows {sorted(self.drive.lot.rows)}")
+        if not p['map_file']:
+            raise ValueError('map_file parameter is required (lot map YAML)')
+        self.drive = LotDrive(load_lot(p['map_file']), p['park_type'], p['lead_max'])
+        self.odom, self.sent, self.driving = (
+            None,
+            0,
+            False,
+        )  # odom, 발행한 기록 수, 명령 중
+        self.cmd_pub = self.create_publisher(Twist, 'cmd_vel', 10)
+        self.state_pub = self.create_publisher(String, 'lot_drive/state', 10)
+        self.dbg_pub = self.create_publisher(
+            String, 'lot_drive/debug', 50
+        )  # 판단 기록 (학습 데이터)
+        self.search = self.create_client(Trigger, 'slot_search/start')
+        self.create_subscription(Odometry, 'odom', self.on_odom, 10)
+        self.create_subscription(String, 'slot_search/debug', self.on_search, 50)
+        self.create_subscription(String, 'slot_parallel/state', self.on_park, 10)
+        self.create_service(Trigger, 'lot_drive/start', self.on_start)
+        self.create_timer(0.05, self.on_timer)  # 20 Hz (탐색 노드와 같음)
+        self.get_logger().info(
+            f'lot_drive ready: map {p["map_file"]}, park_type {p["park_type"]}, '
+            f'lead_max {p["lead_max"]} m, rows {sorted(self.drive.lot.rows)}'
+        )
 
     def now(self):
         return self.get_clock().now().nanoseconds * 1e-9
 
     def on_odom(self, msg):
-        self.odom = (msg.pose.pose.position.x, msg.pose.pose.position.y, yaw_of(msg.pose.pose.orientation))
+        self.odom = (
+            msg.pose.pose.position.x,
+            msg.pose.pose.position.y,
+            yaw_of(msg.pose.pose.orientation),
+        )
 
     def on_start(self, request, response):
         if self.odom is None or not self.drive.begin(self.odom, self.now()):
-            response.success, response.message = False, f"busy or no odom ({self.drive.state})"
+            response.success, response.message = (
+                False,
+                f'busy or no odom ({self.drive.state})',
+            )
         else:
             response.success, response.message = True, self.drive.state
         self.flush()
@@ -68,8 +84,8 @@ class LotDriveNode(Node):
     def on_search(self, msg):
         try:
             rec = json.loads(msg.data)
-        except ValueError:                                                          # 깨진 기록 하나로 멈추지 않게
-            return self.get_logger().warn("slot_search/debug: not JSON")
+        except ValueError:  # 깨진 기록 하나로 멈추지 않게
+            return self.get_logger().warn('slot_search/debug: not JSON')
         self.drive.on_search(rec)
         self.flush()
 
@@ -83,28 +99,37 @@ class LotDriveNode(Node):
         cmd = self.drive.step(self.odom, self.now())
         if cmd is not None:
             self.cmd_pub.publish(twist(*cmd))
-        elif self.driving:                                                          # 내 구간이 끝나면 한 번 정지
+        elif self.driving:  # 내 구간이 끝나면 한 번 정지
             self.cmd_pub.publish(twist(0.0, 0.0))
         self.driving = cmd is not None
-        for name in self.drive.calls:
+        for _ in self.drive.calls:
             self.search.call_async(Trigger.Request()).add_done_callback(self.on_called)
         self.drive.calls.clear()
         self.flush()
 
     def on_called(self, future):
         res = future.result()
-        if res is None or not res.success:                                          # 탐색이 시작 안 됨 -> 실패
-            self.drive.go("FAIL", "fail", reason=f"slot_search/start refused: {res.message if res else 'no reply'}")
+        if res is None or not res.success:  # 탐색이 시작 안 됨 -> 실패
+            self.drive.go(
+                'FAIL',
+                'fail',
+                reason=f'slot_search/start refused: {res.message if res else "no reply"}',
+            )
             self.flush()
 
     def flush(self):
         """Publish new records on lot_drive/debug, each with its state on lot_drive/state."""
-        for rec in self.drive.records[self.sent:]:
+        for rec in self.drive.records[self.sent :]:
             self.dbg_pub.publish(String(data=json.dumps(rec, ensure_ascii=False)))
-            self.state_pub.publish(String(data=rec["state"]))
-            self.get_logger().info(f"lot drive {rec['state']}: {rec['event']} "
-                                   + " ".join(f"{k}={v}" for k, v in rec.items()
-                                              if k not in ("event", "state", "park_type")))
+            self.state_pub.publish(String(data=rec['state']))
+            self.get_logger().info(
+                f'lot drive {rec["state"]}: {rec["event"]} '
+                + ' '.join(
+                    f'{k}={v}'
+                    for k, v in rec.items()
+                    if k not in ('event', 'state', 'park_type')
+                )
+            )
         self.sent = len(self.drive.records)
 
     def halt(self):

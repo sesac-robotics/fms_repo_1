@@ -15,10 +15,10 @@
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
-import math                                                                         # 각도
+import math  # 각도
 
 # --- 외부 라이브러리 ---------------------------------------------------------------
-import numpy as np                                                                  # 벡터
+import numpy as np  # 벡터
 
 
 def side_limit(occ, pose, line, op, need, max_a, radius):
@@ -32,16 +32,21 @@ def side_limit(occ, pose, line, op, need, max_a, radius):
         return None
     yaw, n, _ = line
     e, here = np.array([math.cos(yaw), math.sin(yaw)]), np.asarray(pose[:2], float)
-    s, q = (occ - here) @ e, (occ - here) @ np.asarray(n, float)                   # 앞으로, 칸 쪽으로 (로봇 중심 기준)
+    s, q = (
+        (occ - here) @ e,
+        (occ - here) @ np.asarray(n, float),
+    )  # 앞으로, 칸 쪽으로 (로봇 중심 기준)
     rear, front, half = op.body_x[0], op.body_x[1], op.body_w
-    x = half + need - q                                                             # 점마다 필요한 옆 이동
-    ahead = front + 3.0 * radius + np.maximum(x, 0.0) / math.tan(max_a)             # 미리 움직이기 시작할 거리
+    x = half + need - q  # 점마다 필요한 옆 이동
+    ahead = (
+        front + 3.0 * radius + np.maximum(x, 0.0) / math.tan(max_a)
+    )  # 미리 움직이기 시작할 거리
     near = (s >= rear - need) & (s <= ahead)
-    act = near & (q > 0.0) & (x > 0.0)                                              # 칸 쪽, 이대로면 need 보다 가까움
+    act = near & (q > 0.0) & (x > 0.0)  # 칸 쪽, 이대로면 need 보다 가까움
     if not act.any():
         return None
     move = float(x[act].max())
     path = (s >= rear - need) & (s <= front + 3.0 * radius + move / math.tan(max_a))
-    if (path & (np.abs(q + move) <= half)).any():                                   # 비켜 간 자리도 막힘 = 피할 수 없음
+    if (path & (np.abs(q + move) <= half)).any():  # 비켜 간 자리도 막힘 = 피할 수 없음
         return None
     return float(np.asarray(n, float) @ here) - move

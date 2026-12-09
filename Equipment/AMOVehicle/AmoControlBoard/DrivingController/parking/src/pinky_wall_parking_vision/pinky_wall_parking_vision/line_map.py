@@ -24,36 +24,44 @@
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
-from dataclasses import dataclass                                                   # 파라미터 묶음
-from dataclasses import replace                                                     # 파라미터 일부 바꾸기
-import math                                                                         # 각도
+import math  # 각도
+from dataclasses import (
+    dataclass,  # 파라미터 묶음
+    replace,  # 파라미터 일부 바꾸기
+)
 
 # --- 외부 라이브러리 ---------------------------------------------------------------
-import cv2                                                                          # 격자 변환
-import numpy as np                                                                  # 배열
+import cv2  # 격자 변환
+import numpy as np  # 배열
 
 # --- 이 패키지 ---------------------------------------------------------------------
-from pinky_wall_parking_vision.camera_model import Camera                           # 카메라 모델
-from pinky_wall_parking_vision.camera_model import load_camera                      # 로봇별 카메라 파일
-from pinky_wall_parking_vision.line_extract import ExtractParams                    # 선 뽑기 파라미터
-from pinky_wall_parking_vision.line_extract import line_top                         # 선 칸 마스크
-from pinky_wall_parking_vision.line_fit import fit_lines                            # 직선 맞춤
-from pinky_wall_parking_vision.line_slot import find_slots                          # 칸 조건
-from pinky_wall_parking_vision.line_slot import LineParams                          # 검출 파라미터
-from pinky_wall_parking_vision.line_slot import occluder_mask                       # 이웃 차 영역
-from pinky_wall_parking_vision.line_slot import top_view                            # 바닥 역투영
+from pinky_wall_parking_vision.camera_model import (
+    Camera,  # 카메라 모델
+    load_camera,  # 로봇별 카메라 파일
+)
+from pinky_wall_parking_vision.line_extract import (
+    ExtractParams,  # 선 뽑기 파라미터
+    line_top,  # 선 칸 마스크
+)
+from pinky_wall_parking_vision.line_fit import fit_lines  # 직선 맞춤
+from pinky_wall_parking_vision.line_slot import (
+    LineParams,  # 검출 파라미터
+    find_slots,  # 칸 조건
+    occluder_mask,  # 이웃 차 영역
+    top_view,  # 바닥 역투영
+)
 
 
 @dataclass
 class MapParams:
-    bounds: tuple = (-0.2, 1.6, -0.6, 0.6)                                          # 지도 x0, x1, y0, y1 (m)
-    min_seen: int = 2                                                               # 칸을 본 최소 횟수
-    min_ratio: float = 0.5                                                          # 선으로 보인 비율 최소
-    gain: float = 0.5                                                               # 보정 갱신 비율
-    max_deg: float = 3.0                                                            # 한 번 보정 방향 한도 (deg)
-    max_d: float = 0.015                                                            # 한 번 보정 옆 위치 한도 (m)
-    ref_frames: int = 2                                                             # 기준 선을 정하는 장 수
-    correct: bool = False                                                           # 자세 보정 사용 (기본 끔, 아래 참고)
+    bounds: tuple = (-0.2, 1.6, -0.6, 0.6)  # 지도 x0, x1, y0, y1 (m)
+    min_seen: int = 2  # 칸을 본 최소 횟수
+    min_ratio: float = 0.5  # 선으로 보인 비율 최소
+    gain: float = 0.5  # 보정 갱신 비율
+    max_deg: float = 3.0  # 한 번 보정 방향 한도 (deg)
+    max_d: float = 0.015  # 한 번 보정 옆 위치 한도 (m)
+    ref_frames: int = 2  # 기준 선을 정하는 장 수
+    correct: bool = False  # 자세 보정 사용 (기본 끔, 아래 참고)
 
 
 def compose(a, b):
@@ -73,52 +81,82 @@ def align(line, ref):
     th, d = line
     if abs(math.remainder(th - ref[0], 2 * math.pi)) > math.pi / 2:
         th, d = th + math.pi, -d
-    return ref[0] + math.remainder(th - ref[0], 2 * math.pi), d                     # ref 근처 각도로 (평균용)
+    return ref[0] + math.remainder(
+        th - ref[0], 2 * math.pi
+    ), d  # ref 근처 각도로 (평균용)
 
 
 class LineMap:
     """Evidence grid of slot lines in the map frame, built from images and odometry poses."""
 
     def __init__(self, cam=None, lp=None, mp=None, xp=None, sure=None):
-        self.cam, self.lp, self.mp = cam or Camera(), lp or LineParams(), mp or MapParams()
-        self.sure = self.lp.far if sure is None else sure                           # 믿을 거리 (m, 앞으로)
-        self.xp = xp or ExtractParams()                                             # 선 뽑기 (대비 / 색)
+        self.cam, self.lp, self.mp = (
+            cam or Camera(),
+            lp or LineParams(),
+            mp or MapParams(),
+        )
+        self.sure = self.lp.far if sure is None else sure  # 믿을 거리 (m, 앞으로)
+        self.xp = xp or ExtractParams()  # 선 뽑기 (대비 / 색)
         x0, x1, y0, y1 = self.mp.bounds
-        self.size = (int(round((x1 - x0) / self.lp.res)) + 1, int(round((y1 - y0) / self.lp.res)) + 1)
-        self.hit = np.zeros(self.size[::-1], np.uint16)                             # 선으로 보인 횟수
-        self.seen = np.zeros(self.size[::-1], np.uint16)                            # 보인 횟수
-        self.hit_s, self.seen_s = self.hit.copy(), self.seen.copy()                 # 믿을 거리 안에서 본 것만
-        self.corr = (0.0, 0.0, 0.0)                                                 # 지도 <- odom 보정
-        self.ref, self.refs = None, []                                              # 지도 기준 차선 쪽 선
+        self.size = (
+            int(round((x1 - x0) / self.lp.res)) + 1,
+            int(round((y1 - y0) / self.lp.res)) + 1,
+        )
+        self.hit = np.zeros(self.size[::-1], np.uint16)  # 선으로 보인 횟수
+        self.seen = np.zeros(self.size[::-1], np.uint16)  # 보인 횟수
+        self.hit_s, self.seen_s = (
+            self.hit.copy(),
+            self.seen.copy(),
+        )  # 믿을 거리 안에서 본 것만
+        self.corr = (0.0, 0.0, 0.0)  # 지도 <- odom 보정
+        self.ref, self.refs = None, []  # 지도 기준 차선 쪽 선
 
     @classmethod
     def with_camera(cls, path, px_tol=None, **kw):
         """Return a LineMap using the robot camera file at path ('' = simulator camera), ground up to px_tol per row."""
         cam = load_camera(path)
-        if px_tol:                                                                  # 먼 바닥 빼기 (한 줄 > px_tol)
-            lp = kw.pop("lp", None) or LineParams()
-            kw["lp"] = replace(lp, far=cam.depth_range(px_tol, lp.near, lp.far))
-            kw["sure"] = cam.sure_range(px_tol, lp.near, kw["lp"].far)              # 잰 오차 <= px_tol 인 거리
+        if px_tol:  # 먼 바닥 빼기 (한 줄 > px_tol)
+            lp = kw.pop('lp', None) or LineParams()
+            kw['lp'] = replace(lp, far=cam.depth_range(px_tol, lp.near, lp.far))
+            kw['sure'] = cam.sure_range(
+                px_tol, lp.near, kw['lp'].far
+            )  # 잰 오차 <= px_tol 인 거리
         return cls(cam=cam, **kw)
 
     def lane(self, lines, pose):
         """Return the lane-side line (map frame) seen in this image, or None (longest fitted line near the ref)."""
-        cands = [align(to_map(ln[:2], pose), self.ref or (to_map(ln[:2], pose)[0], 0)) + (ln[3] - ln[2],)
-                 for ln in lines]
+        cands = [
+            align(to_map(ln[:2], pose), self.ref or (to_map(ln[:2], pose)[0], 0))
+            + (ln[3] - ln[2],)
+            for ln in lines
+        ]
         if self.ref:
-            cands = [c for c in cands if abs(math.remainder(c[0] - self.ref[0], 2 * math.pi)) < math.radians(10)
-                     and abs(c[1] - self.ref[1]) < 0.06]
-        return max(cands, key=lambda c: c[2])[:2] if cands else None                # 방향·위치는 line_fit 이 맞춘 값
+            cands = [
+                c
+                for c in cands
+                if abs(math.remainder(c[0] - self.ref[0], 2 * math.pi))
+                < math.radians(10)
+                and abs(c[1] - self.ref[1]) < 0.06
+            ]
+        return (
+            max(cands, key=lambda c: c[2])[:2] if cands else None
+        )  # 방향·위치는 line_fit 이 맞춘 값
 
     def correct(self, obs, odom):
         """Update the odom -> map correction from a lane-line observation made at pose corr o odom."""
         pose = compose(self.corr, odom)
         dth = math.remainder(self.ref[0] - obs[0], 2 * math.pi)
-        a = self.mp.gain * max(-math.radians(self.mp.max_deg), min(math.radians(self.mp.max_deg), dth))
+        a = self.mp.gain * max(
+            -math.radians(self.mp.max_deg), min(math.radians(self.mp.max_deg), dth)
+        )
         c, s = math.cos(a), math.sin(a)
-        n = np.array([-math.sin(obs[0] + a), math.cos(obs[0] + a)])                 # 돌린 뒤 선 법선
-        q = np.array([-math.sin(obs[0]), math.cos(obs[0])]) * obs[1] - pose[:2]     # 로봇 -> 선 위 한 점
-        d_new = n @ (np.array([[c, -s], [s, c]]) @ q + pose[:2])                    # 로봇 둘레로 돌린 뒤 거리
+        n = np.array([-math.sin(obs[0] + a), math.cos(obs[0] + a)])  # 돌린 뒤 선 법선
+        q = (
+            np.array([-math.sin(obs[0]), math.cos(obs[0])]) * obs[1] - pose[:2]
+        )  # 로봇 -> 선 위 한 점
+        d_new = n @ (
+            np.array([[c, -s], [s, c]]) @ q + pose[:2]
+        )  # 로봇 둘레로 돌린 뒤 거리
         dd = self.mp.gain * max(-self.mp.max_d, min(self.mp.max_d, self.ref[1] - d_new))
         t = np.array(pose[:2]) - np.array([[c, -s], [s, c]]) @ pose[:2] + dd * n
         self.corr = compose((float(t[0]), float(t[1]), a), self.corr)
@@ -127,48 +165,81 @@ class LineMap:
         """Add one image taken at odom pose (x, y, yaw); return the corrected map pose."""
         lp, cam = self.lp, self.cam
         occ = occluder_mask(boxes or [], cam, lp)
-        top, vis = line_top(rgb, occ, cam, lp, self.xp), top_view(255 - occ, cam, lp)  # 선, 보인 영역
+        top, vis = (
+            line_top(rgb, occ, cam, lp, self.xp),
+            top_view(255 - occ, cam, lp),
+        )  # 선, 보인 영역
         lines = fit_lines(top, lp)
         obs = self.lane(lines, compose(self.corr, odom))
         if obs is not None and self.ref is None:
             self.refs.append(obs)
             if len(self.refs) >= self.mp.ref_frames:
-                self.ref = tuple(np.mean([align(r, self.refs[0]) for r in self.refs], axis=0))
+                self.ref = tuple(
+                    np.mean([align(r, self.refs[0]) for r in self.refs], axis=0)
+                )
         elif obs is not None and self.mp.correct:
             self.correct(obs, odom)
         pose = compose(self.corr, odom)
         c, s = math.cos(pose[2]), math.sin(pose[2])
-        t = (np.array([[c, -s], [s, c]]) @ [0.0, -lp.side] + pose[:2] - np.array(self.mp.bounds[::2])) / lp.res
-        m = np.array([[c, -s, t[0]], [s, c, t[1]]], np.float32)                     # 로봇 격자 -> 지도 격자
-        near = int(self.sure / lp.res) + 1                                          # 믿을 거리 안의 열 수
-        for hit, seen, n in ((self.hit, self.seen, top.shape[1]), (self.hit_s, self.seen_s, near)):
+        t = (
+            np.array([[c, -s], [s, c]]) @ [0.0, -lp.side]
+            + pose[:2]
+            - np.array(self.mp.bounds[::2])
+        ) / lp.res
+        m = np.array(
+            [[c, -s, t[0]], [s, c, t[1]]], np.float32
+        )  # 로봇 격자 -> 지도 격자
+        near = int(self.sure / lp.res) + 1  # 믿을 거리 안의 열 수
+        for hit, seen, n in (
+            (self.hit, self.seen, top.shape[1]),
+            (self.hit_s, self.seen_s, near),
+        ):
             hit += cv2.warpAffine(top[:, :n], m, self.size, flags=cv2.INTER_NEAREST) > 0
-            seen += cv2.warpAffine(vis[:, :n], m, self.size, flags=cv2.INTER_NEAREST) > 0
+            seen += (
+                cv2.warpAffine(vis[:, :n], m, self.size, flags=cv2.INTER_NEAREST) > 0
+            )
         return pose
 
     def evidence(self, sure=False):
         """Return the uint8 mask of map cells judged as line (sure: counting only views within the sure range)."""
         hit, seen = (self.hit_s, self.seen_s) if sure else (self.hit, self.seen)
-        ok = (seen >= self.mp.min_seen) & (hit >= self.mp.min_ratio * np.maximum(seen, 1))
+        ok = (seen >= self.mp.min_seen) & (
+            hit >= self.mp.min_ratio * np.maximum(seen, 1)
+        )
         return ok.astype(np.uint8) * 255
 
     def clear_ahead(self, p, e, dist):
         """Return True if the floor from map point p along unit e for dist (m) was seen (>= min_seen) with no line."""
-        k = np.arange(1, int(round(dist / self.lp.res)) + 1) * self.lp.res              # 선 끝 다음 칸부터
+        k = (
+            np.arange(1, int(round(dist / self.lp.res)) + 1) * self.lp.res
+        )  # 선 끝 다음 칸부터
         x0, _, y0, _ = self.mp.bounds
         col = np.round((p[0] + e[0] * k - x0) / self.lp.res).astype(int)
         row = np.round((p[1] + e[1] * k - y0) / self.lp.res).astype(int)
-        if not (len(k) and col.min() >= 0 and row.min() >= 0 and col.max() < self.size[0] and row.max() < self.size[1]):
-            return False                                                            # 지도 밖 = 못 봄
+        if not (
+            len(k)
+            and col.min() >= 0
+            and row.min() >= 0
+            and col.max() < self.size[0]
+            and row.max() < self.size[1]
+        ):
+            return False  # 지도 밖 = 못 봄
         seen, hit = self.seen[row, col], self.hit[row, col]
-        return bool(np.all(seen >= self.mp.min_seen) and np.all(hit < self.mp.min_ratio * seen))
+        return bool(
+            np.all(seen >= self.mp.min_seen) and np.all(hit < self.mp.min_ratio * seen)
+        )
 
     def lines(self, sure=False):
         """Return merged map-frame lines as (theta, d, s0, s1) (sure: from what was seen within the sure range)."""
-        off = np.array([self.mp.bounds[0], self.mp.bounds[2] + self.lp.side])       # 격자 원점 차이
+        off = np.array(
+            [self.mp.bounds[0], self.mp.bounds[2] + self.lp.side]
+        )  # 격자 원점 차이
         out = []
         for th, d, s0, s1 in fit_lines(self.evidence(sure), self.lp):
-            n, e = np.array([-math.sin(th), math.cos(th)]), np.array([math.cos(th), math.sin(th)])
+            n, e = (
+                np.array([-math.sin(th), math.cos(th)]),
+                np.array([math.cos(th), math.sin(th)]),
+            )
             out.append((th, d + n @ off, s0 + e @ off, s1 + e @ off))
         return out
 

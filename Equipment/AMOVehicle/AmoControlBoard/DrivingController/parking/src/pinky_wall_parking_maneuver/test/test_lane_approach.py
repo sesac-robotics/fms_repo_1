@@ -12,16 +12,21 @@
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
-import math                                                                         # 각도
+import math  # 각도
 
 # --- 외부 라이브러리 ---------------------------------------------------------------
-import pytest                                                                       # 근사 비교
+import pytest  # 근사 비교
 
 # --- 이 패키지 ---------------------------------------------------------------------
-from pinky_wall_parking_maneuver.fusion_params import FusionParams                  # 칸 폭
-from pinky_wall_parking_maneuver.lane_keep import LaneKeep                          # 시험 대상
+from pinky_wall_parking_maneuver.fusion_params import FusionParams  # 칸 폭
+from pinky_wall_parking_maneuver.lane_keep import LaneKeep  # 시험 대상
 
-V, K_YAW, DT, W2 = 0.03, 1.5, 0.05, FusionParams().width / 2                       # 속도, 이득, 주기, 칸 반폭
+V, K_YAW, DT, W2 = (
+    0.03,
+    1.5,
+    0.05,
+    FusionParams().width / 2,
+)  # 속도, 이득, 주기, 칸 반폭
 
 
 def drive(keep, dist=0.9, pose=(0.0, 0.0, 0.0)):
@@ -35,51 +40,71 @@ def drive(keep, dist=0.9, pose=(0.0, 0.0, 0.0)):
 
 def test_default_holds_start_heading():
     keep = LaneKeep(V, K_YAW)
-    assert keep.turn((0.0, 0.0, 0.0)) == 0.0 and not keep.set_row([(0.5, -0.3), (0.8, -0.3)])
+    assert keep.turn((0.0, 0.0, 0.0)) == 0.0 and not keep.set_row(
+        [(0.5, -0.3), (0.8, -0.3)]
+    )
 
 
 def test_tilts_toward_slot_without_row():
     keep = LaneKeep(V, K_YAW, side=1, approach_deg=10.0)
-    assert keep.turn((0.0, 0.0, 0.0)) == pytest.approx(-K_YAW * math.radians(10.0))   # 오른쪽 (칸 쪽) 으로
+    assert keep.turn((0.0, 0.0, 0.0)) == pytest.approx(
+        -K_YAW * math.radians(10.0)
+    )  # 오른쪽 (칸 쪽) 으로
     assert math.degrees(drive(keep, 0.3)[2]) == pytest.approx(-10.0, abs=0.5)
     left = LaneKeep(V, K_YAW, side=-1, approach_deg=10.0)
-    assert left.turn((0.0, 0.0, 0.0)) > 0.0                                         # 칸이 왼쪽이면 왼쪽으로
+    assert left.turn((0.0, 0.0, 0.0)) > 0.0  # 칸이 왼쪽이면 왼쪽으로
 
 
 def test_follows_neighbor_row():
     keep = LaneKeep(V, K_YAW, side=1, approach_deg=10.0)
     assert keep.set_row([(0.85, -0.30), (1.08, -0.30)])
-    x, y, th = drive(keep, 1.6)                                                     # 옆 161 mm 를 7.5 deg 한도로 다가감
-    assert y == pytest.approx(-(0.30 - W2 - keep.offset), abs=0.004) and abs(math.degrees(th)) < 1.0
+    x, y, th = drive(keep, 1.6)  # 옆 161 mm 를 7.5 deg 한도로 다가감
+    assert (
+        y == pytest.approx(-(0.30 - W2 - keep.offset), abs=0.004)
+        and abs(math.degrees(th)) < 1.0
+    )
 
 
 def test_follows_tilted_row_like_real_failure():
     keep = LaneKeep(V, K_YAW, side=1, approach_deg=10.0)
-    cars = [(0.849, -0.275), (1.076, -0.313)]                                       # 12-07 실물 로그의 핑키 B, C
+    cars = [(0.849, -0.275), (1.076, -0.313)]  # 12-07 실물 로그의 핑키 B, C
     assert keep.set_row(cars)
     yaw = keep.row[0]
     x, y, th = drive(keep, 0.6)
-    row_y = -0.275 + math.tan(yaw) * (x - 0.849)                                    # 그 x 에서 이웃 줄
-    gap = (y - row_y) * math.cos(yaw)                                               # 줄까지 옆 거리
+    row_y = -0.275 + math.tan(yaw) * (x - 0.849)  # 그 x 에서 이웃 줄
+    gap = (y - row_y) * math.cos(yaw)  # 줄까지 옆 거리
     assert gap == pytest.approx(W2 + keep.offset, abs=0.006)
     assert math.degrees(th - yaw) == pytest.approx(0.0, abs=1.5)
 
 
-@pytest.mark.parametrize("cars", [[(0.85, -0.30)], [(0.85, 0.30), (1.08, 0.30)], [(0.85, -0.9), (1.08, -0.9)],
-                                  [(0.85, -0.30), (0.88, -0.31)]])
+@pytest.mark.parametrize(
+    'cars',
+    [
+        [(0.85, -0.30)],
+        [(0.85, 0.30), (1.08, 0.30)],
+        [(0.85, -0.9), (1.08, -0.9)],
+        [(0.85, -0.30), (0.88, -0.31)],
+    ],
+)
 def test_no_row(cars):
-    assert not LaneKeep(V, K_YAW, side=1, approach_deg=10.0).set_row(cars)        # 하나, 반대쪽, 너무 멂, 너무 가까움
+    assert not LaneKeep(V, K_YAW, side=1, approach_deg=10.0).set_row(
+        cars
+    )  # 하나, 반대쪽, 너무 멂, 너무 가까움
 
 
 def test_lane_line_wins_over_row():
     keep = LaneKeep(V, K_YAW, side=1, approach_deg=10.0)
     keep.set_row([(0.85, -0.40), (1.08, -0.40)])
-    keep.update([(0.0, -0.140, 0.2, 1.0)], (0.0, 0.0, 0.0))                         # 차선 y -0.140
+    keep.update([(0.0, -0.140, 0.2, 1.0)], (0.0, 0.0, 0.0))  # 차선 y -0.140
     x, y, th = drive(keep)
     assert y == pytest.approx(-(0.140 - keep.offset), abs=0.004)
 
 
 def test_tilt_stops_at_side_limit():
-    keep = LaneKeep(V, K_YAW, side=1, approach_deg=10.0, approach_max=0.15)         # 선도 이웃도 안 보임
+    keep = LaneKeep(
+        V, K_YAW, side=1, approach_deg=10.0, approach_max=0.15
+    )  # 선도 이웃도 안 보임
     x, y, th = drive(keep, dist=2.0)
-    assert -0.17 < y < -0.14 and abs(math.degrees(th)) < 1.0                        # 옆 0.15 m 에서 출발 방향으로
+    assert (
+        -0.17 < y < -0.14 and abs(math.degrees(th)) < 1.0
+    )  # 옆 0.15 m 에서 출발 방향으로

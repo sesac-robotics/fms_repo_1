@@ -19,17 +19,20 @@
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
-import math                                                                         # 각도
+import math  # 각도
 
 # --- 이 패키지 ---------------------------------------------------------------------
-from pinky_wall_parking_maneuver.divider_memory import DividerMemory                # 본 나눔 선 기억
-from pinky_wall_parking_maneuver.fusion_params import FusionParams                  # size_free
-from pinky_wall_parking_maneuver.slot_fusion import fuse                            # 시험 대상
+from pinky_wall_parking_maneuver.divider_memory import DividerMemory  # 본 나눔 선 기억
+from pinky_wall_parking_maneuver.fusion_params import FusionParams  # size_free
+from pinky_wall_parking_maneuver.slot_fusion import fuse  # 시험 대상
 
-ROT, OFF = math.radians(20), (0.3, -0.1)                                            # 장면 -> 지도
-LEN, WID, LANE_Y = 0.250, 0.148, -0.14                                              # 칸 (표준과 다름), 차선 쪽 선
-X0 = 0.475                                                                          # 빈 칸 앞 나눔 선 (장면 x)
-CARS = [(X0 - 0.13, LANE_Y - WID / 2), (X0 + LEN + 0.13, LANE_Y - WID / 2)]         # 앞뒤 칸의 이웃 (장면)
+ROT, OFF = math.radians(20), (0.3, -0.1)  # 장면 -> 지도
+LEN, WID, LANE_Y = 0.250, 0.148, -0.14  # 칸 (표준과 다름), 차선 쪽 선
+X0 = 0.475  # 빈 칸 앞 나눔 선 (장면 x)
+CARS = [
+    (X0 - 0.13, LANE_Y - WID / 2),
+    (X0 + LEN + 0.13, LANE_Y - WID / 2),
+]  # 앞뒤 칸의 이웃 (장면)
 
 
 def to_map(p):
@@ -57,7 +60,7 @@ def div(x, w=WID):
     return seg((x, LANE_Y - w), (x, LANE_Y))
 
 
-ROBOT = to_map((0.3, 0.0)) + (ROT,)                                                 # 로봇: 차선 위, 칸 쪽 진행
+ROBOT = to_map((0.3, 0.0)) + (ROT,)  # 로봇: 차선 위, 칸 쪽 진행
 
 
 def run(lines, free=True, cars=CARS, diag=None, mem=None):
@@ -72,33 +75,39 @@ def center_err(f, length=LEN):
 
 def test_four_sides_measured_size():
     got = run([LANE, curb(), div(X0), div(X0 + LEN)])
-    assert got, "칸 못 찾음"
+    assert got, '칸 못 찾음'
     f = got[0]
     assert center_err(f) < 0.001
     assert abs(f.length - LEN) < 0.001 and abs(f.width - WID) < 0.001
-    assert (f.src["near"], f.src["far"], f.src["curb"]) == ("cam", "cam", "cam")
+    assert (f.src['near'], f.src['far'], f.src['curb']) == ('cam', 'cam', 'cam')
 
 
 def test_standard_mode_uses_standard_width():
-    wide = FusionParams.width + 2 * FusionParams.tol_w                              # 표준 폭 허용 범위 밖의 연석 선
+    wide = FusionParams.width + 2 * FusionParams.tol_w  # 표준 폭 허용 범위 밖의 연석 선
     got = run([LANE, curb(wide), div(X0), div(X0 + LEN)], free=False)
-    assert got and got[0].src["curb"] == "std" and abs(got[0].width - FusionParams.width) < 1e-9
+    assert (
+        got
+        and got[0].src['curb'] == 'std'
+        and abs(got[0].width - FusionParams.width) < 1e-9
+    )
 
 
 def test_one_divider_is_not_a_slot():
     assert run([LANE, curb(), div(X0)], cars=[]) == []
-    assert run([LANE, curb(), div(X0)], free=False, cars=[])                          # 표준 방식은 선 하나 + 표준 길이
+    assert run(
+        [LANE, curb(), div(X0)], free=False, cars=[]
+    )  # 표준 방식은 선 하나 + 표준 길이
 
 
 def test_no_curb_line():
     diag = {}
     assert run([LANE, div(X0), div(X0 + LEN)], diag=diag) == []
-    assert diag["reason"] == "no curb line"
+    assert diag['reason'] == 'no curb line'
 
 
 def test_lidar_gap_only_is_not_a_slot():
     assert run([LANE, curb()]) == []
-    assert run([LANE, curb()], free=False)                                          # 표준 방식은 라이다 빈 공간 칸
+    assert run([LANE, curb()], free=False)  # 표준 방식은 라이다 빈 공간 칸
 
 
 def test_length_limits():
@@ -115,17 +124,17 @@ def test_inner_line_is_not_curb():
 
 def test_two_slots_gap_is_split():
     got = run([LANE, curb(), div(X0 - LEN), div(X0 + LEN)], cars=CARS[:1])
-    assert got, "칸 못 찾음"
+    assert got, '칸 못 찾음'
     f = got[0]
     assert center_err(f) < 0.001 and abs(f.length - LEN) < 0.001
-    assert (f.src["near"], f.src["far"]) == ("pitch", "cam")
+    assert (f.src['near'], f.src['far']) == ('pitch', 'cam')
 
 
 def test_memory_keeps_dividers_and_width():
     mem = DividerMemory(FusionParams(size_free=True))
     for _ in range(2):
         mem.update([LANE, curb(), div(X0)], ROBOT)
-    got = run([LANE, div(X0 + LEN)], mem=mem)                                       # 앞 선·연석 선은 지도에서 사라짐
+    got = run([LANE, div(X0 + LEN)], mem=mem)  # 앞 선·연석 선은 지도에서 사라짐
     assert got and center_err(got[0]) < 0.001
     assert abs(got[0].length - LEN) < 0.001 and abs(got[0].width - WID) < 0.001
 

@@ -9,21 +9,23 @@
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
-import math                                                                         # 각도
+import math  # 각도
 
 # --- ROS 2 -------------------------------------------------------------------------
-from builtin_interfaces.msg import Time                                             # header 시각
+from builtin_interfaces.msg import Time  # header 시각
 
 # --- 이 패키지 ---------------------------------------------------------------------
-from pinky_wall_parking_maneuver.slot_goal import GoalInbox                         # 시험 대상
-from pinky_wall_parking_maneuver.slot_goal import GoalSender                        # 시험 대상
+from pinky_wall_parking_maneuver.slot_goal import (
+    GoalInbox,  # 시험 대상
+    GoalSender,  # 시험 대상
+)
 
 
 class Wire:
     """Stand in for a node: publishing on a topic calls the subscriptions of that topic at once."""
 
     def __init__(self):
-        self.subs, self.order = {}, []                                              # 토픽 -> 콜백, 보낸 순서
+        self.subs, self.order = {}, []  # 토픽 -> 콜백, 보낸 순서
 
     def create_subscription(self, kind, name, call, depth):
         self.subs.setdefault(name, []).append(call)
@@ -32,34 +34,50 @@ class Wire:
         wire = self
 
         class Pub:
-
             def publish(self, msg):
                 wire.order.append(name)
                 for call in wire.subs.get(name, []):
                     call(msg)
+
         return Pub()
 
 
 def test_goal_arrives_with_its_size_and_cars():
     wire, got = Wire(), []
-    box    = GoalInbox(wire, lambda pose, t: got.append((pose, t)))
+    box = GoalInbox(wire, lambda pose, t: got.append((pose, t)))
     sender = GoalSender(wire)
-    cars   = [(0.4, -0.2), (0.9, -0.25)]                                            # 이웃 차 중심
-    occ    = [(0.45, -0.15), (0.46, -0.15)]                                         # 물체 격자 중심
-    sender.send((0.677, -0.211, math.radians(-13.6)), (0.240, 0.117), cars, Time(sec=12, nanosec=500), occ)
-    (pose, t), = got
-    assert wire.order == ["slot_parallel/goal_size", "slot_parallel/goal_cars", "slot_parallel/goal_occ",
-                          "slot_parallel/goal"]
-    assert abs(pose[0] - 0.677) < 1e-12 and abs(pose[1] + 0.211) < 1e-12 and abs(pose[2] - math.radians(-13.6)) < 1e-12
+    cars = [(0.4, -0.2), (0.9, -0.25)]  # 이웃 차 중심
+    occ = [(0.45, -0.15), (0.46, -0.15)]  # 물체 격자 중심
+    sender.send(
+        (0.677, -0.211, math.radians(-13.6)),
+        (0.240, 0.117),
+        cars,
+        Time(sec=12, nanosec=500),
+        occ,
+    )
+    ((pose, t),) = got
+    assert wire.order == [
+        'slot_parallel/goal_size',
+        'slot_parallel/goal_cars',
+        'slot_parallel/goal_occ',
+        'slot_parallel/goal',
+    ]
+    assert (
+        abs(pose[0] - 0.677) < 1e-12
+        and abs(pose[1] + 0.211) < 1e-12
+        and abs(pose[2] - math.radians(-13.6)) < 1e-12
+    )
     assert box.sizes[t] == (0.240, 0.117) and box.cars[t] == cars and box.occ[t] == occ
 
 
 def test_no_cars_is_an_empty_list_and_old_goals_are_dropped():
     wire, got = Wire(), []
-    box    = GoalInbox(wire, lambda pose, t: got.append(t))
+    box = GoalInbox(wire, lambda pose, t: got.append(t))
     sender = GoalSender(wire)
     for k in range(7):
         sender.send((0.1 * k, 0.0, 0.0), (0.23, 0.12), [], Time(sec=k, nanosec=0))
-    assert len(got) == 7 and box.cars[got[-1]] == [] and box.occ[got[-1]] == []    # 이웃 차·물체 없음 = 빈 목록
-    assert box.cars.get(123.0) is None                                              # 받은 적 없는 시각 = None (빈 목록과 구분)
-    assert sorted(box.sizes) == got[-5:] and sorted(box.cars) == got[-5:]           # 최근 5 개
+    assert (
+        len(got) == 7 and box.cars[got[-1]] == [] and box.occ[got[-1]] == []
+    )  # 이웃 차·물체 없음 = 빈 목록
+    assert box.cars.get(123.0) is None  # 받은 적 없는 시각 = None (빈 목록과 구분)
+    assert sorted(box.sizes) == got[-5:] and sorted(box.cars) == got[-5:]  # 최근 5 개

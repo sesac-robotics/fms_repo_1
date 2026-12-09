@@ -21,6 +21,7 @@ from amo_admin.model import Snapshot, Vehicle
 from amo_admin.road_map import RoadMap
 from amo_admin.ui import labels, map_layers
 from amo_admin.ui.map_layers import PX_PER_M
+from amo_admin.ui.signals import LIGHT_COLORS
 from amo_admin.ui.style import STALE_S, vehicle_color
 
 VEHICLE_R = 13.0
@@ -47,6 +48,14 @@ class FleetMap(QGraphicsView):
 
     def to_scene(self, x_m: float, y_m: float) -> QPointF:
         return QPointF(x_m * PX_PER_M, -y_m * PX_PER_M)
+
+    def show_lights(self, lights: dict[str, str]) -> None:
+        """Colour each signal head: GREEN, YELLOW, RED or UNKNOWN."""
+        for item in self.layers['signals'].childItems():
+            head = item.data(1)
+            if head:
+                color = LIGHT_COLORS.get(lights.get(head, ''), LIGHT_COLORS['UNKNOWN'])
+                item.setBrush(QBrush(QColor(color)))
 
     def set_layer(self, key: str, visible: bool) -> None:
         self.layers[key].setVisible(visible)

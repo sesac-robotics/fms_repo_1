@@ -11,6 +11,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
+from amo_admin.signal_state import SignalState, parse_signals
+
 
 @dataclass(frozen=True, slots=True)
 class Vehicle:
@@ -81,6 +83,7 @@ class Snapshot:
     requests: tuple[Request, ...] = ()
     events: tuple[Event, ...] = ()
     commands: tuple[Command, ...] = ()
+    signals: tuple[SignalState, ...] = ()
     received_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     def vehicle(self, vehicle_id: int) -> Vehicle | None:
@@ -96,6 +99,7 @@ def parse(document: Any, received_at: datetime | None = None) -> Snapshot:
         requests=tuple(_rows(document, 'requests', _request)),
         events=tuple(_rows(document, 'events', _event)),
         commands=tuple(_rows(document, 'commands', _command)),
+        signals=parse_signals(document.get('signals'), _time),
         received_at=received_at or datetime.now(UTC),
     )
 

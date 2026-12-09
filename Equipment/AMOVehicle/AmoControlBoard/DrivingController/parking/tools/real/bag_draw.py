@@ -8,8 +8,6 @@
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
 import math  # 각도
-import os  # 글꼴 파일
-import subprocess  # fc-match
 
 # --- 외부 라이브러리 ---------------------------------------------------------------
 import cv2  # 그리기
@@ -31,112 +29,6 @@ COL = {
     'grid': (60, 60, 60),
     'text': (235, 235, 235),
 }  # BGR
-
-
-# 상태 이름 -> (한글 이름, 지금 하는 일). 탐색 = slot_search 노드, 주차 = slot_parallel 노드
-SEARCH_KO = {
-    'IDLE': ('대기', '출발 신호를 기다림'),
-    'CRUISE': ('탐색 주행', '선을 따라 천천히 가며 카메라로 빈 칸을 찾음'),
-    'STOP': ('칸 확정, 정지', '빈 칸을 찾아 멈추고 칸 위치를 주차 쪽에 넘김'),
-    'DONE': ('탐색 끝', '칸을 넘겨줌. 이제 주차 노드가 움직임'),
-    'FAIL': ('탐색 실패', '갈 수 있는 거리 안에서 빈 칸을 못 찾고 멈춤'),
-}
-PARK_KO = {
-    'IDLE': ('대기', '탐색이 칸을 넘겨주기를 기다림'),
-    'OBSERVE': ('주변 관찰', '멈춘 채 라이다로 칸 양옆 이웃 물체를 확인'),
-    'PLAN': ('경로 계산', '칸까지 갈 앞뒤 기어 경로를 계산'),
-    'READY': ('경로 준비', '경로 계산 끝, 곧 출발'),
-    'DRIVE': ('주차 주행', '계산한 경로를 구간마다 앞뒤로 따라감'),
-    'ALIGN': ('자세 맞춤', '칸 안에서 위치·각도를 조금씩 고침'),
-    'DONE': ('주차 완료', '칸 안에 멈춤'),
-    'FAIL': ('주차 실패', ''),
-}
-
-
-def state_ko(table, state):
-    """Return (Korean name with original, description) for a state string such as 'FAIL align limit'."""
-    if not state:
-        return '-', ''
-    key, _, rest = state.partition(' ')
-    name, what = table.get(key, (key, ''))
-    return f'{name} ({key})', (rest if key == 'FAIL' and rest else what)
-
-
-def find_font():
-    """Return a font file that has Hangul, or None."""
-    cands = [
-        '/usr/share/fonts/truetype/nanum/NanumGothic.ttf',
-        '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc',
-        '/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc',
-        '/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc',
-        '/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc',
-    ]
-    try:
-        got = subprocess.run(
-            ['fc-match', '-f', '%{file}', ':lang=ko'],
-            capture_output=True,
-            text=True,
-            timeout=5,
-        ).stdout.strip()
-        if got:
-            cands.insert(0, got)
-    except (OSError, subprocess.SubprocessError):
-        pass
-    return next((c for c in cands if os.path.isfile(c)), None)
-
-
-class Writer:
-    """Draw text lines on a BGR frame: Hangul through PIL + a Korean font, else OpenCV (English only)."""
-
-    def __init__(self):
-        self.font, self.ko = {}, False
-        path = find_font()
-        try:
-            from PIL import Image, ImageDraw, ImageFont  # 있을 때만 (한글)
-
-            if path:
-                self.Image, self.ImageDraw, self.ImageFont, self.path, self.ko = (
-                    Image,
-                    ImageDraw,
-                    ImageFont,
-                    path,
-                    True,
-                )
-        except ImportError:
-            path = None
-        print(
-            f'[bag_video] 글꼴: {path if self.ko else "한글 글꼴 또는 PIL 없음 -> 영어 상태 이름"}',
-            flush=True,
-        )
-        self.items = []
-
-    def add(self, text, org, size=22, color=(235, 235, 235)):
-        self.items.append((text, org, size, color))
-
-    def draw(self, img):
-        if self.ko and self.items:
-            pil = self.Image.fromarray(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
-            d = self.ImageDraw.Draw(pil)
-            for text, (x, y), size, c in self.items:
-                if size not in self.font:
-                    self.font[size] = self.ImageFont.truetype(self.path, size)
-                d.text(
-                    (x, y - size), text, font=self.font[size], fill=(c[2], c[1], c[0])
-                )
-            img[:] = cv2.cvtColor(np.asarray(pil), cv2.COLOR_RGB2BGR)
-        else:
-            for text, org, size, c in self.items:
-                cv2.putText(
-                    img,
-                    text.encode('ascii', 'replace').decode(),
-                    org,
-                    cv2.FONT_HERSHEY_SIMPLEX,
-                    size / 32,
-                    c,
-                    1,
-                    cv2.LINE_AA,
-                )
-        self.items = []
 
 
 def path_segments(path):
@@ -174,12 +66,10 @@ class View:
     """World (odom, m) -> pixel in the left map square, fixed for the whole run."""
 
     def __init__(self, xs, ys, margin=0.25):
-        x0, x1, y0, y1 = (
-            min(xs) - margin,
-            max(xs) + margin,
-            min(ys) - margin,
-            max(ys) + margin,
-        )
+        x0 = min(xs) - margin
+        x1 = max(xs) + margin
+        y0 = min(ys) - margin
+        y1 = max(ys) + margin
         self.k = (MAP - 20) / max(x1 - x0, y1 - y0)  # px / m
         self.cx, self.cy = (x0 + x1) / 2, (y0 + y1) / 2
 

@@ -52,12 +52,11 @@ class LotDrive:
         self.cp = cp or CarParams()
         self.offset = LaneKeep(0.0, 0.0).offset  # 탐색이 맞추는 선 옆 거리 (같은 값)
         self.state, self.odom0, self.follow = 'IDLE', None, None
-        self.t, self.pose, self.records, self.calls = (
-            0.0,
-            None,
-            [],
-            [],
-        )  # 기록·서비스 호출 (노드가 꺼냄)
+        # 기록·서비스 호출 (노드가 꺼냄)
+        self.t = 0.0
+        self.pose = None
+        self.records = []
+        self.calls = []
 
     # --- 좌표 ---------------------------------------------------------------------
     def to_map(self, odom):

@@ -28,12 +28,12 @@ from pinky_wall_parking_maneuver.car_path import (
     PathFollower,  # 시험 대상
 )
 from pinky_wall_parking_maneuver.obstacles import ObsParams  # 차체 치수
+from pinky_wall_parking_maneuver.slot_lines import side_overshoot  # 연석 선 넘은 깊이
 from pinky_wall_parking_maneuver.slot_neighbors import neighbor_boxes  # 이웃 차 상자
 from pinky_wall_parking_maneuver.slot_parallel import (
     Slot,  # 칸
     SlotParams,  # 칸 파라미터
     plan_align,  # 정렬 계획
-    side_overshoot,  # 연석 선 넘은 깊이
 )
 
 CP, OP = CarParams(), ObsParams()

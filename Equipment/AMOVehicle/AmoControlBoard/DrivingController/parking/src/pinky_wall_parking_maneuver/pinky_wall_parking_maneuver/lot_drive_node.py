@@ -39,11 +39,10 @@ class LotDriveNode(Node):
         if not p['map_file']:
             raise ValueError('map_file parameter is required (lot map YAML)')
         self.drive = LotDrive(load_lot(p['map_file']), p['park_type'], p['lead_max'])
-        self.odom, self.sent, self.driving = (
-            None,
-            0,
-            False,
-        )  # odom, 발행한 기록 수, 명령 중
+        # odom, 발행한 기록 수, 명령 중
+        self.odom = None
+        self.sent = 0
+        self.driving = False
         self.cmd_pub = self.create_publisher(Twist, 'cmd_vel', 10)
         self.state_pub = self.create_publisher(String, 'lot_drive/state', 10)
         self.dbg_pub = self.create_publisher(
@@ -72,10 +71,8 @@ class LotDriveNode(Node):
 
     def on_start(self, request, response):
         if self.odom is None or not self.drive.begin(self.odom, self.now()):
-            response.success, response.message = (
-                False,
-                f'busy or no odom ({self.drive.state})',
-            )
+            response.success = False
+            response.message = f'busy or no odom ({self.drive.state})'
         else:
             response.success, response.message = True, self.drive.state
         self.flush()

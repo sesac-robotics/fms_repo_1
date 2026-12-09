@@ -65,10 +65,8 @@ def changed(rows, base):
         elif o['verdict'] != r['verdict']:
             out.append(f'{r["name"]}: 판정 {o["verdict"]} -> {r["verdict"]}')
         elif o['x_mm'] != '' and r.get('x_mm', '') != '':
-            dx, dy = (
-                float(r['x_mm']) - float(o['x_mm']),
-                float(r['y_mm']) - float(o['y_mm']),
-            )
+            dx = float(r['x_mm']) - float(o['x_mm'])
+            dy = float(r['y_mm']) - float(o['y_mm'])
             if max(abs(dx), abs(dy)) > MOVE:
                 out.append(f'{r["name"]}: 위치 ({dx:+.1f}, {dy:+.1f}) mm 달라짐')
     return out

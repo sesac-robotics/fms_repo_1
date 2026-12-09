@@ -17,7 +17,7 @@ import math  # 부호
 import numpy as np  # 상자 배열
 
 # --- 이 패키지 ---------------------------------------------------------------------
-from pinky_wall_parking_maneuver.slot_search import sat_hit  # 상자 겹침
+from pinky_wall_parking_maneuver.obstacles import sat_hit  # 상자 겹침
 
 EPS = 1e-6  # 맞닿음 = 겹침으로 보는 판정 대비 (m)
 
@@ -28,10 +28,9 @@ def free_lines(ins, p, cars):
     Boxes after the first `cars` are lines (curb, then the neighbor slots); car boxes are never changed.
     """
     cx, cy, c, s, hl, hw = ins.body(p)  # 차체 상자
-    ex, ey = (
-        hl * abs(c) + hw * abs(s),
-        hl * abs(s) + hw * abs(c),
-    )  # 칸 좌표 축으로 본 차체 반치수
+    # 칸 좌표 축으로 본 차체 반치수
+    ex = hl * abs(c) + hw * abs(s)
+    ey = hl * abs(s) + hw * abs(c)
     for i in range(cars, len(ins.boxes)):
         bx, by, _, _, bl, bw = b = ins.boxes[i]  # 선 상자 (칸 방향과 나란함)
         if not sat_hit((cx, cy, c, s, hl, hw), b):

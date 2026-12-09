@@ -62,10 +62,8 @@ def fit(top, segs, lp):
     ends, half = np.asarray(segs, dtype=float).reshape(-1, 2), 0.0  # 선분 끝점들
     pts = near_cells(top, segs, lp)
     th, d = axis(pts if len(pts) > 2 else ends)  # 선분 둘레의 칸 전체
-    e, n = (
-        np.array([math.cos(th), math.sin(th)]),
-        np.array([-math.sin(th), math.cos(th)]),
-    )
+    e = np.array([math.cos(th), math.sin(th)])
+    n = np.array([-math.sin(th), math.cos(th)])
     s = ends @ e
     pts = near_cells(
         top, [(*(e * s.min() + n * d), *(e * s.max() + n * d))], lp

@@ -32,10 +32,9 @@ def side_limit(occ, pose, line, op, need, max_a, radius):
         return None
     yaw, n, _ = line
     e, here = np.array([math.cos(yaw), math.sin(yaw)]), np.asarray(pose[:2], float)
-    s, q = (
-        (occ - here) @ e,
-        (occ - here) @ np.asarray(n, float),
-    )  # 앞으로, 칸 쪽으로 (로봇 중심 기준)
+    # 앞으로, 칸 쪽으로 (로봇 중심 기준)
+    s = (occ - here) @ e
+    q = (occ - here) @ np.asarray(n, float)
     rear, front, half = op.body_x[0], op.body_x[1], op.body_w
     x = half + need - q  # 점마다 필요한 옆 이동
     ahead = (

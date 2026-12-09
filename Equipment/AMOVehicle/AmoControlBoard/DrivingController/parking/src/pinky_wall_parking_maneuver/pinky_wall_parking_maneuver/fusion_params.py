@@ -1,7 +1,7 @@
 """src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/fusion_params.py - 칸 찾기 (slot_fusion) 설정값과 칸 자료
 
 역할: 칸 합치기 (slot_fusion.fuse), 차선 고르기 (lane_frame), 차선 기준 (lane_ref), 나눔 선 기억 (divider_memory) 이 함께 쓰는
-      설정값 FusionParams, 결과 칸 FusedSlot, 차선 기준을 실은 선 목록 Lines. ROS 미사용.
+      설정값 FusionParams, 결과 칸 FusedSlot, 차선 기준을 실은 선 목록 Lines, 결과 이유 기록 why, 칸 고르기 pick_along. ROS 미사용.
 표준 칸 크기 (width, length) = 선 가운데 사이 간격. 카메라가 재는 선 위치가 선 (테이프) 가운데이고 칸 채움·이웃 칸 자리·
       경로 계획의 칸 선 상자가 모두 그 간격으로 계산하기 때문. 실물 판 = 안쪽 230 x 120 + 선 폭 10 = 240 x 130 mm
       (12-01 도면, 12-09 자 241 x 129.5). 다른 판 (시뮬 장면 = 선 가운데 230 x 120) 은 launch 인자 slot_length / slot_width.
@@ -10,6 +10,7 @@
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
+import math  # 각도
 from dataclasses import dataclass  # 파라미터 묶음
 
 
@@ -60,3 +61,19 @@ class Lines(list):
     """Map lines with the lane reference of LaneRef (lane_ref = (e, n, t0, (s0, s1)), None = nearest-line rule)."""
 
     lane_ref = None
+
+
+def why(diag, reason, **counts):
+    """Store the reason (and counts) of the last fuse() result in diag, if given."""
+    if diag is not None:
+        diag.clear()
+        diag.update(reason=reason, **counts)
+
+
+def pick_along(cands, n, need):
+    """Return the n-th (1 = first) candidate with check == need along the lane direction, or None."""
+    ok = sorted(
+        (q for q in cands if q.src['check'] == need),
+        key=lambda q: q.cx * math.cos(q.yaw) + q.cy * math.sin(q.yaw),
+    )
+    return ok[n - 1] if len(ok) >= n else None

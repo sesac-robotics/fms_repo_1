@@ -11,16 +11,14 @@ import time  # 계획 시간
 
 # --- 외부 라이브러리 ---------------------------------------------------------------
 import numpy as np  # 점 배열
+from pinky_wall_parking_maneuver.astar_motion import HaParams  # 탐색 파라미터
 
 # --- 이 패키지 ---------------------------------------------------------------------
 from pinky_wall_parking_maneuver.car_path import (
     CarParams,  # 차량 파라미터
     planner,  # Reeds-Shepp
 )
-from pinky_wall_parking_maneuver.hybrid_astar import (
-    HaParams,  # 탐색 파라미터
-    HybridAStar,  # 계획기
-)
+from pinky_wall_parking_maneuver.hybrid_astar import HybridAStar  # 계획기
 from pinky_wall_parking_maneuver.obstacles import (
     ObsParams,  # 장애물 파라미터
     Obstacles,  # 장애물 묶음

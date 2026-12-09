@@ -71,12 +71,10 @@ class Ref(InSlot):
         return out
 
     def search(self, start, done, timeout, max_nodes, extra=None, min_n=1, first=None):
-        k, sp, seen, video = (
-            1.0 / self.sp.radius,
-            self.sp,
-            set(),
-            self.sp.style == 'video',
-        )
+        k = 1.0 / self.sp.radius
+        sp = self.sp
+        seen = set()
+        video = self.sp.style == 'video'
         q, t0 = deque([(start, 0, None, 0, self.deep(start))]), time.monotonic()
         self.nodes, ks = 0, (k, -k, 0.0)
         while q and self.nodes < max_nodes and time.monotonic() - t0 < timeout:
@@ -164,10 +162,8 @@ def test_same_paths_video_style(gear):
 
 def test_poses_behave_like_a_list():
     x, y, t = np.arange(5.0), np.arange(5.0) * 2, np.arange(5.0) * 3
-    pts, ref = (
-        Poses(x, y, t, 1, 4),
-        list(zip(x.tolist(), y.tolist(), t.tolist(), strict=False))[1:4],
-    )
+    pts = Poses(x, y, t, 1, 4)
+    ref = list(zip(x.tolist(), y.tolist(), t.tolist(), strict=False))[1:4]
     assert (
         len(pts) == 3
         and pts[0] == ref[0]

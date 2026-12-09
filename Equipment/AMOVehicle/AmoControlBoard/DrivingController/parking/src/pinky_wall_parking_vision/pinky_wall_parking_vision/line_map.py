@@ -25,10 +25,7 @@
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
 import math  # 각도
-from dataclasses import (
-    dataclass,  # 파라미터 묶음
-    replace,  # 파라미터 일부 바꾸기
-)
+from dataclasses import replace  # 파라미터 일부 바꾸기
 
 # --- 외부 라이브러리 ---------------------------------------------------------------
 import cv2  # 격자 변환
@@ -50,40 +47,13 @@ from pinky_wall_parking_vision.line_slot import (
     occluder_mask,  # 이웃 차 영역
     top_view,  # 바닥 역투영
 )
-
-
-@dataclass
-class MapParams:
-    bounds: tuple = (-0.2, 1.6, -0.6, 0.6)  # 지도 x0, x1, y0, y1 (m)
-    min_seen: int = 2  # 칸을 본 최소 횟수
-    min_ratio: float = 0.5  # 선으로 보인 비율 최소
-    gain: float = 0.5  # 보정 갱신 비율
-    max_deg: float = 3.0  # 한 번 보정 방향 한도 (deg)
-    max_d: float = 0.015  # 한 번 보정 옆 위치 한도 (m)
-    ref_frames: int = 2  # 기준 선을 정하는 장 수
-    correct: bool = False  # 자세 보정 사용 (기본 끔, 아래 참고)
-
-
-def compose(a, b):
-    """Return pose a o b (x, y, yaw)."""
-    c, s = math.cos(a[2]), math.sin(a[2])
-    return (a[0] + c * b[0] - s * b[1], a[1] + s * b[0] + c * b[1], a[2] + b[2])
-
-
-def to_map(line, pose):
-    """Return a robot-frame line (theta, d) in the map frame given the robot pose."""
-    th = line[0] + pose[2]
-    return th, line[1] + (-math.sin(th) * pose[0] + math.cos(th) * pose[1])
-
-
-def align(line, ref):
-    """Return (theta, d) flipped by pi if needed so that theta is within pi/2 of ref theta."""
-    th, d = line
-    if abs(math.remainder(th - ref[0], 2 * math.pi)) > math.pi / 2:
-        th, d = th + math.pi, -d
-    return ref[0] + math.remainder(
-        th - ref[0], 2 * math.pi
-    ), d  # ref 근처 각도로 (평균용)
+from pinky_wall_parking_vision.map_math import (
+    MapParams,
+    align,
+    compose,
+    corrected,
+    lane_of,
+)
 
 
 class LineMap:
@@ -125,50 +95,19 @@ class LineMap:
 
     def lane(self, lines, pose):
         """Return the lane-side line (map frame) seen in this image, or None (longest fitted line near the ref)."""
-        cands = [
-            align(to_map(ln[:2], pose), self.ref or (to_map(ln[:2], pose)[0], 0))
-            + (ln[3] - ln[2],)
-            for ln in lines
-        ]
-        if self.ref:
-            cands = [
-                c
-                for c in cands
-                if abs(math.remainder(c[0] - self.ref[0], 2 * math.pi))
-                < math.radians(10)
-                and abs(c[1] - self.ref[1]) < 0.06
-            ]
-        return (
-            max(cands, key=lambda c: c[2])[:2] if cands else None
-        )  # 방향·위치는 line_fit 이 맞춘 값
+        return lane_of(lines, pose, self.ref)
 
     def correct(self, obs, odom):
         """Update the odom -> map correction from a lane-line observation made at pose corr o odom."""
-        pose = compose(self.corr, odom)
-        dth = math.remainder(self.ref[0] - obs[0], 2 * math.pi)
-        a = self.mp.gain * max(
-            -math.radians(self.mp.max_deg), min(math.radians(self.mp.max_deg), dth)
-        )
-        c, s = math.cos(a), math.sin(a)
-        n = np.array([-math.sin(obs[0] + a), math.cos(obs[0] + a)])  # 돌린 뒤 선 법선
-        q = (
-            np.array([-math.sin(obs[0]), math.cos(obs[0])]) * obs[1] - pose[:2]
-        )  # 로봇 -> 선 위 한 점
-        d_new = n @ (
-            np.array([[c, -s], [s, c]]) @ q + pose[:2]
-        )  # 로봇 둘레로 돌린 뒤 거리
-        dd = self.mp.gain * max(-self.mp.max_d, min(self.mp.max_d, self.ref[1] - d_new))
-        t = np.array(pose[:2]) - np.array([[c, -s], [s, c]]) @ pose[:2] + dd * n
-        self.corr = compose((float(t[0]), float(t[1]), a), self.corr)
+        self.corr = corrected(self.corr, self.ref, obs, odom, self.mp)
 
     def add(self, rgb, odom, boxes=None):
         """Add one image taken at odom pose (x, y, yaw); return the corrected map pose."""
         lp, cam = self.lp, self.cam
         occ = occluder_mask(boxes or [], cam, lp)
-        top, vis = (
-            line_top(rgb, occ, cam, lp, self.xp),
-            top_view(255 - occ, cam, lp),
-        )  # 선, 보인 영역
+        # 선, 보인 영역
+        top = line_top(rgb, occ, cam, lp, self.xp)
+        vis = top_view(255 - occ, cam, lp)
         lines = fit_lines(top, lp)
         obs = self.lane(lines, compose(self.corr, odom))
         if obs is not None and self.ref is None:
@@ -236,10 +175,8 @@ class LineMap:
         )  # 격자 원점 차이
         out = []
         for th, d, s0, s1 in fit_lines(self.evidence(sure), self.lp):
-            n, e = (
-                np.array([-math.sin(th), math.cos(th)]),
-                np.array([math.cos(th), math.sin(th)]),
-            )
+            n = np.array([-math.sin(th), math.cos(th)])
+            e = np.array([math.cos(th), math.sin(th)])
             out.append((th, d + n @ off, s0 + e @ off, s1 + e @ off))
         return out
 

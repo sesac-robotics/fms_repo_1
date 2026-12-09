@@ -47,26 +47,22 @@ class SelfFilter:
         resume=2.0,
         slip=SLIP,
     ):
-        self.half, self.outer, self.near = (
-            body_half(op),
-            outer,
-            near,
-        )  # 차체 (반길이, 반폭, 중심 x), 바깥 여유, 보정표
-        self.inner, self.hold, self.pad = (
-            inner,
-            hold,
-            pad,
-        )  # 띠 안쪽 폭 (m), 가림 유지 (s), 앞뒤 빔 수
-        self.min_beams, self.resume, self.slip = (
-            min_beams,
-            resume,
-            slip,
-        )  # 가림 판정 빔 수, 재개 대기 (s), 움직임 한도
-        self.last, self.dirs, self.paused = (
-            None,
-            None,
-            None,
-        )  # 빔별 자기 몸 시각, 빔 방향, [멈춘 자세, 시각]
+        # 차체 (반길이, 반폭, 중심 x), 바깥 여유, 보정표
+        self.half = body_half(op)
+        self.outer = outer
+        self.near = near
+        # 띠 안쪽 폭 (m), 가림 유지 (s), 앞뒤 빔 수
+        self.inner = inner
+        self.hold = hold
+        self.pad = pad
+        # 가림 판정 빔 수, 재개 대기 (s), 움직임 한도
+        self.min_beams = min_beams
+        self.resume = resume
+        self.slip = slip
+        # 빔별 자기 몸 시각, 빔 방향, [멈춘 자세, 시각]
+        self.last = None
+        self.dirs = None
+        self.paused = None
 
     def depth(self, pts):
         """Return how far (m) body-frame points (base_footprint) lie inside the body box (negative = outside)."""
@@ -147,10 +143,8 @@ class SelfFilter:
                 if self.touching(pose, pts)
                 else ('go', None)
             )
-        at, turn = (
-            self.paused[0],
-            math.remainder(pose[2] - self.paused[0][2], 2 * math.pi),
-        )
+        at = self.paused[0]
+        turn = math.remainder(pose[2] - self.paused[0][2], 2 * math.pi)
         if (
             math.hypot(pose[0] - at[0], pose[1] - at[1]) > self.slip[0]
             or abs(turn) > self.slip[1]

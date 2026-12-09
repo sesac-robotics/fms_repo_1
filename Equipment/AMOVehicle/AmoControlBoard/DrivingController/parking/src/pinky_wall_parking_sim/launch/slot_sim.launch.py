@@ -47,6 +47,7 @@ from launch.substitutions import LaunchConfiguration  # 인자 값 읽기
 from launch_ros.actions import Node  # static tf 발행
 
 # ==================== 이 패키지 ============================
+from pinky_wall_parking_sim.slot_sim_args import ARGS  # 인자 표
 from pinky_wall_parking_sim.slot_world import (  # SDF 월드 생성
     start_layout,
     write_slot_world,
@@ -176,68 +177,11 @@ def generate_launch_description():
     return LaunchDescription(
         [
             DeclareLaunchArgument(
-                'slot_width',
-                default_value='150',
-                description='Slot inner width in mm (0 < w <= 190)',
-            ),
-            DeclareLaunchArgument(
-                'side_gap',
-                default_value='50',
-                description='Gap between slot left wall and side room wall in mm',
-            ),
-            DeclareLaunchArgument(
-                'start_dist',
-                default_value='',
-                description='Robot base distance out of the slot entrance in mm (empty: original)',
-            ),
-            DeclareLaunchArgument(
-                'start_lat',
-                default_value='0',
-                description='Robot lateral offset from slot axis in mm',
-            ),
-            DeclareLaunchArgument(
-                'start_yaw',
-                default_value='0',
-                description='Robot yaw in deg (0: rear faces the slot)',
-            ),
-            DeclareLaunchArgument(
-                'use_gpu',
-                default_value='true',
-                description='true: hardware OpenGL. false: Mesa software rendering',
-            ),
-            DeclareLaunchArgument(
-                'viewer',
-                default_value='true',
-                description='Open the MuJoCo viewer window',
-            ),
-            DeclareLaunchArgument(
-                'camera', default_value='true', description='Publish /camera/image_raw'
-            ),
-            DeclareLaunchArgument(
-                'physics_config',
-                default_value=REAL_CAMERA_CONFIG,
-                description='MuJoCo settings YAML (empty: pinky default mujoco.yaml)',
-            ),
-            DeclareLaunchArgument(
-                'mouth_width',
-                default_value='',
-                description='Slot width at the entrance in mm (empty: slot_width, parallel walls)',
-            ),
-            DeclareLaunchArgument(
-                'side_end',
-                default_value='',
-                description='Room side wall end past the entrance line in mm (empty: board end)',
-            ),
-            DeclareLaunchArgument(
-                'cam_tilt_deg',
-                default_value='8',
-                description='Camera tilt down in deg (real Pinky estimate before calibration)',
-            ),
-            DeclareLaunchArgument(
-                'lidar_model',
-                default_value='ideal',
-                description='ideal: /scan as is. real_c1: also /scan_real with real RPLIDAR C1 traits',
-            ),
-            OpaqueFunction(function=setup),
+                n,
+                default_value=REAL_CAMERA_CONFIG if d is None else d,
+                description=text,
+            )
+            for n, d, text in ARGS
         ]
+        + [OpaqueFunction(function=setup)]
     )

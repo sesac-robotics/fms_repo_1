@@ -61,11 +61,9 @@ def scan(parts=(), points=(), pose=(0.0, 0.0, 0.0), near=NEAR):
     for deg, rng in parts:
         r[int(round((deg + 180.0) / 0.5))] = rng
     c, s = math.cos(pose[2]), math.sin(pose[2])
-    lx, ly, la = (
-        pose[0] + c * LIDAR[0] - s * LIDAR[1],
-        pose[1] + s * LIDAR[0] + c * LIDAR[1],
-        pose[2] + LIDAR[2],
-    )
+    lx = pose[0] + c * LIDAR[0] - s * LIDAR[1]
+    ly = pose[1] + s * LIDAR[0] + c * LIDAR[1]
+    la = pose[2] + LIDAR[2]
     for x, y in points:
         beam = math.degrees(
             math.remainder(math.atan2(y - ly, x - lx) - la, 2 * math.pi)
@@ -166,10 +164,8 @@ def test_hand_near_the_body_keeps_waiting_and_moving_the_robot_fails():
 
 def test_obstacle_at_the_body_edge_stops_the_robot():
     for near in (NEAR, None):  # 실물 보정표 / 시뮬
-        guard, wall = (
-            SelfFilter(OP, OUTER, near),
-            [(0.200, y) for y in np.arange(-0.03, 0.031, 0.005)],
-        )
+        guard = SelfFilter(OP, OUTER, near)
+        wall = [(0.200, y) for y in np.arange(-0.03, 0.031, 0.005)]
         hits, gaps = [], []  # 판정, 앞 끝 ~ 벽 거리
         for k in range(45):  # 앞 끝 (축 앞 42 mm) 이 벽에 다가가 닿음
             pose = (0.118 + 0.001 * k, 0.0, 0.0)

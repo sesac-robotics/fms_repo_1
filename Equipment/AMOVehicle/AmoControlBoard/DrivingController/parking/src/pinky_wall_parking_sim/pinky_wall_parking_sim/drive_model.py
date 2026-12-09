@@ -21,10 +21,9 @@ class DriveLag:
     timeout: float = 0.3  # 명령 끊김 정지 (s)
 
     def __post_init__(self):
-        self.cmds, self.goal = (
-            deque(),
-            (0.0, 0.0, -math.inf),
-        )  # 대기 명령, 반영 중인 목표 (v, w, 시각)
+        # 대기 명령, 반영 중인 목표 (v, w, 시각)
+        self.cmds = deque()
+        self.goal = (0.0, 0.0, -math.inf)
         self.v, self.w, self.t = 0.0, 0.0, None  # 지금 속도, 지난 계산 시각
 
     def push(self, t, v, w):

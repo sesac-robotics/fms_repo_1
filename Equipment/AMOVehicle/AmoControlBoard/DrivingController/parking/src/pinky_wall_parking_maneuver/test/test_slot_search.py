@@ -73,10 +73,8 @@ def ref_stroke(ins, p, d, k):
         if k == 0:
             nx, ny = x + d * ds * math.cos(th), y + d * ds * math.sin(th)
         else:
-            nx, ny = (
-                x + (math.sin(t2) - math.sin(th)) / k,
-                y - (math.cos(t2) - math.cos(th)) / k,
-            )
+            nx = x + (math.sin(t2) - math.sin(th)) / k
+            ny = y - (math.cos(t2) - math.cos(th)) / k
         if ins.hit((nx, ny, t2)):
             break
         x, y, th = nx, ny, t2
@@ -111,10 +109,9 @@ def test_strokes_match_one_by_one(name):
 @pytest.mark.parametrize('name', ['real240', 'nbs230'])
 def test_hits_match_scalar_sat(name):
     ins, rng = scene(name), np.random.default_rng(0)
-    x, y = (
-        rng.uniform(-0.25, 0.25, 3000),
-        rng.uniform(-0.08, 0.20, 3000),
-    )  # 칸 둘레 자세
+    # 칸 둘레 자세
+    x = rng.uniform(-0.25, 0.25, 3000)
+    y = rng.uniform(-0.08, 0.20, 3000)
     th = rng.uniform(-0.9, 0.9, 3000)  # 각도 한도 (45 deg) 밖 포함
     c, s = np.cos(th), np.sin(th)
     got = ins.hits(x + ins.off * c, y + ins.off * s, c, s, th)

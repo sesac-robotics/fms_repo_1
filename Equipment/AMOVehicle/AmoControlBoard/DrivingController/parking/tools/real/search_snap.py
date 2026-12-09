@@ -21,12 +21,11 @@ from pinky_wall_parking_vision.line_slot import occluder_mask  # 라이다 가�
 
 def snap_image(path, bgr, boxes, lmap, raw, lines, occ_pts, cands, odom, fp, op, text):
     """Save one picture: camera image (lidar-hidden area in red) beside the line map around the robot."""
-    cam, lp, scale, span = (
-        lmap.cam,
-        lmap.lp,
-        800.0,
-        (-0.15, 0.75, -0.45, 0.45),
-    )  # 지도 그림: px/m, 로봇 기준 범위
+    # 지도 그림: px/m, 로봇 기준 범위
+    cam = lmap.cam
+    lp = lmap.lp
+    scale = 800.0
+    span = (-0.15, 0.75, -0.45, 0.45)
     left = cam.rectify(bgr).copy()
     hid = occluder_mask(boxes, cam, lp) > 0
     left[hid] = (0.45 * left[hid] + 0.55 * np.array([0, 0, 255])).astype(
@@ -52,10 +51,8 @@ def snap_image(path, bgr, boxes, lmap, raw, lines, occ_pts, cands, odom, fp, op,
 
     def seg(ln, color, thick):
         th, d, s0, s1 = ln
-        m, u = (
-            np.array([-math.sin(th), math.cos(th)]),
-            np.array([math.cos(th), math.sin(th)]),
-        )
+        m = np.array([-math.sin(th), math.cos(th)])
+        u = np.array([math.cos(th), math.sin(th)])
         cv2.line(
             right, px(m * d + u * s0), px(m * d + u * s1), color, thick, cv2.LINE_AA
         )
@@ -70,10 +67,8 @@ def snap_image(path, bgr, boxes, lmap, raw, lines, occ_pts, cands, odom, fp, op,
             right, px(n * t0 + e * s0), px(n * t0 + e * s1), (0, 255, 0), 2, cv2.LINE_AA
         )
     for i, c in enumerate(cands):  # 칸 후보 = 하늘색 (첫째 굵게)
-        e, n = (
-            np.array([math.cos(c.yaw), math.sin(c.yaw)]),
-            np.array([-math.sin(c.yaw), math.cos(c.yaw)]),
-        )
+        e = np.array([math.cos(c.yaw), math.sin(c.yaw)])
+        n = np.array([-math.sin(c.yaw), math.cos(c.yaw)])
         box = [
             np.array([c.cx, c.cy]) + a * e * c.length / 2 + b * n * c.width / 2
             for a, b in ((1, 1), (1, -1), (-1, -1), (-1, 1))
@@ -86,10 +81,8 @@ def snap_image(path, bgr, boxes, lmap, raw, lines, occ_pts, cands, odom, fp, op,
             2 if i == 0 else 1,
         )
     hl, hw, off = body_half(op)
-    e, n = (
-        np.array([math.cos(odom[2]), math.sin(odom[2])]),
-        np.array([-math.sin(odom[2]), math.cos(odom[2])]),
-    )
+    e = np.array([math.cos(odom[2]), math.sin(odom[2])])
+    n = np.array([-math.sin(odom[2]), math.cos(odom[2])])
     body = [
         np.array(odom[:2]) + e * (off + a * hl) + n * b * hw
         for a, b in ((1, 1), (1, -1), (-1, -1), (-1, 1))

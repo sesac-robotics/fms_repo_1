@@ -22,6 +22,7 @@ import numpy as np  # 배열
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bag_decode as bv  # noqa: E402  bag 읽기
+from bag_msgs import dec_image  # noqa: E402  영상 풀기
 from pinky_wall_parking_vision.line_map import LineMap  # noqa: E402
 
 PERIOD, TOL = 0.2, 0.005  # 노드와 같은 영상 간격, 지도 칸
@@ -61,7 +62,7 @@ def main():
                 continue
             img_t = t
             bgr = cv2.imdecode(
-                np.frombuffer(bv.dec_image(data)[1], np.uint8), cv2.IMREAD_COLOR
+                np.frombuffer(dec_image(data)[1], np.uint8), cv2.IMREAD_COLOR
             )
             if bgr is None:
                 continue

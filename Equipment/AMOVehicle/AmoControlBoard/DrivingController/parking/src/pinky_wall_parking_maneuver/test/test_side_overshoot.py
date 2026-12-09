@@ -7,10 +7,10 @@
 
 # --- 이 패키지 ---------------------------------------------------------------------
 from pinky_wall_parking_maneuver.obstacles import ObsParams  # 차체 치수
+from pinky_wall_parking_maneuver.slot_lines import side_overshoot  # 시험 대상
 from pinky_wall_parking_maneuver.slot_parallel import (
     Slot,  # 칸
     SlotParams,  # 칸 파라미터
-    side_overshoot,  # 시험 대상
 )
 
 OP, SP = ObsParams(), SlotParams()

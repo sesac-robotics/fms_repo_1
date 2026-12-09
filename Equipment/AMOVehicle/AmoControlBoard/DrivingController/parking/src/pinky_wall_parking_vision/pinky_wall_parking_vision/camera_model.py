@@ -63,10 +63,9 @@ class Camera:
             self.maps = cv2.initUndistortRectifyMap(
                 k, np.asarray(p.dist, float), None, new, self.size, cv2.CV_16SC2
             )
-        t, r = (
-            math.radians(p.tilt_deg),
-            math.radians(-p.roll_deg),
-        )  # roll + = 오른쪽 위로
+        # roll + = 오른쪽 위로
+        t = math.radians(p.tilt_deg)
+        r = math.radians(-p.roll_deg)
         ry = np.array(
             [[math.cos(t), 0, math.sin(t)], [0, 1, 0], [-math.sin(t), 0, math.cos(t)]]
         )

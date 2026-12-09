@@ -23,7 +23,7 @@ import numpy as np  # 점 배열
 from pinky_wall_parking_maneuver.obstacles import ObsParams  # 원통 파라미터
 from pinky_wall_parking_maneuver.occupancy import LidarView  # 시험 대상
 from pinky_wall_parking_maneuver.slot_fusion import fuse  # 시험 대상
-from test_slot_fusion import (
+from slot_fusion_helpers import (
     CARS,  # 차 중심 (같은 폴더)
     CURB,  # 연석 선 (같은 폴더)
     EMPTY,  # 빈 칸 중심 (같은 폴더)
@@ -59,10 +59,8 @@ def dist(f, scene_xy):
 
 def test_lidar_view_counts_scans_and_range():
     view = LidarView(ObsParams(), min_hits=3, max_range=1.2)
-    wall, far = (
-        np.array([[0.503, -0.203], [0.513, -0.203], [0.523, -0.203]]),
-        np.array([[2.0, 0.0], [2.005, 0.0]]),
-    )
+    wall = np.array([[0.503, -0.203], [0.513, -0.203], [0.523, -0.203]])
+    far = np.array([[2.0, 0.0], [2.005, 0.0]])
     for k in range(3):
         assert len(view.occupied()) == 0  # 2 장까지는 물체 아님
         view.update(
@@ -152,10 +150,8 @@ def test_camera_sets_position():
 
 
 def test_next_slot_when_first_is_occupied():
-    lane, curb = (
-        seg((0.255, -0.14), (1.175, -0.14)),
-        seg((0.255, -0.26), (1.175, -0.26)),
-    )
+    lane = seg((0.255, -0.14), (1.175, -0.14))
+    curb = seg((0.255, -0.26), (1.175, -0.26))
     lines = [lane, curb, div(0.485), div(0.715), div(0.945), div(1.175)]  # 칸 4 개
     f = run(lines, [(0.370, -0.200)], face(0.55, 0.65, -0.17))[
         0
@@ -164,10 +160,9 @@ def test_next_slot_when_first_is_occupied():
 
 
 def test_occluders_are_cells_ahead_in_the_robot_frame():
-    view, pose = (
-        LidarView(ObsParams()),
-        (0.2, 0.1, math.radians(90.0)),
-    )  # 로봇: +y 를 봄
+    # 로봇: +y 를 봄
+    view = LidarView(ObsParams())
+    pose = (0.2, 0.1, math.radians(90.0))
     pts = np.array(
         [[0.205, 0.505], [0.405, 0.105], [0.205, -0.295]]
     )  # 앞 0.4 m, 오른쪽 0.2 m, 뒤 0.4 m

@@ -106,16 +106,12 @@ def setup(context):
     lead = float(arg['lead_max'])
     jx = jy = ja = 0.0
     if arg['seed']:  # 같은 seed = 같은 출발
-        rng, dxy, dyaw = (
-            random.Random(int(arg['seed'])),
-            float(arg['jitter_xy']),
-            float(arg['jitter_deg']),
-        )
-        jx, jy, ja = (
-            rng.uniform(-dxy, dxy),
-            rng.uniform(-dxy, dxy),
-            rng.uniform(-dyaw, dyaw),
-        )
+        rng = random.Random(int(arg['seed']))
+        dxy = float(arg['jitter_xy'])
+        dyaw = float(arg['jitter_deg'])
+        jx = rng.uniform(-dxy, dxy)
+        jy = rng.uniform(-dxy, dxy)
+        ja = rng.uniform(-dyaw, dyaw)
     print(
         f'[lot_sim] map {arg["map"]} row {row.name} slots {row.slots} ({length:.3f} x {width:.3f}), truth '
         f'{arg["slot"] or row.slots[0]} ({sx:.3f}, {sy:.3f}), seed {arg["seed"] or "-"} start offset '

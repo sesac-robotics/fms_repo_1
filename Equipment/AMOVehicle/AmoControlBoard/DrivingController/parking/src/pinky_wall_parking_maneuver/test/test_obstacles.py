@@ -16,14 +16,16 @@ from pinky_wall_parking_maneuver.obstacles import (
     Obb,  # 상자
     ObsParams,  # 파라미터
     Obstacles,  # 장애물 묶음
-    PuckTrack,  # 중심 누적
-    cluster,  # 묶음 나누기
-    fit_puck,  # 퍼크 원 맞춤
     obb_circle_overlap,  # 상자-원
     obb_overlap,  # 상자-상자
     pinky_obstacle,  # 퍼크 -> 장애물
     points_in_obb,  # 상자-점
     pose_collides,  # 자세 충돌
+)
+from pinky_wall_parking_maneuver.pucks import (
+    PuckTrack,  # 중심 누적
+    cluster,  # 묶음 나누기
+    fit_puck,  # 퍼크 원 맞춤
     split_scan,  # 퍼크 / 나머지
 )
 

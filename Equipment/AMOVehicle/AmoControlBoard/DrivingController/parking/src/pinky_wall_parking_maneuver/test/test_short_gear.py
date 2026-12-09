@@ -48,10 +48,9 @@ def plan(entry_gear):
         tol_x=0.005,
         entry_gear=entry_gear,
     )
-    hl, hw = (
-        (OP.body_x[1] - OP.body_x[0]) / 2,
-        OP.body_w,
-    )  # 앞뒤 이웃 = 핑키 크기 상자 (그때 경로 재현)
+    # 앞뒤 이웃 = 핑키 크기 상자 (그때 경로 재현)
+    hl = (OP.body_x[1] - OP.body_x[0]) / 2
+    hw = OP.body_w
     nbs = [Obb(x, -0.2, 0.0, hl, hw) for x in (0.387, 0.847)]
     return plan_slot_parallel(START, SLOT, nbs, plan_area(START, SLOT, sp), CP, OP, sp)
 
@@ -62,12 +61,10 @@ def length(pts):
 
 def drive(gears, short, lag):
     """Follow gears from START; return the end yaw in the slot (deg)."""
-    follow, (x, y, th), late, cmd = (
-        PathFollower(gears, CP, short),
-        START,
-        [(0.0, 0.0)] * lag,
-        (0.0, 0.0),
-    )
+    follow = PathFollower(gears, CP, short)
+    (x, y, th) = START
+    late = [(0.0, 0.0)] * lag
+    cmd = (0.0, 0.0)
     for i in range(100000):
         if i % 5 == 0:
             if follow.done:

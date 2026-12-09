@@ -73,12 +73,11 @@ class GoalInbox:
     """Keep sizes, cars and occupied cells by header time; call on_goal(pose (x, y, yaw), time) when a goal arrives."""
 
     def __init__(self, node, on_goal):
-        self.sizes, self.cars, self.occ, self.on_goal = (
-            {},
-            {},
-            {},
-            on_goal,
-        )  # 시각 -> (길이, 폭) / [(x, y), ...]
+        # 시각 -> (길이, 폭) / [(x, y), ...]
+        self.sizes = {}
+        self.cars = {}
+        self.occ = {}
+        self.on_goal = on_goal
         for (kind, name), call in zip(
             TOPICS,
             (self.on_size, self.on_cars, self.on_occ, self.on_pose),

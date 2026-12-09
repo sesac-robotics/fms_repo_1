@@ -57,11 +57,9 @@ class StateTextNode(Node):
             self.get_clock().now().to_msg(),
         )
         m.ns, m.id, m.type, m.action = 'state', 0, Marker.TEXT_VIEW_FACING, Marker.ADD
-        m.pose.position.z, m.pose.orientation.w, m.scale.z = (
-            self.p['height'],
-            1.0,
-            self.p['size'],
-        )
+        m.pose.position.z = self.p['height']
+        m.pose.orientation.w = 1.0
+        m.scale.z = self.p['size']
         m.color.r, m.color.g, m.color.b, m.color.a = 1.0, 1.0, 1.0, 1.0
         m.text = label(
             self.state['search'], self.state['park'], self.now() - self.t_change

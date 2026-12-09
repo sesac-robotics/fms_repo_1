@@ -17,11 +17,8 @@ import sys  # 인자, 같은 폴더 도구 경로
 import numpy as np  # 배열
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from bag_decode import (  # noqa: E402
-    dec_pose_array,  # noqa: E402  이웃 차 목록
-    load,  # noqa: E402  bag 읽기
-    odom_at,  # noqa: E402  시각 t 의 odom
-)
+from bag_decode import load, odom_at  # noqa: E402
+from bag_msgs import dec_pose_array  # noqa: E402
 from bag_read import read_mcap  # noqa: E402  goal_cars 읽기
 
 

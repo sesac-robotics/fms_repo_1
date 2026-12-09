@@ -26,39 +26,29 @@ sys.path[:0] = [
 ]
 from pinky_wall_parking_maneuver.fusion_params import FusionParams  # noqa: E402
 from pinky_wall_parking_maneuver.obstacles import ObsParams  # noqa: E402
-from pinky_wall_parking_maneuver.search_core import (  # noqa: E402
-    DEFAULTS,  # noqa: E402
-    SearchCore,  # noqa: E402
-)
+from pinky_wall_parking_maneuver.search_core import SearchCore  # noqa: E402
+from pinky_wall_parking_maneuver.search_params import DEFAULTS  # noqa: E402
 from pinky_wall_parking_vision.camera_model import (  # noqa: E402
     Camera,  # noqa: E402
     CamParams,  # noqa: E402
 )
 
 CAM_FILE = os.path.join(REPO, 'src/pinky_wall_parking_vision/config/camera_pinky1.yaml')
-X0, LEN, WID, OFF = (
-    0.25,
-    0.240,
-    0.130,
-    0.0786,
-)  # 줄 시작 x, 칸 길이·폭, 로봇 -> 차선 (m)
+# 줄 시작 x, 칸 길이·폭, 로봇 -> 차선 (m)
+X0 = 0.25
+LEN = 0.240
+WID = 0.130
+OFF = 0.0786
 LINE = 0.010  # 선 폭 (m)
 SS = 2  # 영상 초표본 배수
 V, DT, EVERY = 0.03, 1 / 30, 6  # 속도 (m/s), 적분 간격 (s), 영상 = 6 걸음
-ERRS = [
-    {'dt': 0.25},
-    {'dt': -0.25},
-    {'dt': 0.5},
-    {'dt': -0.5},
-    {'dr': 0.5},
-    {'dr': -0.5},
-    {'dyaw': 1.0},
-    {'dyaw': -1.0},
-    {'dz': 0.002},
-    {'dz': -0.002},
-    {'odom_scale': 0.98},
-    {'odom_scale': 1.02},
-]
+ERRS = (
+    [{'dt': d} for d in (0.25, -0.25, 0.5, -0.5)]
+    + [{'dr': d} for d in (0.5, -0.5)]
+    + [{'dyaw': d} for d in (1.0, -1.0)]
+    + [{'dz': d} for d in (0.002, -0.002)]
+    + [{'odom_scale': d} for d in (0.98, 1.02)]
+)  # 입력 오차 조건 (순서 = 결과 표 순서)
 STARTS = [
     {'start': s}
     for s in (
@@ -85,10 +75,9 @@ def cameras(dt=0.0, dr=0.0, dz=0.0, dyaw=0.0):
     with open(CAM_FILE) as f:
         c = yaml.safe_load(f)
     p = np.array(c['projection_matrix']['data'], float).reshape(3, 4)[:, :3]
-    tilt, roll = (
-        c['tilt_deg'] + dt,
-        c['roll_deg'] + dr,
-    )  # 참 카메라 = 보정 파일 + 넣은 오차
+    # 참 카메라 = 보정 파일 + 넣은 오차
+    tilt = c['tilt_deg'] + dt
+    roll = c['roll_deg'] + dr
     par = CamParams(
         width=640,
         height=480,
@@ -187,10 +176,8 @@ def run(free, start=(0.0, 0.0, 0.0), odom_scale=1.0, **err):
             if core.end:
                 return {'verdict': 'FAIL', 'info': f'{core.end[:50]} | cands {n}'}
         pose[2] += core.keep.turn(od) * DT
-        pose[0], pose[1] = (
-            pose[0] + V * DT * math.cos(pose[2]),
-            pose[1] + V * DT * math.sin(pose[2]),
-        )
+        pose[0] = pose[0] + V * DT * math.cos(pose[2])
+        pose[1] = pose[1] + V * DT * math.sin(pose[2])
         step += 1
     return {'verdict': 'FAIL', 'info': f'max_dist | cands {n}'}
 

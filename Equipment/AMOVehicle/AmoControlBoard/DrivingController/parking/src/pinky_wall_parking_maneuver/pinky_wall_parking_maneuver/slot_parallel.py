@@ -28,17 +28,16 @@ from dataclasses import (
     replace,  # 파라미터 일부 바꾸기
 )
 
+from pinky_wall_parking_maneuver.astar_motion import gears_of  # 기어 나누기
+
 # --- 이 패키지 ---------------------------------------------------------------------
-from pinky_wall_parking_maneuver.hybrid_astar import (
-    HybridAStar,  # 칸 밖 계획
-    gears_of,  # 기어 나누기
-)
+from pinky_wall_parking_maneuver.hybrid_astar import HybridAStar  # 칸 밖 계획
 from pinky_wall_parking_maneuver.obstacles import (
     Obb,  # 상자
     Obstacles,  # 장애물 묶음
-    robot_obb,  # 내 차체
 )
 from pinky_wall_parking_maneuver.slot_free import free_lines  # 넘은 칸 선 물리기
+from pinky_wall_parking_maneuver.slot_lines import line_boxes
 from pinky_wall_parking_maneuver.slot_search import InSlot  # 칸 안 탐색
 
 
@@ -170,49 +169,6 @@ def plan_slot_parallel(
         'ok' if len(gears) <= sp.max_gears else f'too many gears ({len(gears)})'
     )
     return gears if len(gears) <= sp.max_gears else None
-
-
-def side_overshoot(pose, slot, sp, op):
-    """Return how far (m) the body crosses the lane-side or curb-side line of the slot (0 if inside)."""
-    ys = [
-        slot.to_slot((x, y, 0.0))[1] for x, y in robot_obb(pose, op).corners()
-    ]  # 칸 좌표 폭 방향
-    return max(0.0, max(ys) - sp.width / 2, -min(ys) - sp.width / 2)
-
-
-def line_boxes(slot, sp):
-    """Return the front / rear neighbor slot rectangles (world Obb, line centers) if keep_lines, else []."""
-    if not sp.keep_lines:
-        return []
-    m = sp.line_margin  # 이웃 칸 상자를 칸 쪽으로 m 늘림
-    return [
-        Obb(
-            *slot.to_world((sx - math.copysign(m / 2, sx), 0.0, 0.0)),
-            sp.length / 2 + m / 2,
-            sp.width / 2,
-        )
-        for sx in (-sp.length, sp.length)
-    ]
-
-
-def line_intrusion(pose, slot, sp, op):
-    """Return how far (m) the body at pose enters the front / rear neighbor slots (0 if it does not)."""
-    pts = [
-        slot.to_slot((x, y, 0))[:2] for x, y in robot_obb(pose, op).corners()
-    ]  # 차체 모서리
-    for s in (1.0, -1.0):  # 칸 띠 |y| <= 폭/2 로 자르기
-        out = []
-        for p, q in zip(pts, pts[1:] + pts[:1], strict=False):
-            fp, fq = s * p[1] - sp.width / 2, s * q[1] - sp.width / 2  # <= 0 = 띠 안
-            if fp <= 0.0:
-                out.append(p)
-            if fp * fq < 0.0:  # 띠 경계를 지나는 변
-                t = fp / (fp - fq)
-                out.append((p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])))
-        pts = out
-        if not pts:
-            return 0.0
-    return max(0.0, max(abs(x) for x, _ in pts) - sp.length / 2)  # 나눔 선 밖 깊이
 
 
 def plan_align(pose, slot, neighbors, car, op, sp=None):

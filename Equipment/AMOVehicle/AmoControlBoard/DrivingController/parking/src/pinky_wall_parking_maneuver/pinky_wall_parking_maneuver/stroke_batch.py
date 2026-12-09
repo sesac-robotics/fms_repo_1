@@ -28,13 +28,12 @@ class Poses:
     __slots__ = ('x', 'y', 't', 'a', 'b')
 
     def __init__(self, x, y, t, a, b):
-        self.x, self.y, self.t, self.a, self.b = (
-            x,
-            y,
-            t,
-            a,
-            b,
-        )  # 배열 행, 쓰는 범위 [a, b)
+        # 배열 행, 쓰는 범위 [a, b)
+        self.x = x
+        self.y = y
+        self.t = t
+        self.a = a
+        self.b = b
 
     def __len__(self):
         return self.b - self.a
@@ -74,22 +73,20 @@ def batch_strokes(ins, reqs):
     kv = np.array([r[2] for r in reqs], dtype=float).reshape(-1, 1)  # 곡률 (R x K, 1)
     dth = np.repeat(d * kv * ds, n, axis=1)  # 점마다 방향 변화
     th = np.cumsum(np.hstack((p[:, 2:3], dth)), axis=1)  # 방향 (차례로 더함)
-    sn, cs, kz = (
-        np.sin(th),
-        np.cos(th),
-        np.where(kv == 0, 1.0, kv),
-    )  # 직진 행은 나눗셈 피함
+    # 직진 행은 나눗셈 피함
+    sn = np.sin(th)
+    cs = np.cos(th)
+    kz = np.where(kv == 0, 1.0, kv)
     ix = np.where(kv == 0, d * ds * cs[:, :-1], (sn[:, 1:] - sn[:, :-1]) / kz)
     iy = np.where(kv == 0, d * ds * sn[:, :-1], (cs[:, :-1] - cs[:, 1:]) / kz)
     x = np.cumsum(np.hstack((p[:, 0:1], ix)), axis=1)[:, 1:]  # 자세 (R x K, n)
     y = np.cumsum(np.hstack((p[:, 1:2], iy)), axis=1)[:, 1:]
     th, c, s = th[:, 1:], cs[:, 1:], sn[:, 1:]
     cx, cy = x + ins.off * c, y + ins.off * s  # 차체 중심
-    end, live, a = (
-        np.full(len(th), n),
-        np.arange(len(th)),
-        0,
-    )  # 처음 닿는 점 (없으면 n), 검사할 행
+    # 처음 닿는 점 (없으면 n), 검사할 행
+    end = np.full(len(th), n)
+    live = np.arange(len(th))
+    a = 0
     for b in CHUNKS + (n,):  # 처음 닿는 점까지만 검사
         b = min(b, n)
         if b <= a or not len(live):

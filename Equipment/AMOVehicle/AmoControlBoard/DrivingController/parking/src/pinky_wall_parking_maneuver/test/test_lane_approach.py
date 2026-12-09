@@ -21,12 +21,11 @@ import pytest  # 근사 비교
 from pinky_wall_parking_maneuver.fusion_params import FusionParams  # 칸 폭
 from pinky_wall_parking_maneuver.lane_keep import LaneKeep  # 시험 대상
 
-V, K_YAW, DT, W2 = (
-    0.03,
-    1.5,
-    0.05,
-    FusionParams().width / 2,
-)  # 속도, 이득, 주기, 칸 반폭
+# 속도, 이득, 주기, 칸 반폭
+V = 0.03
+K_YAW = 1.5
+DT = 0.05
+W2 = FusionParams().width / 2
 
 
 def drive(keep, dist=0.9, pose=(0.0, 0.0, 0.0)):

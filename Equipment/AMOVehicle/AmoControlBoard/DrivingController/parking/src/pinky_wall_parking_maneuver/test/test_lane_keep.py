@@ -51,13 +51,11 @@ def seg(a, b):
 
 def drive(y0, yaw0_deg, lane_y=LANE_Y, dist=0.9, v=V, delay=0.0, tau=0.0):
     """Drive from scene (0.255, y0, yaw0); return (keep, scene poses, w list). delay / tau = drive lag (s)."""
-    keep, poses, ws, cmd, wr = (
-        LaneKeep(v, K_YAW),
-        [],
-        [],
-        [0.0] * round(delay / DT),
-        0.0,
-    )
+    keep = LaneKeep(v, K_YAW)
+    poses = []
+    ws = []
+    cmd = [0.0] * round(delay / DT)
+    wr = 0.0
     x, y = to_map((0.255, y0))
     th = ROT + math.radians(yaw0_deg)
     line = [seg((0.255, lane_y), (0.945, lane_y))]

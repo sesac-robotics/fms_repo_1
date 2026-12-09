@@ -67,10 +67,8 @@ def test_driving_into_neighbor_stops_before_contact():
     c, s = math.cos(yaw), math.sin(yaw)
     gaps = []
     for px, py in edge:  # 멈춘 자리에서 차체 밖 거리
-        lx, ly = (
-            (px - stop[0]) * c + (py - stop[1]) * s,
-            -(px - stop[0]) * s + (py - stop[1]) * c,
-        )
+        lx = (px - stop[0]) * c + (py - stop[1]) * s
+        ly = -(px - stop[0]) * s + (py - stop[1]) * c
         dx, dy = max(0.0, lx - 0.042, -0.076 - lx), max(0.0, abs(ly) - 0.055)
         gaps.append(math.hypot(dx, dy))
     assert min(gaps) > 0.0  # 닿기 전

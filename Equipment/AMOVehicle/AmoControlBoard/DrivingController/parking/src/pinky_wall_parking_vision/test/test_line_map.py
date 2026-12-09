@@ -19,10 +19,8 @@ from functools import cache  # 같은 위치 영상 재사용
 import numpy as np  # 배열
 
 # --- 이 패키지 ---------------------------------------------------------------------
-from pinky_wall_parking_vision.line_map import (
-    LineMap,  # 시험 대상
-    MapParams,  # 보정 켜고 끄기
-)
+from pinky_wall_parking_vision.line_map import LineMap  # 시험 대상
+from pinky_wall_parking_vision.map_math import MapParams  # 보정 켜고 끄기
 from test_line_slot import render  # 합성 영상 (같은 폴더)
 
 XS = np.arange(0.0, 0.56, 0.05)  # 찍는 위치 (m)

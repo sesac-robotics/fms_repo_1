@@ -19,10 +19,7 @@
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
 import argparse  # 인자
-import math  # 각도
 import os  # 경로
-import shutil  # ffmpeg 찾기
-import subprocess  # ffmpeg 다시 압축
 import sys  # 같은 폴더 도구 경로
 
 # --- 외부 라이브러리 ---------------------------------------------------------------
@@ -30,31 +27,23 @@ import cv2  # 그리기, 영상
 import numpy as np  # 배열
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from bag_decode import (  # noqa: E402
-    compose,  # noqa: E402  자세 곱 (pose_math)
-    dec_image,  # noqa: E402  영상 풀기
-    latest,  # noqa: E402  시각 t 의 값
-    load,  # noqa: E402  bag 읽기
-    mount,  # noqa: E402  라이다 장착 자세
-    odom_at,  # noqa: E402  시각 t 의 odom
-)
+from bag_decode import compose, latest, load, odom_at  # noqa: E402
 from bag_draw import (  # noqa: E402
-    BODY_W,  # noqa: E402  차체 반폭
-    BODY_X,  # noqa: E402  차체 앞뒤
-    COL,  # noqa: E402  색
-    MAP,  # noqa: E402  왼쪽 판 크기
-    PARK_KO,  # noqa: E402  주차 상태 이름
-    SEARCH_KO,  # noqa: E402  탐색 상태 이름
-    H,  # noqa: E402  영상 높이
-    View,  # noqa: E402  좌표 -> 화면
-    W,  # noqa: E402  영상 폭
-    Writer,  # noqa: E402  글자
-    drive_span,  # noqa: E402  영상 구간
-    path_segments,  # noqa: E402  경로 구간
-    rect,  # noqa: E402  사각형
-    state_ko,  # noqa: E402  상태 -> 한글
-    track,  # noqa: E402  경로 위 지금 위치
+    BODY_W,
+    BODY_X,
+    COL,
+    MAP,
+    H,
+    View,
+    W,
+    drive_span,
+    path_segments,
+    rect,
+    track,
 )
+from bag_frame import draw_path, draw_scan, reencode, status_text  # noqa: E402
+from bag_msgs import dec_image  # noqa: E402
+from bag_text import Writer  # noqa: E402
 
 
 def render(ev, tf_static, out, fps, speed, t_start, t_end, full=False):
@@ -109,34 +98,12 @@ def render(ev, tf_static, out, fps, speed, t_start, t_end, full=False):
             if park in ('DRIVE', 'ALIGN'):
                 prog = track(path, prog, pose)
             k = next((j for j, (_, a, b) in enumerate(segs) if a <= prog <= b), 0)
-            for j, (d, a, b) in enumerate(segs):  # 전진 초록, 후진 분홍, 지금 구간 굵게
-                pts = np.array([view.px(x, y) for x, y, _ in path[a : b + 1]], np.int32)
-                cv2.polylines(
-                    img,
-                    [pts],
-                    False,
-                    COL['path'] if d > 0 else COL['rev'],
-                    4 if j == k else 1,
-                    cv2.LINE_AA,
-                )
+            draw_path(img, view, path, segs, k)
             if segs:
                 gear = (k + 1, len(segs), segs[k][0])
         scan, ts = latest(ev['scan'], t)
         if scan is not None and t - ts < 0.5:
-            st, frame, a0, da, rmin, rmax, r = scan
-            if frame not in lidar:
-                lidar[frame] = mount(tf_static, frame)
-            sensor = compose(odom_at(od, st), lidar[frame])
-            a = sensor[2] + a0 + da * np.arange(len(r))
-            ok = np.isfinite(r) & (r > rmin) & (r < min(rmax, 2.0))
-            for x, y in zip(
-                sensor[0] + r[ok] * np.cos(a[ok]),
-                sensor[1] + r[ok] * np.sin(a[ok]),
-                strict=False,
-            ):
-                c = view.px(x, y)
-                if c[0] < MAP - 2:  # 오른쪽 글자 칸에는 안 그림
-                    cv2.circle(img, c, 2, COL['scan'], -1)
+            draw_scan(img, view, od, scan, lidar, tf_static)
         rect(view, img, pose, BODY_X, BODY_W, COL['body'], 2)
         nose = compose(pose, (BODY_X[1] + 0.03, 0.0, 0.0))
         cv2.arrowedLine(
@@ -157,76 +124,10 @@ def render(ev, tf_static, out, fps, speed, t_start, t_end, full=False):
                     cam, (540, 405)
                 )
         cmd, _ = latest(ev['cmd'], t)
-        x0, y0, dim = MAP + 15, 448, (170, 170, 170)
-        if tx.ko:
-            s_name, s_what = state_ko(SEARCH_KO, search)
-            p_name, p_what = state_ko(PARK_KO, park)
-            tx.add(f'시각 {t - t0:6.1f} s   (x{speed:g})', (x0, y0))
-            tx.add(
-                f'탐색: {s_name}' + (f'   {t - ts_s:.1f} s 째' if search else ''),
-                (x0, y0 + 42),
-                24,
-            )
-            tx.add(s_what, (x0 + 20, y0 + 70), 18, dim)
-            tx.add(
-                f'주차: {p_name}' + (f'   {t - ts_p:.1f} s 째' if park else ''),
-                (x0, y0 + 112),
-                24,
-            )
-            tx.add(p_what, (x0 + 20, y0 + 140), 18, dim)
-            if gear:
-                tx.add(
-                    f'계획 경로: 구간 {gear[0]} / {gear[1]}  '
-                    + ('전진' if gear[2] > 0 else '후진')
-                    + (
-                        ''
-                        if park in ('DRIVE', 'ALIGN')
-                        else '  (아직 출발 전)'
-                        if park in ('PLAN', 'READY')
-                        else ''
-                    ),
-                    (x0, y0 + 182),
-                    22,
-                    COL['path'] if gear[2] > 0 else COL['rev'],
-                )
-            if cmd is not None:
-                tx.add(
-                    f'속도 명령  앞뒤 {cmd[0] * 1000:+4.0f} mm/s   회전 {math.degrees(cmd[1]):+5.1f} deg/s',
-                    (x0, y0 + 218),
-                    20,
-                )
-            tx.add(
-                '빨강 라이다   파랑 지나온 자취   흰 사각형 로봇 (점 = 앞)   노랑 찾은 칸   주황 이웃 물체',
-                (10, H - 30),
-                16,
-            )
-            tx.add(
-                '계획 경로: 초록 전진 · 분홍 후진 · 굵은 선 = 지금 구간   격자 10 cm',
-                (10, H - 8),
-                16,
-            )
-        else:
-            tx.add(f't {t - t0:6.1f} s   (x{speed:g})', (x0, y0))
-            tx.add(
-                f'search: {search or "-"}'
-                + (f'  ({t - ts_s:.1f} s)' if search else ''),
-                (x0, y0 + 40),
-            )
-            tx.add(
-                f'park:   {park or "-"}' + (f'  ({t - ts_p:.1f} s)' if park else ''),
-                (x0, y0 + 80),
-            )
-            if cmd is not None:
-                tx.add(
-                    f'cmd v {cmd[0] * 1000:+5.0f} mm/s  w {math.degrees(cmd[1]):+5.1f} deg/s',
-                    (x0, y0 + 120),
-                    19,
-                )
-            tx.add(
-                'red lidar | blue trail | yellow slot | green path | orange object cells | grid 10 cm',
-                (10, H - 12),
-                14,
-            )
+        s_age = t - ts_s if search else None  # 바뀐 뒤 지난 초 (상태 있을 때만)
+        p_age = t - ts_p if park else None
+        state = (search, s_age, park, p_age)
+        status_text(tx, t - t0, speed, state, gear, cmd)
         tx.draw(img)
         writer.write(img)
         n += 1
@@ -285,34 +186,7 @@ def main():
         a.end,
         a.full or a.start > 0 or a.end > 0,
     )
-    ff = shutil.which('ffmpeg')
-    if (
-        ff
-        and subprocess.run(
-            [
-                ff,
-                '-nostdin',
-                '-loglevel',
-                'error',
-                '-y',
-                '-i',
-                tmp,
-                '-c:v',
-                'libx264',
-                '-preset',
-                'veryfast',
-                '-crf',
-                '28',
-                '-pix_fmt',
-                'yuv420p',
-                out,
-            ]
-        ).returncode
-        == 0
-    ):
-        os.remove(tmp)
-    else:
-        os.replace(tmp, out)  # ffmpeg 없으면 mp4v 그대로
+    reencode(tmp, out)
     print(
         f'[bag_video] 저장: {out} ({n} 장, {os.path.getsize(out) / 1e6:.1f} MB)',
         flush=True,

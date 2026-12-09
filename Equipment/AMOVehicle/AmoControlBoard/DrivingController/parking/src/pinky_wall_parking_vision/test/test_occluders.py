@@ -42,10 +42,8 @@ def lines(rgb, boxes):
 
 def test_tall_box_hides_up_to_the_image_top():
     spot = (0.60, -0.10, 0.0, HALF, HALF)  # 0.6 m 앞 바닥의 한 격자
-    low, tall = (
-        occluder_mask([spot], MAP.cam, MAP.lp),
-        occluder_mask([spot + (TALL,)], MAP.cam, MAP.lp),
-    )
+    low = occluder_mask([spot], MAP.cam, MAP.lp)
+    tall = occluder_mask([spot + (TALL,)], MAP.cam, MAP.lp)
     u, v = (
         int(round(p)) for p in MAP.cam.pixel(np.array([spot[:2]]))[0][0]
     )  # 그 격자의 픽셀

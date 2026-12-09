@@ -16,10 +16,10 @@ import pytest  # 시험 틀
 from pinky_wall_parking_sim.scene_world import (
     build_scene_sdf,  # 장면 -> SDF
     keep_parked,  # 세워 둘 핑키 고르기
-    pinky_links,  # URDF 링크 변환
     scene_poses,  # 출발 기준 이동
 )
-from pinky_wall_parking_sim.slot_world import COLORS  # 색 이름 -> RGBA
+from pinky_wall_parking_sim.slot_room import COLORS  # 색 이름 -> RGBA
+from pinky_wall_parking_sim.urdf_parts import pinky_links  # URDF 링크 변환
 
 URDF = """<robot name="mini">
   <link name="base_footprint"/>

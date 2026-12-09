@@ -76,14 +76,12 @@ def test_wall_across_the_path_is_not_avoided():
 def drive(over):
     """Drive past the block like the search does; return (min side gap, guard texts, y past the block, y at end)."""
     keep, edge = keeper()
-    occ, pose, dt, gaps, hits, mid = (
-        block(edge, over),
-        [0.0, 0.0, 0.0],
-        0.05,
-        [],
-        [],
-        None,
-    )
+    occ = block(edge, over)
+    pose = [0.0, 0.0, 0.0]
+    dt = 0.05
+    gaps = []
+    hits = []
+    mid = None
     for k in range(int(1.6 / 0.03 / dt)):
         if k % 2 == 0:  # 스캔 10 Hz
             keep.limit = limit(keep, occ, pose)

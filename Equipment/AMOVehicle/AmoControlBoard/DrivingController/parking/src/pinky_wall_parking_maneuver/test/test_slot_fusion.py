@@ -24,52 +24,22 @@
 import math  # 각도
 
 # --- 이 패키지 ---------------------------------------------------------------------
-from pinky_wall_parking_maneuver.fusion_params import FusionParams  # 칸 규격
-from pinky_wall_parking_maneuver.slot_fusion import (
-    fuse,  # 시험 대상
-    pick_along,  # n 번째 빈 칸
+from pinky_wall_parking_maneuver.fusion_params import pick_along  # n 번째 빈 칸
+from pinky_wall_parking_maneuver.slot_fusion import fuse  # 시험 대상
+from slot_fusion_helpers import (
+    CARS,
+    CURB,
+    EMPTY,
+    FP,
+    LANE,
+    OFF,
+    ROT,
+    div,
+    err,
+    run,
+    seg,
+    to_map,
 )
-
-ROT, OFF = math.radians(20), (0.3, -0.1)  # 장면 -> 지도
-EMPTY, CARS = (
-    (0.600, -0.200),
-    [(0.370, -0.200), (0.830, -0.200)],
-)  # 빈 칸 중심, 차 중심 (장면)
-FP = FusionParams(length=0.230, width=0.120)  # 이 장면의 칸 (선 가운데 간격)
-
-
-def to_map(p):
-    c, s = math.cos(ROT), math.sin(ROT)
-    return (OFF[0] + c * p[0] - s * p[1], OFF[1] + s * p[0] + c * p[1])
-
-
-def seg(a, b):
-    """Return the (theta, d, s0, s1) map line of scene segment a-b."""
-    a, b = to_map(a), to_map(b)
-    th = math.atan2(b[1] - a[1], b[0] - a[0]) % math.pi
-    e, n = (math.cos(th), math.sin(th)), (-math.sin(th), math.cos(th))
-    sa, sb = sorted((a[0] * e[0] + a[1] * e[1], b[0] * e[0] + b[1] * e[1]))
-    return th, a[0] * n[0] + a[1] * n[1], sa, sb
-
-
-LANE, CURB = seg((0.255, -0.14), (0.945, -0.14)), seg((0.255, -0.26), (0.945, -0.26))
-
-
-def div(x):
-    return seg((x, -0.26), (x, -0.14))
-
-
-def run(lines, cars=CARS, x=0.3, diag=None):
-    return fuse(
-        lines, [to_map(c) for c in cars], to_map((x, 0.0)) + (ROT,), FP, diag=diag
-    )  # 로봇: 차선 위, 칸 쪽
-
-
-def err(f):
-    x, y = to_map(EMPTY)
-    return math.hypot(f.cx - x, f.cy - y), abs(
-        math.degrees(math.remainder(f.yaw - ROT, 2 * math.pi))
-    )
 
 
 def test_two_dividers():
@@ -81,11 +51,9 @@ def test_two_dividers():
 
 
 def test_dividers_come_from_sure_lines_only():
-    lines, cars, robot = (
-        [LANE, CURB, div(0.485), div(0.735)],
-        [to_map(c) for c in CARS],
-        to_map((0.3, 0.0)) + (ROT,),
-    )
+    lines = [LANE, CURB, div(0.485), div(0.735)]
+    cars = [to_map(c) for c in CARS]
+    robot = to_map((0.3, 0.0)) + (ROT,)
     assert err(run(lines)[0])[0] > 0.005  # 멀리서 본 먼 쪽 나눔 선 (20 mm 어긋남) 을 씀
     f = fuse(lines, cars, robot, FP, sure=[LANE, div(0.485)])[
         0
@@ -106,10 +74,9 @@ def test_far_divider_only_uses_standard_length():
 
 def test_default_standard_is_the_real_board_line_centre_spacing():
     ln, wd = 0.230 + 0.010, 0.120 + 0.010  # 실물 판: 칸 안쪽 + 선 폭 = 선 가운데 간격
-    lane, far = (
-        seg((0.0, -0.14), (3 * ln, -0.14)),
-        seg((2 * ln, -0.14 - wd), (2 * ln, -0.14)),
-    )  # 차선, 먼 나눔 선
+    # 차선, 먼 나눔 선
+    lane = seg((0.0, -0.14), (3 * ln, -0.14))
+    far = seg((2 * ln, -0.14 - wd), (2 * ln, -0.14))
     f = fuse([lane, far], [], to_map((0.1, 0.0)) + (ROT,))[
         0
     ]  # 연석 선·앞 나눔 선은 못 봄 = 표준으로 채움
@@ -206,10 +173,8 @@ def test_slanted_fake_line_is_not_lane():
 
 
 def test_pick_along_counts_free_slots_in_lane_order():
-    lines, robot = (
-        [LANE, CURB] + [div(x) for x in (0.255, 0.485, 0.715, 0.945)],
-        to_map((0.3, 0.0)) + (ROT,),
-    )
+    lines = [LANE, CURB] + [div(x) for x in (0.255, 0.485, 0.715, 0.945)]
+    robot = to_map((0.3, 0.0)) + (ROT,)
 
     def along(occ, n):
         f = pick_along(

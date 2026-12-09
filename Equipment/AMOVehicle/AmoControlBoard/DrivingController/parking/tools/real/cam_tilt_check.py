@@ -21,10 +21,8 @@ import numpy as np  # 배열
 import yaml  # 보정 파일
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from bag_decode import (  # noqa: E402
-    dec_image,  # noqa: E402  영상 풀기
-    load,  # noqa: E402  bag 읽기
-)
+from bag_decode import load  # noqa: E402
+from bag_msgs import dec_image  # noqa: E402
 from pinky_wall_parking_maneuver.pose_math import relative  # noqa: E402  출발 기준 자세
 from pinky_wall_parking_vision.camera_model import (  # noqa: E402
     Camera,  # noqa: E402  카메라

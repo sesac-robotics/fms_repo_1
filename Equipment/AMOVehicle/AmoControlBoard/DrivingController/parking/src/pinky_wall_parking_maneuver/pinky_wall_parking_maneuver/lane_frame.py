@@ -26,10 +26,8 @@ def pick(lines, robot, fp, ref=None):
     """
     best, lim, p = None, math.cos(math.radians(fp.lane_deg)), np.array(robot[:2])
     for th, d, s0, s1 in lines:
-        m, u = (
-            np.array([-math.sin(th), math.cos(th)]),
-            np.array([math.cos(th), math.sin(th)]),
-        )
+        m = np.array([-math.sin(th), math.cos(th)])
+        u = np.array([math.cos(th), math.sin(th)])
         r = m @ p - d  # 로봇 -> 선 (부호 있는 거리)
         q = m * d + u * min(s1, max(s0, float(u @ p)))  # 선분 위 가장 가까운 점
         dist = float(np.hypot(*(p - q)))  # 로봇 -> 선분 거리
@@ -69,21 +67,13 @@ def frame(lines, robot, fp):
     n = -math.copysign(1.0, r) * np.array(
         [-math.sin(th), math.cos(th)]
     )  # 로봇 반대쪽 = 칸 쪽
-    t_best, segs = (
-        float(
-            n
-            @ (
-                np.array([-math.sin(th), math.cos(th)]) * d
-                + u * (best[3] + best[4]) / 2
-            )
-        ),
-        [],
+    t_best = float(
+        n @ (np.array([-math.sin(th), math.cos(th)]) * d + u * (best[3] + best[4]) / 2)
     )
+    segs = []
     for th2, d2, a0, a1 in lines:  # 같은 차선 쪽 선 조각 묶기
-        u2, m2 = (
-            np.array([math.cos(th2), math.sin(th2)]),
-            np.array([-math.sin(th2), math.cos(th2)]) * d2,
-        )
+        u2 = np.array([math.cos(th2), math.sin(th2)])
+        m2 = np.array([-math.sin(th2), math.cos(th2)]) * d2
         p0, p1 = m2 + u2 * a0, m2 + u2 * a1  # 끝점
         if (
             abs(u2 @ n) < math.sin(math.radians(fp.par_deg))

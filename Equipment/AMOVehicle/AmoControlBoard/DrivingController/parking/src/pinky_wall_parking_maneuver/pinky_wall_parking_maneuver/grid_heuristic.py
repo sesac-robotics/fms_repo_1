@@ -32,10 +32,8 @@ class GridHeuristic:
         clear -= res * math.sqrt(0.5)  # 칸 안 최대 오차만큼 줄임
         for b in obs.boxes:
             u, v = b.axes()  # 상자 축
-            lx, ly = (
-                (gx - b.cx) * u[0] + (gy - b.cy) * u[1],
-                (gx - b.cx) * v[0] + (gy - b.cy) * v[1],
-            )
+            lx = (gx - b.cx) * u[0] + (gy - b.cy) * u[1]
+            ly = (gx - b.cx) * v[0] + (gy - b.cy) * v[1]
             blocked |= (
                 np.hypot(
                     np.maximum(np.abs(lx) - b.hl, 0), np.maximum(np.abs(ly) - b.hw, 0)

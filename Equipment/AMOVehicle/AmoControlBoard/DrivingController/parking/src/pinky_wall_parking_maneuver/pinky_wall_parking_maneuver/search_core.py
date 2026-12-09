@@ -38,52 +38,21 @@ from pinky_wall_parking_maneuver.row_end import (
     Streak,  # 연속 장 수
     row_end,  # 줄 끝 판정
 )
+from pinky_wall_parking_maneuver.search_confirm import SearchConfirm
 from pinky_wall_parking_maneuver.search_guard import guard_hit  # 탐색 중 부딪힘 막기
-from pinky_wall_parking_maneuver.slot_fusion import (
-    fuse,  # 칸 융합
-    pick_along,  # n 번째 빈 칸
-)
-
-DEFAULTS = {
-    'cruise_v': 0.03,
-    'k_yaw': 1.5,
-    'need': 'cam+lidar',
-    'confirm_k': 6,
-    'confirm_tol': 0.005,
-    'slot_side': 1,
-    'pick': 0,
-    'row_end_frames': 3,
-    'approach_deg': 10.0,
-    'approach_max': 0.15,
-    'guard_gap': 0.03,
-    'lane_lost': 0.30,
-    'camera_file': '',
-}  # 탐색 판단 파라미터 기본값
+from pinky_wall_parking_maneuver.slot_fusion import fuse  # 칸 융합
 
 
-def skip_text(best, n_cands, diag, n_lines, cars):
-    """Return the search log text when no candidate can be used for confirmation (slot_search_node)."""
-    what = (
-        f'best ({best.cx:.3f}, {best.cy:.3f}) {best.src["check"]}, {n_cands} cands'
-        if best
-        else 'no candidate (' + ' '.join(f'{k} {v}' for k, v in diag.items()) + ')'
-    )
-    pucks = ', '.join(f'({c[0]:.3f}, {c[1]:.3f})' for c in cars)
-    return f'skip: {what} | lines {n_lines} | cars [{pucks}]'
-
-
-class SearchCore:
+class SearchCore(SearchConfirm):
     """One search run: p = parameters (DEFAULTS keys), fp = FusionParams, op = ObsParams."""
 
     def __init__(self, p, fp, op):
         self.p, self.fp, self.op = p, fp, op
-        self.track, self.hits, self.scans, self.end, self.last = (
-            LidarView(op),
-            [],
-            0,
-            None,
-            {},
-        )
+        self.track = LidarView(op)
+        self.hits = []
+        self.scans = 0
+        self.end = None
+        self.last = {}
         self.map = LineMap.with_camera(
             p['camera_file'], p['confirm_tol']
         )  # 한 줄·잰 오차 <= confirm_tol 기준
@@ -101,13 +70,12 @@ class SearchCore:
         self.lane = LaneRef(fp)  # 차선 기준 (새 탐색)
         self.streak = Streak(p['row_end_frames'])  # 줄 끝 연속 장 수 (새 탐색)
         self.dbg_t, self.log = -1e9, []  # 진단 로그 시각, 이 장의 로그
-        self.raw, self.lines, self.boxes, self.occ, self.cands = (
-            [],
-            [],
-            [],
-            [],
-            [],
-        )  # 이 장의 중간 결과 (그림·기록용)
+        # 이 장의 중간 결과 (그림·기록용)
+        self.raw = []
+        self.lines = []
+        self.boxes = []
+        self.occ = []
+        self.cands = []
 
     def scan(self, pts, robot, sensor_xy):
         """Add scan points pts (lidar at sensor_xy, robot pose robot); return the guard text if too close, else None."""
@@ -203,58 +171,3 @@ class SearchCore:
             row_end(lines, odom, self.fp, self.map) if ref else None
         )
         return done
-
-    def check(self, cands, n_lines, cars, diag, now):
-        """Update the confirmation run with this image's candidates; return True when confirmed."""
-        diag['wrong_side'] = sum(
-            c.side != self.p['slot_side'] for c in cands
-        )  # 반대편 (차로 쪽) 후보 수
-        self.cands = cands = [
-            c for c in cands if c.side == self.p['slot_side']
-        ]  # 반대편 칸은 확정에 안 씀
-        best = cands[0] if cands else None
-        if self.p['pick'] > 0:  # 진행 방향으로 n 번째 빈 칸
-            best = pick_along(cands, self.p['pick'], self.p['need'])
-        self.last = {
-            'cands': cands,
-            'wrong_side': diag['wrong_side'],
-            'best': best,
-            'diag': dict(diag),
-            'hits': len(self.hits),
-            'spread': None,
-        }  # 기록용 (확정에 못 쓰는 경우)
-        if best is None or best.src['check'] != self.p['need']:
-            if now - self.dbg_t >= 1.0:  # 진단: 확정에 못 쓰는 경우 (1 초 1 번)
-                self.dbg_t = now
-                self.log.append(skip_text(best, len(cands), diag, n_lines, cars))
-            return False
-        self.hits = (self.hits + [best])[-self.p['confirm_k'] :]  # 최근 confirm_k 개
-        mx, my = np.mean([h.cx for h in self.hits]), np.mean([h.cy for h in self.hits])
-        spread = max(
-            math.hypot(h.cx - mx, h.cy - my) for h in self.hits
-        )  # 평균에서 가장 먼 후보
-        self.last.update(hits=len(self.hits), spread=spread)
-        self.log.append(
-            f'candidate ({best.cx:.3f}, {best.cy:.3f}) {best.src} '
-            f'[{len(self.hits)}, spread {spread * 1000:.1f} mm]'
-        )
-        return len(self.hits) >= self.p['confirm_k'] and spread <= self.p['confirm_tol']
-
-    def goal(self):
-        """Return the confirmed slot: pose (cx, cy, yaw), size (length, width), neighbor cars, object cells near it."""
-        h = self.hits
-        cx, cy = float(np.mean([s.cx for s in h])), float(np.mean([s.cy for s in h]))
-        yaw = math.atan2(
-            np.mean([math.sin(s.yaw) for s in h]), np.mean([math.cos(s.yaw) for s in h])
-        )
-        size = (
-            float(np.mean([s.length for s in h])),
-            float(np.mean([s.width for s in h])),
-        )
-        near = 2.0 * size[0] + 0.05  # 칸 둘레 (앞뒤 이웃 칸 + 여유)
-        occ = [
-            (float(x), float(y))
-            for x, y in self.track.occupied()
-            if math.hypot(x - cx, y - cy) <= near
-        ]
-        return (cx, cy, yaw), size, self.track.pucks(), occ  # 모양 무관 물체 격자

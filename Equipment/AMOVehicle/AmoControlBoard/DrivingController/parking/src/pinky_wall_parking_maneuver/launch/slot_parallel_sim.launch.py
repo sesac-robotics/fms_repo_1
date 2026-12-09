@@ -13,36 +13,7 @@
   slot_y - start_y 를 넘김 (두 라인 장면 모두 YAML start = 원점)
 - start_yaw: 로봇 출발 방향 (deg, 장면 좌표, + = 왼쪽, 비우면 0). 노드에는 출발 기준 칸 자세 (위치를 -start_yaw 회전,
   slot_yaw_deg = -start_yaw) 를 넘김
-인자: scene (config 파일 이름), slot_length / slot_width (장면의 칸 길이·폭 m = 선 가운데 간격. 폭 기본 0.120 = 라인 장면 모두),
-      style (multi / video), entry_gear (-1 후진 / +1 전진 진입), slot_x, slot_y,
-      start_x (로봇 출발 x m, 장면 좌표, 비우면 0), start_y, start_yaw, keep_lines (true = 칸 선 넘지 않기),
-      use_gpu, viewer, camera, physics_config, rtf (배속, 기본 1 = 실시간. 2 = 시뮬 2 배 빠르게, scene_sim 참고),
-      lidar_model (ideal = /scan 그대로 / real_c1 = 실물 특성 /scan_real + 노드 laser yaw -2.2°, 근거리 보정),
-      parked (세워 둘 핑키: 비우면 장면 그대로 / none / 장면 parked 의 번호 "0,2"),
-      pick (0 = 가장 좋은 후보 / n = 진행 방향으로 n 번째 빈 칸), max_dist (탐색 거리 한도 m, 비우면 노드 기본),
-      cruise_v (탐색 직진 속도 m/s, 비우면 노드 기본 0.03),
-      drive_model (ideal = 명령이 바로 반영 / real_pinky1 = 실물 반응 지연, 노드 명령은 /cmd_vel_cmd 로 나감),
-      tol_x (정렬 허용 길이 방향 m, 비우면 SlotParams 기본),
-      eval (true = slot_parallel_eval: MuJoCo 정답 위치로 최종 자세·칸 선 침범·이웃 거리·odom 오차 요약),
-      search (true = slot_search_node 로 칸 찾기, 시작은 /slot_search/start),
-      line_margin (keep_lines 칸 선 여유 m, 비우면 SlotParams 기본 0),
-      compressed (true = 영상을 JPEG 압축 영상 camera/image_raw/compressed 로 다시 발행 (image_transport republish,
-        실물과 같은 토픽) 하고 탐색 노드가 그것을 받음, search 일 때만)
-      size_free (true = 탐색 노드가 표준 칸 크기 없이 카메라로 잰 변 + 본 나눔 선 기억으로 칸 찾기, 기본 false),
-      slot_yaw (평가 정답 칸의 진행 방향, 장면 좌표 deg, 비우면 0. 출발이 -x 쪽인 주차장 (lot_sim) 은 180)
-실행: ros2 launch pinky_wall_parking_maneuver slot_parallel_sim.launch.py entry_gear:=-1
-      ros2 launch pinky_wall_parking_maneuver slot_parallel_sim.launch.py scene:=scene_line_parallel_230.yaml \
-          slot_length:=0.230 style:=video
-      ros2 launch pinky_wall_parking_maneuver slot_parallel_sim.launch.py scene:=scene_line_parallel_230.yaml \
-          slot_length:=0.230 style:=video entry_gear:=1 start_y:=-0.040
-      ros2 launch pinky_wall_parking_maneuver slot_parallel_sim.launch.py scene:=scene_line_parallel_230.yaml \
-          slot_length:=0.230 style:=multi entry_gear:=1 keep_lines:=true
-      ros2 launch pinky_wall_parking_maneuver slot_parallel_sim.launch.py scene:=scene_line_parallel_230.yaml \
-          slot_length:=0.230 style:=multi entry_gear:=1 keep_lines:=true lidar_model:=real_c1
-      ros2 service call /slot_parallel/start std_srvs/srv/Trigger
-      ros2 launch pinky_wall_parking_maneuver slot_parallel_sim.launch.py scene:=scene_line_parallel_230.yaml \
-          slot_length:=0.230 style:=multi entry_gear:=1 keep_lines:=true lidar_model:=real_c1 search:=true eval:=true
-      ros2 service call /slot_search/start std_srvs/srv/Trigger
+인자: docs/slot_parallel_sim.launch.md 참고.
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
@@ -62,48 +33,12 @@ from launch.launch_description_sources import (
 )
 from launch.substitutions import LaunchConfiguration  # 인자 값 읽기
 from launch_ros.actions import Node  # 노드 실행
-
-SIM_ARGS = [
-    ('use_gpu', 'true'),
-    ('viewer', 'true'),
-    ('camera', 'false'),
-    ('physics_config', ''),
-    ('lidar_model', 'ideal'),  # 시뮬로 넘기는 인자
-    ('drive_model', 'ideal'),
-    ('parked', ''),
-    ('rtf', '1.0'),
-]
-LIDARS = {
-    'ideal': ('/scan', 0.0, False),  # 시뮬 모델 -> (스캔, yaw, 근거리)
-    'real_c1': ('/scan_real', -2.2, True),
-}  # 짝을 launch 에서 고정
-DRIVES = {
-    'ideal': 'cmd_vel',
-    'real_pinky1': '/cmd_vel_cmd',
-}  # 시뮬 모델 -> 노드 명령 토픽
-NODE_ARGS = [
-    ('scene', 'scene_line_parallel.yaml'),
-    ('slot_length', '0.170'),
-    ('slot_width', '0.120'),
-    ('style', 'multi'),
-    ('entry_gear', '-1'),
-    ('slot_x', '0.600'),
-    ('slot_y', '-0.200'),
-    ('start_y', ''),
-    ('start_yaw', ''),
-    ('keep_lines', 'false'),
-    ('tol_x', ''),
-    ('eval', 'false'),
-    ('search', 'false'),
-    ('line_margin', ''),
-    ('compressed', 'false'),
-    ('pick', '0'),
-    ('max_dist', ''),
-    ('cruise_v', ''),
-    ('start_x', ''),
-    ('size_free', 'false'),
-    ('slot_yaw', ''),
-]  # 노드 / 장면 인자
+from pinky_wall_parking_maneuver.sim_launch_args import (
+    DRIVES,
+    LIDARS,
+    NODE_ARGS,
+    SIM_ARGS,
+)
 
 
 def setup(context):
@@ -117,10 +52,9 @@ def setup(context):
     if drive not in DRIVES:
         raise ValueError(f'drive_model must be one of {sorted(DRIVES)}: {drive}')
     remaps = [('scan', scan), ('cmd_vel', DRIVES[drive])]  # 스캔, 속도 명령 토픽
-    dx, dy = (
-        float(arg['start_x'] or 0.0),
-        float(arg['start_y'] or 0.0),
-    )  # 출발 위치 (장면 좌표)
+    # 출발 위치 (장면 좌표)
+    dx = float(arg['start_x'] or 0.0)
+    dy = float(arg['start_y'] or 0.0)
     yaw = math.radians(float(arg['start_yaw'] or 0.0))  # 출발 방향 (장면 좌표)
     c, s = math.cos(yaw), math.sin(yaw)
 

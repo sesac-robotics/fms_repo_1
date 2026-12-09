@@ -35,10 +35,9 @@ def trace_text(core, odom):
             f'{math.degrees(best.yaw):+5.1f} deg {best.src["check"]}'
         )
     )
-    near, ntxt = (
-        pick(raw, odom, core.fp),
-        'near -',
-    )  # 가장 가까운 나란한 선과 그 옆 물체 점
+    # 가장 가까운 나란한 선과 그 옆 물체 점
+    near = pick(raw, odom, core.fp)
+    ntxt = 'near -'
     if near is not None:
         u = np.array([math.cos(near[0]), math.sin(near[0])])
         m = np.array([-math.sin(near[0]), math.cos(near[0])])

@@ -19,7 +19,7 @@
 import numpy as np  # 점 배열
 
 # --- 이 패키지 ---------------------------------------------------------------------
-from pinky_wall_parking_maneuver.obstacles import (
+from pinky_wall_parking_maneuver.pucks import (
     PuckTrack,  # 원통 누적
     cluster,  # 점 묶음
     fit_puck,  # 원 맞춤
@@ -30,13 +30,11 @@ class LidarView:
     """Accumulate puck centers and occupied cells from scan points in a fixed frame."""
 
     def __init__(self, op, cell=0.01, min_hits=3, max_range=1.2, alone=0.10):
-        self.op, self.cell, self.min_hits, self.max_range, self.alone = (
-            op,
-            cell,
-            min_hits,
-            max_range,
-            alone,
-        )
+        self.op = op
+        self.cell = cell
+        self.min_hits = min_hits
+        self.max_range = max_range
+        self.alone = alone
         self.track, self.count = PuckTrack(op), {}  # 원통 누적, 격자 -> 맞은 장 수
 
     def update(self, pts, sensor):
@@ -81,11 +79,9 @@ class LidarView:
 
     def occluders(self, pose, tall=1.0):
         """Return boxes (x, y, yaw, hl, hw, height) in the robot frame at pose for occupied cells ahead of the robot."""
-        occ, (c, s), half = (
-            self.occupied() - pose[:2],
-            (np.cos(pose[2]), np.sin(pose[2])),
-            self.cell / 2,
-        )
+        occ = self.occupied() - pose[:2]
+        (c, s) = (np.cos(pose[2]), np.sin(pose[2]))
+        half = self.cell / 2
         x, y = occ @ (c, s), occ @ (-s, c)  # 로봇 기준 (앞, 왼쪽)
         return [
             (float(a), float(b), -pose[2], half, half, tall)

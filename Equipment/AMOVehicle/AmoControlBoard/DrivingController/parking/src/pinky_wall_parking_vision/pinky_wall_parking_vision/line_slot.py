@@ -71,11 +71,10 @@ def occluder_mask(boxes, cam, lp):
     """Return a uint8 mask of pixels covered by boxes (cx, cy, yaw, hl, hw[, height], base frame); height = box_h."""
     occ = np.zeros((cam.size[1], cam.size[0]), np.uint8)
     for cx, cy, yaw, hl, hw, *h in boxes:
-        co, si, top = (
-            math.cos(yaw),
-            math.sin(yaw),
-            (h[0] if h else lp.box_h),
-        )  # 높이 없으면 이웃 차 높이
+        # 높이 없으면 이웃 차 높이
+        co = math.cos(yaw)
+        si = math.sin(yaw)
+        top = h[0] if h else lp.box_h
         pts = [
             (
                 cx + co * sx * (hl + m) - si * sy * (hw + m),
@@ -139,17 +138,13 @@ def find_slots(lines, lp):
     if pair:
         mid_d, width, edges = (pair[0] + pair[1]) / 2, abs(pair[1] - pair[0]), 'LC'
     elif par:
-        mid_d, width, edges = (
-            par[0] + math.copysign(lp.width / 2, par[0]),
-            lp.width,
-            'L',
-        )
+        mid_d = par[0] + math.copysign(lp.width / 2, par[0])
+        width = lp.width
+        edges = 'L'
     else:
         return []
-    e, n = (
-        np.array([math.cos(th0), math.sin(th0)]),
-        np.array([-math.sin(th0), math.cos(th0)]),
-    )
+    e = np.array([math.cos(th0), math.sin(th0)])
+    n = np.array([-math.sin(th0), math.cos(th0)])
     out = []
     for s0, s1 in zip(per, per[1:], strict=False):
         if abs(s1 - s0 - lp.length) < lp.tol_l:

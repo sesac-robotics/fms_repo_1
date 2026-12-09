@@ -61,11 +61,9 @@ class DividerMemory:
             ]
             if near:
                 q = near[0]
-                q[0], q[1], q[2] = (
-                    (q[0] * q[2] + p[0]) / (q[2] + 1),
-                    (q[1] * q[2] + p[1]) / (q[2] + 1),
-                    q[2] + 1,
-                )
+                q[0] = (q[0] * q[2] + p[0]) / (q[2] + 1)
+                q[1] = (q[1] * q[2] + p[1]) / (q[2] + 1)
+                q[2] = q[2] + 1
             else:
                 self.pts.append([float(p[0]), float(p[1]), 1])
 

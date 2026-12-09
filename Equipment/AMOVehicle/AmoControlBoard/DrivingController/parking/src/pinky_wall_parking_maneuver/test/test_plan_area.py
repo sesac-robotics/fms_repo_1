@@ -60,10 +60,8 @@ def test_area_moves_with_odom_origin():
 
 def test_area_scales_with_slot_size():
     start, slot = real_case(0.0)
-    small, big = (
-        plan_area(start, slot, replace(SP, length=0.170)),
-        plan_area(start, slot, replace(SP, length=0.340)),
-    )
+    small = plan_area(start, slot, replace(SP, length=0.170))
+    big = plan_area(start, slot, replace(SP, length=0.340))
     assert big[1] - big[0] > small[1] - small[0] and big[3] > small[3]
 
 

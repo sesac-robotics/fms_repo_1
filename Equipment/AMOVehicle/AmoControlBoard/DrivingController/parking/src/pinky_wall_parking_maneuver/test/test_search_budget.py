@@ -53,11 +53,9 @@ def test_same_nodes_as_reference():
 
 
 def test_too_many_gears_is_rejected():
-    sp, slot, why = (
-        SlotParams(length=0.170, keep_lines=True, line_margin=0.004),
-        Slot(0.0, 0.0, 0.0, 1),
-        {},
-    )
+    sp = SlotParams(length=0.170, keep_lines=True, line_margin=0.004)
+    slot = Slot(0.0, 0.0, 0.0, 1)
+    why = {}
     nbs = [
         Obb(*slot.to_world((sx, 0.0, 0.0)), HL, OP.body_w)
         for sx in (-sp.length, sp.length)
@@ -73,20 +71,16 @@ def test_too_many_gears_is_rejected():
 
 
 def test_inside_planned_ahead_gives_the_same_gears():
-    sp, slot = (
-        SlotParams(length=0.230, entry_gear=1, keep_lines=True),
-        Slot(0.0, 0.0, 0.0, 1),
-    )
+    sp = SlotParams(length=0.230, entry_gear=1, keep_lines=True)
+    slot = Slot(0.0, 0.0, 0.0, 1)
     nbs = [
         Obb(*slot.to_world((sx, 0.0, 0.0)), HL, OP.body_w)
         for sx in (-sp.length, sp.length)
     ]
     args = ((-0.4, 0.3, 0.0), slot, nbs, (-0.8, 0.8, -0.07, 0.6), CarParams(), OP, sp)
-    once, ahead, why = (
-        plan_slot_parallel(*args),
-        plan_slot_parallel(*args, inside=plan_inside(slot, nbs, OP, sp)),
-        {},
-    )
+    once = plan_slot_parallel(*args)
+    ahead = plan_slot_parallel(*args, inside=plan_inside(slot, nbs, OP, sp))
+    why = {}
     assert len(once) == len(ahead) and all(
         d == e and np.array_equal(p, q)
         for (p, d), (q, e) in zip(once, ahead, strict=False)

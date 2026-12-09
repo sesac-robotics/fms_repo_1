@@ -26,7 +26,7 @@ import numpy as np
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(REPO, 'tools', 'real'))
-from bag_decode import dec_image  # noqa: E402  영상 풀기
+from bag_msgs import dec_image  # noqa: E402
 from bag_read import read_mcap  # noqa: E402  bag 읽기
 from pinky_wall_parking_maneuver.obstacles import ObsParams  # noqa: E402  차체 치수
 from pinky_wall_parking_vision.line_map import LineMap  # noqa: E402  바닥 지도
@@ -90,10 +90,9 @@ def measure(rgbs, cam_file, line=0.010):
                     float(np.ptp(y)) + res,
                 )
             )
-    xs, full = (
-        np.arange(0.15, 0.50, res),
-        [],
-    )  # 나눔 선: 차선 안쪽 15 ~ 45 mm 띠가 찬 앞 거리
+    # 나눔 선: 차선 안쪽 15 ~ 45 mm 띠가 찬 앞 거리
+    xs = np.arange(0.15, 0.50, res)
+    full = []
     for x in xs:
         r0, c0 = int(round((lane_y(x) - 0.045 - y0) / res)), int(round((x - x0) / res))
         seen = lmap.seen[r0 : r0 + 16, c0] >= lmap.mp.min_seen  # 화면에 들어온 칸만 셈

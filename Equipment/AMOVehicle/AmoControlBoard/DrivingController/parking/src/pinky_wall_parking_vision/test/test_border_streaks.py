@@ -22,12 +22,12 @@ from dataclasses import replace  # 파라미터 일부 바꾸기
 import cv2  # 영상 읽기
 import numpy as np  # 배열
 import pytest  # 시험 틀
+from pinky_wall_parking_vision.border_streaks import border_dirs  # 화면 테두리 방향
 
 # --- 이 패키지 ---------------------------------------------------------------------
 from pinky_wall_parking_vision.camera_model import load_camera  # 1호기 카메라
 from pinky_wall_parking_vision.line_extract import (
     ExtractParams,  # edge_px
-    border_dirs,  # 화면 테두리 방향
     detect,  # 시험 대상
 )
 from pinky_wall_parking_vision.line_slot import LineParams  # 검출 파라미터
@@ -59,10 +59,8 @@ def along_border(lines, cam, lp, deg=10.0, px=64):
     """Return the lines within deg of an image border direction whose both ends are within px of that border."""
     dirs, out = border_dirs(cam, lp), []
     for th, d, s0, s1 in lines:
-        e, n = (
-            np.array([math.cos(th), math.sin(th)]),
-            np.array([-math.sin(th), math.cos(th)]),
-        )
+        e = np.array([math.cos(th), math.sin(th)])
+        n = np.array([-math.sin(th), math.cos(th)])
         u = cam.pixel(np.array([e * s0 + n * d, e * s1 + n * d]))[0][
             :, 0
         ]  # 양 끝 픽셀 열
@@ -143,10 +141,9 @@ POSES = [
 
 def best_error(lines, pose, want):
     """Return the smallest lateral error (m) of a line within 1 deg of the world line y = want, or None."""
-    deg, dist = (
-        math.degrees(-pose[2]) % 180.0,
-        abs(want - pose[1]),
-    )  # 로봇 기준 방향, 선까지 거리
+    # 로봇 기준 방향, 선까지 거리
+    deg = math.degrees(-pose[2]) % 180.0
+    dist = abs(want - pose[1])
     errs = [
         abs(abs(o) - dist)
         for a, o in signed(lines)

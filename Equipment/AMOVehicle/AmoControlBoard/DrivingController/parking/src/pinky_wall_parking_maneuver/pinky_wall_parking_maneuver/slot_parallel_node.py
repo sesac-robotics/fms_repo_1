@@ -12,7 +12,6 @@
 # --- 표준 라이브러리 ---------------------------------------------------------------
 import math  # 삼각 함수
 import threading  # 계획 스레드
-import time  # 멈춤 대기
 from dataclasses import replace  # 파라미터 일부 바꾸기
 
 # --- ROS 2, 외부 라이브러리 -------------------------------------------------------
@@ -40,16 +39,11 @@ from pinky_wall_parking_maneuver.car_path import (
     PathFollower,  # 경로 추종
 )
 from pinky_wall_parking_maneuver.obstacles import ObsParams  # 장애물 파라미터
-from pinky_wall_parking_maneuver.occupancy import LidarView  # 물체 격자 (모양 무관)
-from pinky_wall_parking_maneuver.pose_math import (
-    compose,  # 자세 곱
-    scan_points,  # 스캔 점
-    yaw_of,  # 쿼터니언 -> yaw
-)
+from pinky_wall_parking_maneuver.parallel_inputs import ParallelInputs
+from pinky_wall_parking_maneuver.parallel_state import ParallelState
+from pinky_wall_parking_maneuver.parallel_steps import ParallelSteps
 from pinky_wall_parking_maneuver.ros_helpers import (
     declare,  # dataclass 파라미터
-    lidar_mount,  # 라이다 장착 자세
-    path_msg,  # 경로 메시지
     run,  # 노드 실행 (Ctrl+C 처리)
     twist,  # 속도 명령
 )
@@ -57,21 +51,14 @@ from pinky_wall_parking_maneuver.self_filter import (
     SelfFilter,  # 안전 정지 (자기 몸 제외)
 )
 from pinky_wall_parking_maneuver.slot_goal import GoalInbox  # 탐색이 넘긴 칸 정보
-from pinky_wall_parking_maneuver.slot_neighbors import (
-    neighbor_boxes,  # 찬 칸·물체 상자 (모양 무관)
-)
+from pinky_wall_parking_maneuver.slot_lines import line_intrusion  # 칸 선 침범 깊이
 from pinky_wall_parking_maneuver.slot_parallel import (
     Slot,  # 칸
     SlotParams,  # 칸 파라미터
-    line_intrusion,  # 칸 선 침범 깊이
-    plan_align,  # 마무리 정렬
-    plan_area,  # 칸 밖 계획 범위
-    plan_inside,  # 칸 안 경로 (먼저 계산)
-    plan_slot_parallel,  # 칸 경로
 )
 
 
-class SlotParallelNode(Node):
+class SlotParallelNode(ParallelState, ParallelInputs, ParallelSteps, Node):
     def __init__(self):
         super().__init__('slot_parallel')
         self.cp, self.sp0, self.op = (
@@ -97,21 +84,18 @@ class SlotParallelNode(Node):
                 ('align_yaw_len', 0.02),
             )
         }
-        self.slot, self.phase = (
-            Slot(
-                p['slot_x'],
-                p['slot_y'],
-                math.radians(p['slot_yaw_deg']),
-                p['slot_side'],
-            ),
-            'IDLE',
+        self.slot = Slot(
+            p['slot_x'],
+            p['slot_y'],
+            math.radians(p['slot_yaw_deg']),
+            p['slot_side'],
         )
-        self.odom, self.odom_t, self.pts, self.lidar = (
-            None,
-            0.0,
-            None,
-            None,
-        )  # 최신 odom, 닿을 수 있는 점, 라이다 tf
+        self.phase = 'IDLE'
+        # 최신 odom, 닿을 수 있는 점, 라이다 tf
+        self.odom = None
+        self.odom_t = 0.0
+        self.pts = None
+        self.lidar = None
         self.t0, self.gears, self.follow = 0.0, None, None  # 관측 시작, 경로, 추종
         self.view = None  # 관측 중 물체 격자 (odom)
         self.nbs, self.aligns, self.intr = [], 0, 0.0  # 이웃 상자, 정렬 횟수, 침범 (m)
@@ -140,88 +124,6 @@ class SlotParallelNode(Node):
     def now(self):
         return self.get_clock().now().nanoseconds * 1e-9
 
-    def on_odom(self, msg):
-        q = msg.pose.pose
-        self.odom, self.odom_t = (
-            (q.position.x, q.position.y, yaw_of(q.orientation)),
-            self.now(),
-        )
-
-    def on_scan(self, msg):
-        if self.odom is None:
-            return
-        self.lidar = self.lidar or lidar_mount(
-            self.buf, msg.header.frame_id, self.p['laser_yaw_offset_deg']
-        )
-        if self.lidar is None:
-            return
-        self.pts = self.guard.update(
-            msg, self.lidar, self.odom, self.now()
-        )  # 닿을 수 있는 점 (odom, 자기 몸 제외)
-        if self.phase == 'OBSERVE':  # 스캔 점 (odom) -> 물체 격자
-            sensor = compose(self.odom, self.lidar)  # 라이다 odom 자세
-            pts = scan_points(
-                msg, sensor, REAL_NEAR if self.p['near_correction'] else None
-            )
-            self.view.update(pts, sensor[:2])  # 모양 무관 물체 격자
-
-    def on_start(self, request, response, goal_t=None):
-        if self.odom is None or self.phase in ('OBSERVE', 'PLAN', 'DRIVE', 'ALIGN'):
-            response.success, response.message = (
-                False,
-                f'busy or no odom ({self.phase})',
-            )
-            return response
-        self.t0, self.aligns, self.intr, self.guard.paused = self.now(), 0, 0.0, None
-        self.view = LidarView(self.op)
-        self.sp, self.goal_t = self.sp0, goal_t  # goal 시각 (없음 = 실험 칸)
-        self.set_phase('OBSERVE')
-        response.success, response.message = True, 'started'
-        return response
-
-    def on_goal(self, pose, t):
-        self.slot = Slot(*pose, self.slot.side)  # 칸 중심·방향 (odom)
-        res = self.on_start(
-            None, Trigger.Response(), t
-        )  # 크기·이웃 차는 같은 시각의 inbox
-        self.get_logger().info(
-            f'goal ({pose[0]:.3f}, {pose[1]:.3f}, {math.degrees(pose[2]):.1f} deg): {res.message}'
-        )
-
-    def plan(self, occ):
-        nbs, notes = neighbor_boxes(
-            occ, self.slot, self.sp
-        )  # 찬 칸 사각형 + 그 밖의 잰 격자
-        t, why = self.now(), {}  # 계획 시작, 실패 이유
-        self.nbs, inside = (
-            nbs,
-            plan_inside(self.slot, nbs, self.op, self.sp),
-        )  # 칸 안: 출발 자세와 무관 (멈추는 동안)
-        time.sleep(
-            max(0.0, self.p['settle'] - (self.now() - self.t0))
-        )  # 다 멈춘 자세에서 칸 밖 계획
-        start, t_in = self.odom, self.now() - t  # 출발 자세, 칸 안 + 멈춤 대기 시간
-        self.gears = plan_slot_parallel(
-            start,
-            self.slot,
-            nbs,
-            plan_area(start, self.slot, self.sp),
-            self.cp,
-            self.op,
-            self.sp,
-            why=why,
-            inside=inside,
-        )
-        ok, n = (
-            ('ok' if self.gears else f'failed ({why["reason"]})'),
-            len(self.gears or []),
-        )
-        self.get_logger().info(
-            f'plan {ok} in {self.now() - t:.1f} s (in-slot + settle {t_in:.1f} s), gears {n}, '
-            f'slot {self.sp.length:.3f} x {self.sp.width:.3f} m | ' + '; '.join(notes)
-        )
-        self.set_phase('READY' if self.gears else 'FAIL')
-
     def on_timer(self):
         if (
             self.phase in ('OBSERVE', 'PLAN', 'DRIVE', 'ALIGN')
@@ -229,9 +131,8 @@ class SlotParallelNode(Node):
         ):
             return self.stop('STOP odom timeout')
         box = self.inbox  # 탐색이 넘긴 크기·이웃 차
-        got = (
-            box.cars.get(self.goal_t) if self.goal_t in box.sizes else None
-        )  # 둘 다 왔으면 관측 생략
+        # 둘 다 왔으면 관측 생략
+        got = box.cars.get(self.goal_t) if self.goal_t in box.sizes else None
         if self.phase == 'OBSERVE' and (
             got is not None or self.now() - self.t0 >= self.p['observe_time']
         ):
@@ -245,23 +146,22 @@ class SlotParallelNode(Node):
                     ),
                 )
             self.set_phase('PLAN')
+            # 물체 격자
             occ = (
                 box.occ.get(self.goal_t, [])
                 if got is not None
                 else self.view.occupied().tolist()
-            )  # 물체 격자
+            )
             threading.Thread(target=self.plan, args=(occ,), daemon=True).start()
         elif self.phase == 'PLAN':
             self.cmd_pub.publish(Twist())  # 계획 중 정지
         elif self.phase == 'READY':
-            self.follow = PathFollower(
-                self.gears, self.cp, self.fine
-            )  # 짧은 기어 = ALIGN 과 같은 추종
+            # 짧은 기어 = ALIGN 과 같은 추종
+            self.follow = PathFollower(self.gears, self.cp, self.fine)
             self.set_phase('DRIVE')
         elif self.phase in ('DRIVE', 'ALIGN'):
-            kind, say = self.guard.verdict(
-                self.odom, self.pts, self.now()
-            )  # go / wait / stop, 바뀔 때 알릴 말
+            # go / wait / stop, 바뀔 때 알릴 말
+            kind, say = self.guard.verdict(self.odom, self.pts, self.now())
             if kind == 'stop':
                 return self.stop(say)  # 차체에 닿는 점 / 기다리는 동안 움직임
             if say:  # 일시 정지 알림 (상태 토픽) / 재개 (단계 다시 알림)
@@ -280,40 +180,6 @@ class SlotParallelNode(Node):
             self.cmd_pub.publish(twist(*self.follow.step(self.odom)))
             if self.follow.done:
                 self.finish_drive()
-
-    def finish_drive(self):
-        x, y, a = self.slot.to_slot(self.odom)  # 칸 좌표 base 자세
-        x += (self.op.body_x[0] + self.op.body_x[1]) / 2  # 차체 중심 (근사)
-        self.get_logger().info(
-            f'{self.phase} end (odom): x {x * 1000:+.1f} y {y * 1000:+.1f} mm, '
-            f'yaw {math.degrees(a):+.2f} deg, line intrusion {self.intr * 1000:.1f} mm'
-        )
-        fix = plan_align(self.odom, self.slot, self.nbs, self.cp, self.op, self.sp)
-        if not fix or self.aligns >= self.p['max_align']:
-            return self.stop(
-                'DONE'
-                if fix == []
-                else f'FAIL {"align limit" if fix else "align not found"}'
-            )
-        self.aligns, self.gears = self.aligns + 1, fix
-        self.follow = PathFollower(fix, self.fine)  # 방향 추종 (짧은 경로)
-        self.set_phase('ALIGN')
-
-    def set_phase(self, phase):
-        if phase in ('DRIVE', 'ALIGN'):  # 따라갈 경로 표시
-            self.path_pub.publish(
-                path_msg(self.gears, 'odom', self.get_clock().now().to_msg())
-            )
-        self.phase = phase
-        self.state_pub.publish(String(data=phase))
-        self.get_logger().info(f'slot parallel {phase}')
-
-    def stop(self, reason):
-        self.halt(), self.set_phase(reason)
-
-    def halt(self):
-        for _ in range(10):
-            self.cmd_pub.publish(Twist())
 
 
 def main(args=None):

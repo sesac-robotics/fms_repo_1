@@ -34,6 +34,8 @@ cd ..
 uv run --locked python -m unittest discover -s maps/tests -t maps
 ```
 
+다른 구성 요소는 이 폴더를 uv 경로 의존성(`amode-map`)으로 설치해 `amode_map.export.to_dict()`로 같은 내용을 바로 읽거나, 설치된 `amode-map-export --out <파일>` 명령으로 JSON을 만듭니다.
+
 생성된 JSON은 저장소 규칙(생성 산출물은 Git 밖)에 따라 커밋하지 않습니다. 같은 코드에서 항상 같은 JSON이 나오는지는 테스트가 확인합니다. 내보내기는 검사 문제가 하나라도 있으면 실패합니다.
 
 검사 항목은 다음과 같습니다.

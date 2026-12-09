@@ -18,6 +18,8 @@ class MockCar:
     y_m: float
     state: VehicleState = VehicleState.CHARGING
     battery_v: float = 7.5
+    yaw_rad: float = 0.0  # Heading, counter-clockwise from the map x axis.
+    speed_mps: float = 0.0
     # One counter per report stream (event, command result, status).
     event_seq: itertools.count = field(default_factory=lambda: itertools.count(1))
     result_seq: itertools.count = field(default_factory=lambda: itertools.count(1))

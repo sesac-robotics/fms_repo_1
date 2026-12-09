@@ -146,8 +146,8 @@ class MockVehicleLink:
                     state=car.state,
                     x_m=car.x_m,
                     y_m=car.y_m,
-                    yaw_rad=0.0,
-                    speed_mps=0.0 if car.drive is None else 0.1,
+                    yaw_rad=car.yaw_rad,
+                    speed_mps=0.0 if car.drive is None else car.speed_mps,
                     battery_v=car.battery_v,
                 )
             )

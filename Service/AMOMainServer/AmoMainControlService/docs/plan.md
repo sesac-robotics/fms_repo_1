@@ -79,9 +79,9 @@ cd ../../.. && uv run python tests/repository/check_tree.py
   - Snapshot: `tests/http/test_operations.py`; the PyQt parser at `f73221a` also read it.
   - Restart: `tests/db/test_restart.py`, including a process killed in mid-ride.
 - Still open:
-  - The Amo DB owner has not imported the migrations. The tests apply V1–V25 (without
-    `demo/`) from `f73221a` and add `vehicle_commands.params jsonb` themselves. Main
-    Control refuses a database without that column.
+  - Resolved 2026-12-09 (PR #12): AmoDB holds V1–V25 and V26 (`vehicle_commands.params`).
+    The tests now apply the AmoDB migrations (without `demo/`) as they are. Main
+    Control still refuses a database without V26.
   - `main.py` serves the snapshot but does not start the FMS: there is no vehicle link
     until Stage 5 (mock) or 6 (ROS 2). Whoever adds it must also call `Fms.tick()`
     about once a second. (Stage 5: the simulation does; Stage 6 must too.)
@@ -99,7 +99,9 @@ cd ../../.. && uv run python tests/repository/check_tree.py
   `amo_sessions`, bcrypt) shared with the Web Service.
 - Done when: split frames, back-to-back frames, oversize frames, unknown paths and a
   missing token are tested; the PyQt FMS shows mock vehicles from this server.
-- Result (2026-12-08): done except the new PyQt FMS screen, which is the next step.
+- Result (2026-12-08): done. The new PyQt FMS screen is on `feature/fms-gui`
+  (UI/MainControllerPC/AMOAdmin); against the simulation it signed in, drew the four
+  mock vehicles, and its STOP and RESUME reached a simulated vehicle.
   - `adapters/tcp/`: frame codec and gateway; each framed request goes to the same
     FastAPI app in-process. The FMS port lets through only its routes
     (`FMS_ROUTES`), binds to `127.0.0.1` by default (the frame has no TLS) and cuts a
@@ -119,12 +121,16 @@ cd ../../.. && uv run python tests/repository/check_tree.py
     drive on to the destination. That needs two proposed transitions,
     CHARGING→TO_DEST and IDLE→TO_DEST (`vehicle_state.PROPOSED`), which still have
     to be added to the State Architecture and Interface v2.
-  - Tests: `pytest -q` 170 passed (103 before). TCP cases over real loopback
+  - Snapshot additions for the screen: `commands[]`, `lastReportAt`,
+    `unavailableReason` (one domain rule for the memory and PostgreSQL readers).
+  - Tests: `pytest -q` 172 passed (103 before). TCP cases over real loopback
     sockets with the frame the old PyQt client builds; the old client's
     `Snapshot.parse` (`f73221a`) also reads the simulated snapshot.
 - Still open:
-  - The PyQt FMS (UI/MainControllerPC/AMOAdmin) is not written yet. The old one signs
-    in through the Java Web Service, so it cannot sign in here.
+  - The old PyQt FMS signs in through the Java Web Service, so it cannot sign in here;
+    use the new screen.
+  - The simulation cannot inject faults yet (position only lost, link lost, no
+    answer), which the control research lists as screen tests.
   - The Web Service routes (ride request, cancel) are not on a TCP port yet.
   - No sign-in rate limit or lockout yet.
 

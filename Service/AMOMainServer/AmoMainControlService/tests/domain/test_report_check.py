@@ -48,7 +48,7 @@ def test_each_step_has_its_own_result_code() -> None:
         (replace(ARRIVED, dispatch_id=99), VIEW, set(), ResultCode.OTHER_DISPATCH),
         (replace(ARRIVED, command_id=1), VIEW, set(), ResultCode.UNKNOWN_COMMAND),
         (
-            replace(REPORT, state_to=VehicleState.TO_DEST),
+            replace(REPORT, state_to=VehicleState.STOPPED_WAIT),
             VIEW,
             set(),
             ResultCode.INVALID_TRANSITION,

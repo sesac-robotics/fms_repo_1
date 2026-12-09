@@ -84,7 +84,7 @@ cd ../../.. && uv run python tests/repository/check_tree.py
     Control refuses a database without that column.
   - `main.py` serves the snapshot but does not start the FMS: there is no vehicle link
     until Stage 5 (mock) or 6 (ROS 2). Whoever adds it must also call `Fms.tick()`
-    about once a second.
+    about once a second. (Stage 5: the simulation does; Stage 6 must too.)
   - `trips` and `passenger_checks` are not written: the FMS core has no trip record
     yet. Fares and settlement need them.
 
@@ -99,6 +99,34 @@ cd ../../.. && uv run python tests/repository/check_tree.py
   `amo_sessions`, bcrypt) shared with the Web Service.
 - Done when: split frames, back-to-back frames, oversize frames, unknown paths and a
   missing token are tested; the PyQt FMS shows mock vehicles from this server.
+- Result (2026-12-08): done except the new PyQt FMS screen, which is the next step.
+  - `adapters/tcp/`: frame codec and gateway; each framed request goes to the same
+    FastAPI app in-process. The FMS port lets through only its routes
+    (`FMS_ROUTES`), binds to `127.0.0.1` by default (the frame has no TLS) and cuts a
+    client off after 10 s.
+  - `application/auth.py`, `adapters/db/accounts.py`: bcrypt, an `amo_sessions` row
+    per sign-in, JWT HS256 whose `jti` is the session id; every request checks the
+    row and the account. `amo-main-control-account` adds an ADMIN or OPERATOR.
+  - `application/operator_service.py`: `stop`, `resume`, `restart-approval`,
+    `recall`, `dispatch-enabled`; refused commands are 409, never queued. Approval
+    needs a connected vehicle. Each command is an event with the account id.
+  - Simulation (`AMO_SIMULATION=1`): four mock Pinkies drive, board, alight and
+    charge by themselves; `Fms.tick()` runs every second. Without a database the
+    snapshot is built from memory (`application/snapshot.py`).
+  - Review 3 items 1–2 (`application/restart.py`): a restart approval adopts the
+    vehicle's own state after a lasting mismatch, returns an unboarded ride held by
+    a rebooted vehicle to the queue, and lets a rebooted vehicle with a passenger
+    drive on to the destination. That needs two proposed transitions,
+    CHARGING→TO_DEST and IDLE→TO_DEST (`vehicle_state.PROPOSED`), which still have
+    to be added to the State Architecture and Interface v2.
+  - Tests: `pytest -q` 170 passed (103 before). TCP cases over real loopback
+    sockets with the frame the old PyQt client builds; the old client's
+    `Snapshot.parse` (`f73221a`) also reads the simulated snapshot.
+- Still open:
+  - The PyQt FMS (UI/MainControllerPC/AMOAdmin) is not written yet. The old one signs
+    in through the Java Web Service, so it cannot sign in here.
+  - The Web Service routes (ride request, cancel) are not on a TCP port yet.
+  - No sign-in rate limit or lockout yet.
 
 ### Stage 6 — ROS 2 vehicle link
 

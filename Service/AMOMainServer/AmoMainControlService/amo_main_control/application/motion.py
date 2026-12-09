@@ -25,7 +25,11 @@ from amo_main_control.domain.enums import (
 from amo_main_control.domain.enums import VehicleState as S
 
 _TO_PICKUP_FROM = frozenset({S.IDLE, S.TO_DEPOT, S.TO_PICKUP})
-_TO_DEST_FROM = frozenset({S.WAIT_BOARDING, S.TO_DEST})
+# CHARGING / IDLE: rebooted with the passenger on board, then approved
+# (proposed transitions 27, 28 in domain/vehicle_state.py).
+_TO_DEST_FROM = frozenset({S.WAIT_BOARDING, S.TO_DEST, S.CHARGING, S.IDLE})
+# Where a vehicle can still serve an unboarded ride.
+CAN_SERVE_PICKUP = _TO_PICKUP_FROM | {S.WAIT_BOARDING}
 _HOME_FROM = frozenset({S.TO_PICKUP, S.WAIT_BOARDING, S.TO_DEST, S.STOPPED_WAIT})
 _OPEN = frozenset({CommandStatus.ISSUED, CommandStatus.ACCEPTED})
 

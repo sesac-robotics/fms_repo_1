@@ -8,6 +8,7 @@ from datetime import datetime
 from amo_main_control.application.context import FmsContext, FmsSettings
 from amo_main_control.application.dispatch_service import DispatchService
 from amo_main_control.application.link_service import VehicleLinkService
+from amo_main_control.application.operator_service import OperatorService
 from amo_main_control.application.perception_service import PerceptionService
 from amo_main_control.application.ports import RouteEstimator, VehicleCommandPort
 from amo_main_control.application.records import Vehicle
@@ -31,6 +32,7 @@ class Fms:
         self.reports = VehicleReportService(self.ctx, self.dispatch)
         self.perception = PerceptionService(self.ctx, self.dispatch)
         self.links = VehicleLinkService(self.ctx, self.dispatch)
+        self.operator = OperatorService(self.ctx, self.dispatch, self.links)
         self.ctx.on_drive_failed = self.dispatch.drive_failed
 
     @property

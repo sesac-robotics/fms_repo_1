@@ -97,9 +97,11 @@ class MockVehicleLink:
             self._change_state(car, command, VehicleState(command.wait_mode))
             self._result(car, command, CommandResult.COMPLETED)
         elif command.type is CommandType.STOP:
+            car.halted = True
             self._event(car, command, VehicleEventType.STOPPED, StopReason.OPERATOR)
             self._result(car, command, CommandResult.COMPLETED)
         elif command.type is CommandType.RESUME:
+            car.halted = False
             self._event(car, command, VehicleEventType.RESUMED)
             self._result(car, command, CommandResult.COMPLETED)
         else:
@@ -121,12 +123,17 @@ class MockVehicleLink:
     ) -> None:
         """The vehicle stops on its own (sensor); reason may be empty."""
         car = self.cars[vehicle_id]
+        car.halted = True
         self._event(car, car.drive, VehicleEventType.EMERGENCY_STOP, reason)
 
     def finish_charging(self, vehicle_id: int) -> None:
         """CHARGING -> IDLE (#2). In the real system this needs battery >= 70 %."""
         car = self.cars[vehicle_id]
         self._change_state(car, None, VehicleState.IDLE)
+
+    def dock(self, vehicle_id: int) -> None:
+        """TO_DEPOT -> CHARGING (#14): the vehicle parked in its charging bay."""
+        self._change_state(self.cars[vehicle_id], None, VehicleState.CHARGING)
 
     def publish_status(self) -> None:
         assert self.reports is not None

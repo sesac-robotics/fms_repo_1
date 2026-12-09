@@ -1,7 +1,9 @@
-"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/search_report.py - 탐색 상태 알리기와 칸 넘기기
+"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/search_report.py
 
-역할: 상태 바꾸기 (set_phase), 판단 근거 기록 발행 (publish_record), 확정 칸을 odom 좌표로 바꿔 주차 노드에 넘기기 (handoff).
-      (slot_search_node.py 의 SlotSearchNode 가 상속, 파일 200 줄 규칙)
+탐색 상태 알리기와 칸 넘기기
+
+역할: 상태 바꾸기 (set_phase), 판단 근거 기록 발행 (publish_record), 확정 칸을 odom 좌표로 바꿔 주차 노드에 넘기기
+      (handoff). (slot_search_node.py 의 SlotSearchNode 가 상속, 파일 200 줄 규칙)
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
@@ -22,7 +24,9 @@ from pinky_wall_parking_maneuver.search_record import (
 
 
 class SearchReport:
-    """Search state reports and the slot handoff (mixin for SlotSearchNode, uses its attributes)."""
+    """Search state reports and the slot handoff (mixin for SlotSearchNode, uses its
+    attributes).
+    """
 
     def set_phase(self, phase, **extra):
         self.phase = phase
@@ -31,7 +35,9 @@ class SearchReport:
         self.publish_record(phase, **extra)
 
     def publish_record(self, event, img=None, lines=(), **extra):
-        """Publish the current search record (search_record.record) on slot_search/debug."""
+        """Publish the current search record (search_record.record) on
+        slot_search/debug.
+        """
         c = self.core
         if self.odom is None or self.start is None or c is None:
             return
@@ -63,7 +69,8 @@ class SearchReport:
         )
         h = self.core.hits
         self.get_logger().info(
-            f'goal slot ({cx:.3f}, {cy:.3f}, {math.degrees(yaw):.1f} deg, side {h[-1].side}), '
+            f'goal slot ({cx:.3f}, {cy:.3f}, {math.degrees(yaw):.1f} deg, side '
+            f'{h[-1].side}), '
             f'from start ({rx:.3f}, {ry:.3f}), length {size[0]:.3f}, '
             f'width {size[1]:.3f}, cars {len(cars)}, occ {len(occ)}, {h[-1].src}'
         )

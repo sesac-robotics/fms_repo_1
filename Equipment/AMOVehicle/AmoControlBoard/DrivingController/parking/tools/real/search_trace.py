@@ -16,7 +16,9 @@ from pinky_wall_parking_maneuver.lane_frame import pick  # 가장 가까운 나�
 
 
 def trace_text(core, odom):
-    """Return one trace line for the image just processed by core (SearchCore) at robot pose odom."""
+    """Return one trace line for the image just processed by core (SearchCore) at robot
+    pose odom.
+    """
     ref, raw, occ_pts, cands = core.lane.ref, core.raw, core.occ, core.cands
     best = cands[0] if cands else None
     rtxt = (
@@ -51,7 +53,10 @@ def trace_text(core, odom):
             if len(lat)
             else 'occ 0'
         )
-        ntxt = f'near {abs(near[2]) * 1000:4.0f} mm len {(near[4] - near[3]) * 1000:4.0f} {side}'
+        ntxt = (
+            f'near {abs(near[2]) * 1000:4.0f} mm len '
+            f'{(near[4] - near[3]) * 1000:4.0f} {side}'
+        )
     return (
         f'x {odom[0] * 1000:4.0f} | {rtxt} | lines {len(raw)}->{len(core.lines)} '
         f'{ntxt} | {len(cands)} {btxt} | hits {len(core.hits)}'

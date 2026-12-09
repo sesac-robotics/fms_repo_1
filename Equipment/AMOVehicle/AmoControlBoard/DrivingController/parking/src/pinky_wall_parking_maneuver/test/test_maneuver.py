@@ -2,7 +2,8 @@
 
 역할: 차량식 경로 추종 정확도, 차량 조건 (|w| <= |v| / R, 제자리 회전 없음) 을 확인
 방법: 단륜차 모델 (x' = v cos, y' = v sin, yaw' = w) 을 dt 0.05 s 로 적분해 닫힌 고리로 돌린다.
-실행: cd ~/pinky_wall_parking && python3 -m pytest -q src/pinky_wall_parking_maneuver/test/test_maneuver.py
+실행: cd ~/pinky_wall_parking && python3 -m pytest -q
+        src/pinky_wall_parking_maneuver/test/test_maneuver.py
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------

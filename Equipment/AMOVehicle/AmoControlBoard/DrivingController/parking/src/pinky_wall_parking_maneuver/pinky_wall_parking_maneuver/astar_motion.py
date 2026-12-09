@@ -1,7 +1,9 @@
-"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/astar_motion.py - Hybrid A* 파라미터와 움직임 조각 (노드, 호, 기어 나누기)
+"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/astar_motion.py
 
-역할: Hybrid A* 파라미터 (HaParams), 탐색 노드 (Node), 곡률이 일정한 호의 점 (arc), 점 목록을 기어별로 나누기 (gears_of) 를 맡는다.
-      (hybrid_astar.py 에서 나눔, 파일 200 줄 규칙)
+Hybrid A* 파라미터와 움직임 조각 (노드, 호, 기어 나누기)
+
+역할: Hybrid A* 파라미터 (HaParams), 탐색 노드 (Node), 곡률이 일정한 호의 점 (arc), 점 목록을 기어별로 나누기
+      (gears_of) 를 맡는다. (hybrid_astar.py 에서 나눔, 파일 200 줄 규칙)
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
@@ -26,7 +28,9 @@ class Node:
 
 
 def arc(pose, d, kappa, length, ds):
-    """Return poses every ds along a constant-curvature path (direction d, curvature kappa)."""
+    """Return poses every ds along a constant-curvature path (direction d, curvature
+    kappa).
+    """
     x, y, yaw = pose  # 시작 자세
     out = []  # 결과
     n = max(1, int(round(length / ds)))  # 점 수

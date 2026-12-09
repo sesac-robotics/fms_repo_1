@@ -3,9 +3,11 @@
 역할: v28 지도 (sim config lot_v28_map.yaml + scene_lot_v28.yaml) 에서 평행 줄 계산이 도면과 맞는지 확인한다.
       - 출발 = 입구 화살표 꼬리 (1.70, 1.135), 방향 -x (입구 길 가운데, 장면 start 아님)
       - 진행 = -x (입구에서 왼쪽), 칸 = 진행 오른쪽, 칸 240 x 130 (선 가운데), 칸 A 중심 (0.960, 1.385)
-      - 탐색 시작 = 첫 나눔 선 (x 1.08) lead 앞, 차선 쪽 선 (y 1.32) 에서 탐색 옆 거리 (LaneKeep.offset) 만큼 로봇 쪽
+      - 탐색 시작 = 첫 나눔 선 (x 1.08) lead 앞, 차선 쪽 선 (y 1.32) 에서 탐색 옆 거리 (LaneKeep.offset) 만큼
+        로봇 쪽
       - 칸 수와 나눔 선 수가 안 맞는 지도는 읽을 때 오류
-실행: cd ~/pinky_wall_parking && python3 -m pytest -q src/pinky_wall_parking_maneuver/test/test_lot_map.py
+실행: cd ~/pinky_wall_parking && python3 -m pytest -q
+        src/pinky_wall_parking_maneuver/test/test_lot_map.py
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------

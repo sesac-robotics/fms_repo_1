@@ -1,4 +1,6 @@
-"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/lane_avoid.py - 탐색 주행 중 옆에 주차된 물체 피해 가기 (라이다)
+"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/lane_avoid.py
+
+탐색 주행 중 옆에 주차된 물체 피해 가기 (라이다)
 
 역할: 칸 탐색 주행 (선 기준 주행, lane_keep) 중 칸 쪽에 주차된 물체가 가까우면 멈추지 않고 비켜 가도록, 로봇 중심이
       넘지 말아야 할 옆 위치 (한도) 를 돌려준다. 선 안쪽에 주차된 물체는 그대로 지나가고 (한도 없음), 선을 넘어 나온 물체는
@@ -22,10 +24,13 @@ import numpy as np  # 벡터
 
 
 def side_limit(occ, pose, line, op, need, max_a, radius):
-    """Return the largest allowed n-coordinate of the robot center to pass occupied cells, or None if no limit.
+    """Return the largest allowed n-coordinate of the robot center to pass occupied
+    cells, or None if no limit.
 
-    occ: occupied cell centers (Nx2), pose: robot (x, y, yaw), line: (direction rad, slot-side normal n, target),
-    all in the start frame. need: clearance to keep (m), max_a: steering angle limit (rad), radius: turn radius (m).
+    occ: occupied cell centers (Nx2), pose: robot (x, y, yaw), line: (direction rad,
+         slot-side normal n, target),
+    all in the start frame. need: clearance to keep (m), max_a: steering angle limit
+    (rad), radius: turn radius (m).
     """
     occ = np.asarray(occ, float).reshape(-1, 2)
     if len(occ) == 0:

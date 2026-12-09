@@ -1,8 +1,10 @@
-"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/search_inputs.py - 탐색 센서 입력 (odom, 스캔, 영상)
+"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/search_inputs.py
+
+탐색 센서 입력 (odom, 스캔, 영상)
 
 역할: odom 기록 (on_odom), 스캔 -> 찍힌 시각 자세로 점 -> SearchCore.scan (가까운 물체면 정지, on_scan), 영상 ->
-      SearchCore.image (칸 확정이면 STOP, on_image). (slot_search_node.py 의 SlotSearchNode 가 상속, 파일 200 줄
-      규칙)
+      SearchCore.image (칸 확정이면 STOP, on_image). (slot_search_node.py 의 SlotSearchNode 가
+      상속, 파일 200 줄 규칙)
 """
 
 # --- ROS 2, 외부 라이브러리 -------------------------------------------------------
@@ -26,7 +28,9 @@ from pinky_wall_parking_maneuver.ros_helpers import (
 
 
 class SearchInputs:
-    """Sensor callbacks of the search (mixin for SlotSearchNode, uses its attributes)."""
+    """Sensor callbacks of the search (mixin for SlotSearchNode, uses its
+    attributes).
+    """
 
     def on_odom(self, msg):
         self.odom = (

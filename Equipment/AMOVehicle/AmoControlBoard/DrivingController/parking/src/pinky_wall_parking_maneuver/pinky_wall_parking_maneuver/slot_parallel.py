@@ -1,4 +1,6 @@
-"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/slot_parallel.py - 평행 주차 칸 경로 (칸 밖 Hybrid A* + 칸 안 탐색)
+"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/slot_parallel.py
+
+평행 주차 칸 경로 (칸 밖 Hybrid A* + 칸 안 탐색)
 
 역할: 앞뒤에 차가 선 평행 칸 (핑키 170 x 120 mm = 실제 6.0 x 2.0 m 칸을 중형 세단 비율로, 또는 230 mm 칸) 에
       차량식으로 들어가는 경로와, 들어간 뒤 마무리 정렬 경로를 만든다. ROS 미사용.
@@ -10,12 +12,13 @@
       연석 = 선에서 curb_margin 안쪽까지 (칸 폭 120 mm - 차체 110 mm = 양쪽 5 mm 라 이웃 여유 8 mm 와 따로).
       칸 안 반경 = R x 1.2 (0.18 m): R 그대로면 추종이 더 꺾을 여유가 없어 끝 방향 오차 약 8 deg (이상 기구학 시험).
       keep_lines = 앞뒤 이웃 칸 사각형 (나눔 선 중심부터, 연석 선 ~ 차선 쪽 선) 도 장애물 (칸 선 넘지 않기).
-        line_margin = 그 사각형을 칸 쪽으로 늘린 여유 (인식·추종 오차 흡수, 장애물 부풀리기). line_intrusion 은 원래 선 기준
+        line_margin = 그 사각형을 칸 쪽으로 늘린 여유 (인식·추종 오차 흡수, 장애물 부풀리기). line_intrusion 은 원래 선
+        기준
       line_intrusion = 차체가 이웃 칸 안으로 들어간 깊이 (칸 띠로 자른 차체 다각형, 주행 감시용).
       side_overshoot = 차체가 칸 폭 방향 선 (차선 쪽 / 연석 쪽) 을 넘은 깊이 (끝 자세 평가용).
       이웃 칸 상자 (neighbor_boxes, object_box) 는 slot_neighbors.py
-      plan_inside = 칸 안 경로만 먼저 (출발 자세와 무관: 로봇이 멈추는 동안 계산해 plan_slot_parallel 의 inside 로 넘김).
-      plan_area = 칸 밖 계획 범위 (칸과 출발 자세 둘레, 칸 길이의 area 배). 판·주차장 크기는 쓰지 않음.
+      plan_inside = 칸 안 경로만 먼저 (출발 자세와 무관: 로봇이 멈추는 동안 계산해 plan_slot_parallel 의 inside 로
+      넘김). plan_area = 칸 밖 계획 범위 (칸과 출발 자세 둘레, 칸 길이의 area 배). 판·주차장 크기는 쓰지 않음.
       max_gears = 전체 기어 수 상한. 넘으면 못 들어가는 칸 (짧은 왕복 수십 번은 추종기가 따라가지 못함:
         170 mm 칸 + keep_lines 는 칸 안 85 번, 끝 위치 폭 방향 약 40 mm 어긋남). why (dict) 에 실패 이유.
 실행: 라이브러리 (주차 노드, 단위 시험에서 호출).
@@ -98,10 +101,12 @@ class Slot:
 
 
 def plan_area(start, slot, sp):
-    """Return the outside search bounds (x0, x1, y0, y1, world) around the slot and the start, in slot lengths.
+    """Return the outside search bounds (x0, x1, y0, y1, world) around the slot and the
+    start, in slot lengths.
 
-    Slot frame: along +-area x length, from the curb side half a slot width beyond the curb line to area x length
-    beyond the lane line; plus the start +- one slot length. No board or lot size is assumed.
+    Slot frame: along +-area x length, from the curb side half a slot width beyond the
+    curb line to area x length beyond the lane line; plus the start +- one slot length.
+    No board or lot size is assumed.
     """
     a, w = sp.area * sp.length, sp.width
     pts = [slot.to_world((x, y, 0.0))[:2] for x in (-a, a) for y in (-w, w / 2 + a)]
@@ -119,17 +124,21 @@ def plan_area(start, slot, sp):
 
 
 def plan_inside(slot, neighbors, op, sp=None):
-    """Return the in-slot park moves (world, reversed unpark) or None; they do not depend on the start pose."""
+    """Return the in-slot park moves (world, reversed unpark) or None; they do not
+    depend on the start pose.
+    """
     return InSlot(slot, neighbors, op, sp or SlotParams()).park()
 
 
 def plan_slot_parallel(
     start, slot, neighbors, bounds, car, op, sp=None, hp=None, why=None, inside=()
 ):
-    """Return gears from start into a parallel slot (outside: Hybrid A*, inside: reversed unpark), or None.
+    """Return gears from start into a parallel slot (outside: Hybrid A*, inside:
+    reversed unpark), or None.
 
     If why (dict) is given, why["reason"] says why None was returned (or "ok").
-    inside: the result of plan_inside computed earlier (moves or None); () = compute it here.
+    inside: the result of plan_inside computed earlier (moves or None); () = compute it
+            here.
     """
     sp, why = (
         sp or SlotParams(),
@@ -172,7 +181,9 @@ def plan_slot_parallel(
 
 
 def plan_align(pose, slot, neighbors, car, op, sp=None):
-    """Return alignment gears from pose (inside the slot), [] if aligned, or None if not found."""
+    """Return alignment gears from pose (inside the slot), [] if aligned, or None if not
+    found.
+    """
     sp = replace(
         sp or SlotParams(), curb_margin=0.0, style='multi'
     )  # 정렬: 연석 선까지, 기어 번갈아

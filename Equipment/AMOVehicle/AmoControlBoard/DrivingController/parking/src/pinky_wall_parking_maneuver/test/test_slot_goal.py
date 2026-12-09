@@ -1,11 +1,15 @@
-"""src/pinky_wall_parking_maneuver/test/test_slot_goal.py - 탐색 -> 주차 노드로 넘기는 칸 정보 시험 (slot_goal)
+"""src/pinky_wall_parking_maneuver/test/test_slot_goal.py
+
+탐색 -> 주차 노드로 넘기는 칸 정보 시험 (slot_goal)
 
 역할: GoalSender 가 보낸 칸 (자세, 잰 크기, 이웃 차, 물체 격자) 을 GoalInbox 가 같은 값으로 받는지 확인한다.
 방법: 노드 대신 토픽 이름으로 발행을 구독 콜백에 바로 이어 주는 가짜 노드를 씀 (메시지는 실제 ROS 형식)
-      - 크기 -> 이웃 차 -> 물체 격자 -> goal 순서로 오고, goal 이 올 때 on_goal 이 (x, y, yaw) 와 header 시각으로 불림
+      - 크기 -> 이웃 차 -> 물체 격자 -> goal 순서로 오고, goal 이 올 때 on_goal 이 (x, y, yaw) 와 header
+        시각으로 불림
       - 그 시각으로 sizes / cars / occ 에서 같은 칸의 크기, 이웃 차, 물체 격자를 찾음. 없으면 빈 목록 (없음과 구분)
       - 최근 5 개 시각만 보관
-실행: cd ~/pinky_wall_parking/src/pinky_wall_parking_maneuver && python3 -m pytest -q test/test_slot_goal.py
+실행: cd ~/pinky_wall_parking/src/pinky_wall_parking_maneuver && python3 -m pytest -q
+        test/test_slot_goal.py
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
@@ -22,7 +26,9 @@ from pinky_wall_parking_maneuver.slot_goal import (
 
 
 class Wire:
-    """Stand in for a node: publishing on a topic calls the subscriptions of that topic at once."""
+    """Stand in for a node: publishing on a topic calls the subscriptions of that topic
+    at once.
+    """
 
     def __init__(self):
         self.subs, self.order = {}, []  # 토픽 -> 콜백, 보낸 순서

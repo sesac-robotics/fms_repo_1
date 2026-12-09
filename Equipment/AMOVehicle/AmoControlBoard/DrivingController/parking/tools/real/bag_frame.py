@@ -1,7 +1,7 @@
 """tools/real/bag_frame.py - bag 영상 한 장의 부분 그리기 (라이다 스캔, 상태 글자) 와 h264 다시 압축
 
-역할: bag_video.py 가 장마다 부르는 그리기 (draw_path, draw_scan, status_text) 와 끝난 영상의 ffmpeg 다시 압축 (reencode).
-      (bag_video.py 에서 나눔, 파일 200 줄 규칙)
+역할: bag_video.py 가 장마다 부르는 그리기 (draw_path, draw_scan, status_text) 와 끝난 영상의 ffmpeg 다시 압축
+      (reencode). (bag_video.py 에서 나눔, 파일 200 줄 규칙)
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
@@ -41,7 +41,9 @@ def draw_path(img, view, path, segs, k):
 
 
 def draw_scan(img, view, od, scan, lidar, tf_static):
-    """Draw one lidar scan (red) at the odom pose of its time; lidar caches the mount pose per frame."""
+    """Draw one lidar scan (red) at the odom pose of its time; lidar caches the mount
+    pose per frame.
+    """
     st, frame, a0, da, rmin, rmax, r = scan
     if frame not in lidar:
         lidar[frame] = mount(tf_static, frame)
@@ -59,7 +61,9 @@ def draw_scan(img, view, od, scan, lidar, tf_static):
 
 
 def status_text(tx, dt, speed, state, gear, cmd):
-    """Add the right-side status lines (time, search / park state, path part, command) and the legend."""
+    """Add the right-side status lines (time, search / park state, path part, command)
+    and the legend.
+    """
     search, s_age, park, p_age = state
     x0, y0, dim = MAP + 15, 448, (170, 170, 170)
     if tx.ko:
@@ -95,7 +99,8 @@ def status_text(tx, dt, speed, state, gear, cmd):
             )
         if cmd is not None:
             tx.add(
-                f'속도 명령  앞뒤 {cmd[0] * 1000:+4.0f} mm/s   회전 {math.degrees(cmd[1]):+5.1f} deg/s',
+                f'속도 명령  앞뒤 {cmd[0] * 1000:+4.0f} mm/s   회전 '
+                f'{math.degrees(cmd[1]):+5.1f} deg/s',
                 (x0, y0 + 218),
                 20,
             )
@@ -121,19 +126,23 @@ def status_text(tx, dt, speed, state, gear, cmd):
         )
         if cmd is not None:
             tx.add(
-                f'cmd v {cmd[0] * 1000:+5.0f} mm/s  w {math.degrees(cmd[1]):+5.1f} deg/s',
+                f'cmd v {cmd[0] * 1000:+5.0f} mm/s  w '
+                f'{math.degrees(cmd[1]):+5.1f} deg/s',
                 (x0, y0 + 120),
                 19,
             )
         tx.add(
-            'red lidar | blue trail | yellow slot | green path | orange object cells | grid 10 cm',
+            'red lidar | blue trail | yellow slot | green path | orange object '
+            'cells | grid 10 cm',
             (10, H - 12),
             14,
         )
 
 
 def reencode(tmp, out):
-    """Re-encode tmp to h264 at out with ffmpeg if available, else keep the mp4v file as out."""
+    """Re-encode tmp to h264 at out with ffmpeg if available, else keep the mp4v file as
+    out.
+    """
     ff = shutil.which('ffmpeg')
     if (
         ff

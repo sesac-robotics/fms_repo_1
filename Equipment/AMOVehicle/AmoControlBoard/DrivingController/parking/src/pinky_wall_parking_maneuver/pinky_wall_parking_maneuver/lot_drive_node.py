@@ -1,13 +1,17 @@
-"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/lot_drive_node.py - 주차장 주행 순서 노드 (ROS 2)
+"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/lot_drive_node.py
+
+주차장 주행 순서 노드 (ROS 2)
 
 역할: 입구에서 시작해 차로 주행 -> 칸 탐색 -> 주차를 차례로 시킨다. 판단은 lot_drive.LotDrive, 여기는 ROS 입출력.
       한 번에 한 노드만 cmd_vel 을 냄: ENTER 동안만 이 노드, 탐색 중 slot_search, 주차 중 slot_parallel.
 - 구독 : odom, slot_search/debug (JSON, DONE / FAIL 과 이유), slot_parallel/state
-- 발행 : cmd_vel (ENTER 동안), lot_drive/state (String, 상태 이름), lot_drive/debug (String JSON, 판단 기록 = 학습 데이터)
+- 발행 : cmd_vel (ENTER 동안), lot_drive/state (String, 상태 이름), lot_drive/debug (String
+  JSON, 판단 기록 = 학습 데이터)
 - 서비스: lot_drive/start (Trigger, 로봇이 지도 출발 자세에 있다고 보고 시작). 부르는 서비스: slot_search/start
-- 파라미터: map_file (lot_map 지도 YAML 경로), park_type (parallel), lead_max (탐색 출발을 첫 나눔 선에서 최대 얼마 앞에 둘지 m,
-  기본 0.49 = 시뮬 slots 묶음에서 검증된 출발 거리, tools/sim/cases/slots.sh)
-실행: ros2 launch pinky_wall_parking_maneuver lot_sim.launch.py 뒤 ros2 service call /lot_drive/start std_srvs/srv/Trigger
+- 파라미터: map_file (lot_map 지도 YAML 경로), park_type (parallel), lead_max (탐색 출발을 첫 나눔 선에서
+  최대 얼마 앞에 둘지 m, 기본 0.49 = 시뮬 slots 묶음에서 검증된 출발 거리, tools/sim/cases/slots.sh)
+실행: ros2 launch pinky_wall_parking_maneuver lot_sim.launch.py 뒤 ros2 service call
+        /lot_drive/start std_srvs/srv/Trigger
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
@@ -110,12 +114,16 @@ class LotDriveNode(Node):
             self.drive.go(
                 'FAIL',
                 'fail',
-                reason=f'slot_search/start refused: {res.message if res else "no reply"}',
+                reason=(
+                    f'slot_search/start refused: {res.message if res else "no reply"}'
+                ),
             )
             self.flush()
 
     def flush(self):
-        """Publish new records on lot_drive/debug, each with its state on lot_drive/state."""
+        """Publish new records on lot_drive/debug, each with its state on
+        lot_drive/state.
+        """
         for rec in self.drive.records[self.sent :]:
             self.dbg_pub.publish(String(data=json.dumps(rec, ensure_ascii=False)))
             self.state_pub.publish(String(data=rec['state']))

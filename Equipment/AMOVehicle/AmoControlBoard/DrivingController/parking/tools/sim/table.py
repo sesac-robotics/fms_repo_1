@@ -95,7 +95,9 @@ def row(path):
 
 
 def lot(t):
-    """Return (last lot_drive state, sim seconds from the first to the last lot_drive record) or dashes."""
+    """Return (last lot_drive state, sim seconds from the first to the last lot_drive
+    record) or dashes.
+    """
     rec = [re.search(r'lot drive ([A-Z_]+): \S+ t=([\d.]+)', ln) for ln in t]
     rec = [m for m in rec if m]
     if not rec:

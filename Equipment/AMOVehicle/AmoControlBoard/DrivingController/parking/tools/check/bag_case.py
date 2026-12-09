@@ -2,12 +2,14 @@
 """tools/check/bag_case.py - 저장된 실물 bag 하나를 지금 코드로 다시 계산 (탐색 재생 + 주차 경로 계획)
 
 역할: 전체 재확인 시험 (regress.py) 의 bag 부분. bag 하나마다
-      1. 탐색: tools/real/search_eval.run (노드와 같은 SearchCore, 표준 방식) -> DONE / NONE / FAIL, 확정한 칸 (출발 기준 mm)
+      1. 탐색: tools/real/search_eval.run (노드와 같은 SearchCore, 표준 방식) -> DONE / NONE /
+         FAIL, 확정한 칸 (출발 기준 mm)
       2. 계획: 그때 탐색이 넘긴 칸 (goal, goal_size), 물체 격자 (goal_occ), 멈춘 뒤 로봇 자세로 주차 경로를 다시 계획
-               (slot_neighbors -> plan_inside -> plan_slot_parallel, 주차 노드 plan 과 같은 순서) -> ok (기어 수) / failed
+               (slot_neighbors -> plan_inside -> plan_slot_parallel, 주차 노드 plan 과 같은 순서)
+               -> ok (기어 수) / failed
       을 내고, 그때 실제 결과 (탐색·주차 상태 토픽의 마지막 값) 와 나란히 적는다.
-      계획 조건 = 실물 launch (style multi, keep_lines, line_margin 0.006). 진입 기어는 bag 이름의 _r_ = 후진, 그 밖 = 전진.
-      odom / mcap 이 없는 폴더, 탐색 시작이 없는 bag 은 건너뜀 (verdict skip).
+      계획 조건 = 실물 launch (style multi, keep_lines, line_margin 0.006). 진입 기어는 bag 이름의 _r_
+      = 후진, 그 밖 = 전진. odom / mcap 이 없는 폴더, 탐색 시작이 없는 bag 은 건너뜀 (verdict skip).
 실행: 라이브러리 (regress.py 가 호출)
 """
 
@@ -51,7 +53,9 @@ def last_state(seq):
 
 
 def plan(ev, name):
-    """Plan the parking path again from the goal the search handed over in the bag; return a short text."""
+    """Plan the parking path again from the goal the search handed over in the bag;
+    return a short text.
+    """
     if not ev['goal'] or not ev['size']:
         return 'no goal'
     t, goal = ev['goal'][-1]
@@ -101,7 +105,8 @@ def one(bag):
             'verdict': r['result'],
             'x_mm': r.get('slot_x_mm', ''),
             'y_mm': r.get('slot_y_mm', ''),
-            'info': f'{was} | {r.get("src", "")} hits {r.get("hits", "")} gap {r.get("min_gap_mm", "")} '
+            'info': f'{was} | {r.get("src", "")} hits {r.get("hits", "")} gap '
+            f'{r.get("min_gap_mm", "")} '
             f'guard {"yes" if r.get("guard") else "no"} | plan {plan(ev, name)}',
         }
     except (SystemExit, Exception) as exc:  # 읽기 실패 (odom 없음 등) = 건너뜀

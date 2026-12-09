@@ -1,13 +1,16 @@
-"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/hybrid_astar.py - 장애물을 피하는 차량식 경로 계획 (Hybrid A*)
+"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/hybrid_astar.py
+
+장애물을 피하는 차량식 경로 계획 (Hybrid A*)
 
 역할: 장애물 (obstacles.Obstacles) 과 작업 영역 안에서 시작 자세 -> 목표 자세 차량식 경로를 찾는다. ROS 미사용.
 방법: Hybrid A* (Dolgov 2008). 상태 격자 x, y 20 mm x yaw 5 deg, 같은 칸은 비용이 낮은 노드만 남긴다.
       펼치기 = 호 길이 50 mm, 곡률 {-1, -0.5, 0, 0.5, 1} / R_plan, 전진 / 후진 (제자리 회전 없음).
       비용 = 거리 + 후진 가중 + 기어 전환 + 조향 변화.
-      휴리스틱 = max(장애물 무시 Reeds-Shepp 길이 (rsplan), 장애물 반영 2D 거리 (grid_heuristic)). 2D 로 못 가는 노드는 버린다.
-      RS 길이는 느려서 (약 0.2 ms) 넣을 때는 2D 거리만 쓰고, 꺼낼 때 RS 를 반영해 다시 넣는다 (지연 계산).
+      휴리스틱 = max(장애물 무시 Reeds-Shepp 길이 (rsplan), 장애물 반영 2D 거리 (grid_heuristic)). 2D 로 못
+      가는 노드는 버린다. RS 길이는 느려서 (약 0.2 ms) 넣을 때는 2D 거리만 쓰고, 꺼낼 때 RS 를 반영해 다시 넣는다 (지연 계산).
       노드 shot_every 개마다 목표까지 Reeds-Shepp 경로를 시도해 충돌이 없으면 끝 (분석적 확장).
-      충돌 = 10 mm 마다 obstacles.pose_collides + 작업 영역 밖. 목표 직전 runway 는 final_dir 방향 직진 (car_path.plan 과 같음).
+      충돌 = 10 mm 마다 obstacles.pose_collides + 작업 영역 밖. 목표 직전 runway 는 final_dir 방향 직진
+      (car_path.plan 과 같음).
       결과는 car_path.plan 과 같은 기어 목록 [(점 (N, 3), 방향 +1 / -1), ...] 이라 PathFollower 로 따라간다.
 실행: 라이브러리 (경로 계획 노드, 단위 시험에서 호출). rsplan 은 pip 패키지 (pip install rsplan).
 """
@@ -97,12 +100,16 @@ class HybridAStar:
         )
 
     def h(self, pose, pre):
-        """Return max(Reeds-Shepp length, obstacle-aware 2D distance) to pre (inf if unreachable)."""
+        """Return max(Reeds-Shepp length, obstacle-aware 2D distance) to pre (inf if
+        unreachable).
+        """
         d2 = self.grid(self.center(pose))  # 2D 거리
         return d2 if math.isinf(d2) else max(d2, self.rs(pose, pre).total_length)
 
     def shot(self, node, pre):
-        """Return Reeds-Shepp points [(x, y, yaw, d)] to pre if collision free, else None."""
+        """Return Reeds-Shepp points [(x, y, yaw, d)] to pre if collision free, else
+        None.
+        """
         wps = [
             (w.x, w.y, w.yaw, int(w.driving_direction))
             for w in self.rs(node.pose, pre).waypoints()
@@ -110,7 +117,9 @@ class HybridAStar:
         return wps if all(self.free(w[:3]) for w in wps[1:]) else None
 
     def plan(self, start, goal, final_dir=-1):
-        """Return gears from start to goal (runway in final_dir), or None if not found."""
+        """Return gears from start to goal (runway in final_dir), or None if not
+        found.
+        """
         hp, run = self.hp, self.car.runway  # 파라미터, runway 길이
         gx, gy, gyaw = goal  # 목표
         pre = (

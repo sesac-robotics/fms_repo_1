@@ -1,7 +1,9 @@
-"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/parallel_inputs.py - 주차 노드 입력 (odom, 스캔, 시작, 탐색 칸)
+"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/parallel_inputs.py
 
-역할: odom 받기 (on_odom), 스캔 -> 안전 정지 점과 관측 중 물체 격자 (on_scan), 시작 요청 (on_start), 탐색이 넘긴 칸으로 시작
-      (on_goal). (slot_parallel_node.py 의 SlotParallelNode 가 상속, 파일 200 줄 규칙)
+주차 노드 입력 (odom, 스캔, 시작, 탐색 칸)
+
+역할: odom 받기 (on_odom), 스캔 -> 안전 정지 점과 관측 중 물체 격자 (on_scan), 시작 요청 (on_start), 탐색이 넘긴 칸으로
+      시작 (on_goal). (slot_parallel_node.py 의 SlotParallelNode 가 상속, 파일 200 줄 규칙)
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
@@ -25,7 +27,9 @@ from pinky_wall_parking_maneuver.slot_parallel import Slot  # 칸
 
 
 class ParallelInputs:
-    """Input callbacks of the parking node (mixin for SlotParallelNode, uses its attributes)."""
+    """Input callbacks of the parking node (mixin for SlotParallelNode, uses its
+    attributes).
+    """
 
     def on_odom(self, msg):
         q = msg.pose.pose
@@ -70,5 +74,6 @@ class ParallelInputs:
             None, Trigger.Response(), t
         )  # 크기·이웃 차는 같은 시각의 inbox
         self.get_logger().info(
-            f'goal ({pose[0]:.3f}, {pose[1]:.3f}, {math.degrees(pose[2]):.1f} deg): {res.message}'
+            f'goal ({pose[0]:.3f}, {pose[1]:.3f}, {math.degrees(pose[2]):.1f} '
+            f'deg): {res.message}'
         )

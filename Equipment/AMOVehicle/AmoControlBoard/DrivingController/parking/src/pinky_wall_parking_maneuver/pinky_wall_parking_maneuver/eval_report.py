@@ -1,7 +1,9 @@
-"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/eval_report.py - 주차 평가 계산과 요약
+"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/eval_report.py
 
-역할: 칸 좌표 끝 자세 오차 (slot_error), 이웃 핑키까지 거리 (neighbors), 칸 안 판정 (in_slot), 결과 요약 문장 (summary).
-      (slot_parallel_eval.py 의 SlotParallelEval 가 상속, 파일 200 줄 규칙)
+주차 평가 계산과 요약
+
+역할: 칸 좌표 끝 자세 오차 (slot_error), 이웃 핑키까지 거리 (neighbors), 칸 안 판정 (in_slot), 결과 요약 문장
+      (summary). (slot_parallel_eval.py 의 SlotParallelEval 가 상속, 파일 200 줄 규칙)
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
@@ -17,12 +19,17 @@ from pinky_wall_parking_maneuver.slot_lines import side_overshoot  # 폭 방향 
 
 
 class EvalReport:
-    """Error, distance and summary of the parking evaluation (mixin for SlotParallelEval, uses its attributes)."""
+    """Error, distance and summary of the parking evaluation (mixin for
+    SlotParallelEval, uses its attributes).
+    """
 
     def slot_error(self):
         """Found slot minus the true slot, in the true slot frame."""
         x, y, a = self.slot.to_slot(self.found)
-        return f'along {x * 1000:+.1f} mm, across {y * 1000:+.1f} mm, yaw {math.degrees(a):+.2f} deg'
+        return (
+            f'along {x * 1000:+.1f} mm, across {y * 1000:+.1f} mm, yaw '
+            f'{math.degrees(a):+.2f} deg'
+        )
 
     def neighbors(self):
         """Parked Pinky boxes from tf world -> parked_<i> (looked up once)."""
@@ -62,10 +69,13 @@ class EvalReport:
         g, o = self.in_slot(self.gt), self.in_slot(self.odom)
         clear = 'n/a' if math.isinf(self.clear) else f'{self.clear * 1000:.1f} mm'
         self.get_logger().info(
-            f'EVAL {self.phase}: end truth x {g[0] * 1000:+.1f} y {g[1] * 1000:+.1f} mm '
+            f'EVAL {self.phase}: end truth x {g[0] * 1000:+.1f} y '
+            f'{g[1] * 1000:+.1f} mm '
             f'yaw {math.degrees(g[2]):+.2f} deg'
-            f' | odom x {o[0] * 1000:+.1f} y {o[1] * 1000:+.1f} mm yaw {math.degrees(o[2]):+.2f} deg'
-            f' | intrusion truth {self.intr_gt * 1000:.1f} / odom {self.intr_odom * 1000:.1f} mm'
+            f' | odom x {o[0] * 1000:+.1f} y {o[1] * 1000:+.1f} mm yaw '
+            f'{math.degrees(o[2]):+.2f} deg'
+            f' | intrusion truth {self.intr_gt * 1000:.1f} / odom '
+            f'{self.intr_odom * 1000:.1f} mm'
             f' | side over max {self.over * 1000:.1f} / end '
             f'{side_overshoot(self.gt, self.slot, self.sp, self.op) * 1000:.1f} mm'
             f' | neighbor min gap {clear} | odom err max {self.err_xy * 1000:.1f} mm '
@@ -75,7 +85,9 @@ class EvalReport:
         if self.near:
             t, ph, g, i = self.near
             self.get_logger().info(
-                f'EVAL gap at {t:.1f} s {ph}: truth ({g[0] * 1000:+.1f}, {g[1] * 1000:+.1f}) mm '
-                f'{math.degrees(g[2]):+.1f} deg, parked_{i} | overlap samples {self.hits} '
+                f'EVAL gap at {t:.1f} s {ph}: truth ({g[0] * 1000:+.1f}, '
+                f'{g[1] * 1000:+.1f}) mm '
+                f'{math.degrees(g[2]):+.1f} deg, parked_{i} | overlap samples '
+                f'{self.hits} '
                 f'| max step {self.jump * 1000:.1f} mm'
             )

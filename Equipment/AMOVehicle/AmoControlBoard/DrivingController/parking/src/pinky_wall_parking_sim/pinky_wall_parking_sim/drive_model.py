@@ -1,4 +1,6 @@
-"""src/pinky_wall_parking_sim/pinky_wall_parking_sim/drive_model.py - 실물 핑키의 속도 명령 반응 (지연) 모델
+"""src/pinky_wall_parking_sim/pinky_wall_parking_sim/drive_model.py
+
+실물 핑키의 속도 명령 반응 (지연) 모델
 
 역할: 속도 명령 (v, w) 이 실제 속도로 나타나기까지의 늦음을 흉내 낸다 (ROS 미사용, drive_lag_node 가 씀).
 방법: 1) 고정 지연 delay: 명령이 delay 초 뒤에야 반영되기 시작 (무선 전송, 핑키 안 처리)

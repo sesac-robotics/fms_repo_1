@@ -1,12 +1,16 @@
-"""src/pinky_wall_parking_maneuver/test/test_stroke_batch.py - 칸 안 움직임 묶음 계산이 기존 경로를 그대로 내는지 시험
+"""src/pinky_wall_parking_maneuver/test/test_stroke_batch.py
+
+칸 안 움직임 묶음 계산이 기존 경로를 그대로 내는지 시험
 
 역할: InSlot 의 묶음 계산 (stroke_batch: 여러 노드를 한 번에, 처음 닿는 점까지만 검사) 이 기존 방식 (아래 Ref:
       노드마다 움직임 전부를 계산·검사, 12-04 main 617e331 의 strokes / search) 과 주차·정렬 경로를 점 하나까지 같게
       내는지, 펼친 노드 수가 같은지 확인한다.
-      조건: 칸 크기 (230 x 120, 221 x 119, 229 x 121 mm, 칸 0.7 deg 기울임) x 이웃 핑키 (가운데 / 선에서 1.3-2 mm /
+      조건: 칸 크기 (230 x 120, 221 x 119, 229 x 121 mm, 칸 0.7 deg 기울임) x 이웃 핑키 (가운데 / 선에서
+            1.3-2 mm /
       3 deg 기울어짐) x 진입 (전진 / 후진) 중 시간이 짧은 조합 + 조합마다 정렬 3 자세, style video 전진 / 후진.
       전체 비교 (주차 20 + 정렬 60, 모두 같음) 는 12-04 클라우드 시제품에서 함.
-실행: cd ~/pinky_wall_parking/src/pinky_wall_parking_maneuver && python3 -m pytest -q test/test_stroke_batch.py
+실행: cd ~/pinky_wall_parking/src/pinky_wall_parking_maneuver && python3 -m pytest -q
+        test/test_stroke_batch.py
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
@@ -36,7 +40,9 @@ SLOT = Slot(0.5, -0.2, math.radians(0.7))
 
 
 class Ref(InSlot):
-    """The per-node way (before stroke_batch): every move computed and checked to its full length."""
+    """The per-node way (before stroke_batch): every move computed and checked to its
+    full length.
+    """
 
     def strokes(self, p, d, ks):
         ds, kv, one = self.sp.ds, np.array(ks)[:, None], np.ones((len(ks), 1))
@@ -112,7 +118,9 @@ class Ref(InSlot):
 
 
 def neighbors(kind, length):
-    """Return the front / rear neighbor Pinky boxes (world): slot center, 1.3 / 2 mm from the line, or tilted 3 deg."""
+    """Return the front / rear neighbor Pinky boxes (world): slot center, 1.3 / 2 mm
+    from the line, or tilted 3 deg.
+    """
     gaps, dy, a = {
         'center': ((length / 2 - HL,) * 2, 0.0, 0.0),
         'near': ((0.0013, 0.0020), 0.002, 0.0),

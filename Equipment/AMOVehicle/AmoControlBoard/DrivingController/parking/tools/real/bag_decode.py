@@ -1,9 +1,10 @@
 """tools/real/bag_decode.py - bag 메시지 풀기와 bag 한 개 읽기 (ROS 없이)
 
-역할: bag 도구 (bag_video, search_eval, line_check, odom_drift) 가 함께 쓰는 읽기. CDR 바이트 -> 값 (dec_*: LaserScan,
-      Odometry, String, Path, PoseStamped, Vector3Stamped, PoseArray, CompressedImage, Twist, TFMessage),
-      bag 폴더 -> 토픽별 시각 순서 목록 (load), 라이다 장착 자세 (mount, /tf_static), 시각 t 의 값 (latest, odom_at).
-      자세 곱은 패키지의 pose_math (ROS 없는 파일, 빌드 없이 저장소 경로로 import).
+역할: bag 도구 (bag_video, search_eval, line_check, odom_drift) 가 함께 쓰는 읽기. CDR 바이트 -> 값
+      (dec_*: LaserScan, Odometry, String, Path, PoseStamped, Vector3Stamped, PoseArray,
+              CompressedImage, Twist, TFMessage),
+      bag 폴더 -> 토픽별 시각 순서 목록 (load), 라이다 장착 자세 (mount, /tf_static), 시각 t 의 값 (latest,
+      odom_at). 자세 곱은 패키지의 pose_math (ROS 없는 파일, 빌드 없이 저장소 경로로 import).
 실행: 라이브러리.
 """
 
@@ -36,7 +37,9 @@ from pinky_wall_parking_maneuver.pose_math import compose  # noqa: E402  자세 
 
 
 def mount(tf_static, frame, base='base_footprint'):
-    """Return the 2D pose of frame in base from static transforms (identity if unknown)."""
+    """Return the 2D pose of frame in base from static transforms (identity if
+    unknown).
+    """
     parent = {child: (par, p) for par, child, p in tf_static}
     chain, f = [], frame
     while f != base and f in parent and len(chain) < 20:

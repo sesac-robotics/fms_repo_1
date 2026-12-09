@@ -1,12 +1,18 @@
-"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/slot_parallel_node.py - 라인 평행 칸 주차 (ROS 2 노드)
+"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/slot_parallel_node.py
 
-역할: 라이다가 본 물체 격자로 찬 이웃 칸과 칸 둘레 물체 (모양 무관, slot_neighbors) 를 정하고 평행 칸 경로 (slot_parallel) 를 만들어 차량식으로 따라가 주차한다.
-- 구독: odom, scan, tf, 탐색이 넘긴 칸 (slot_goal.GoalInbox: goal, goal_size, goal_cars, goal_occ). 발행:
+라인 평행 칸 주차 (ROS 2 노드)
+
+역할: 라이다가 본 물체 격자로 찬 이웃 칸과 칸 둘레 물체 (모양 무관, slot_neighbors) 를 정하고 평행 칸 경로 (slot_parallel)
+      를 만들어 차량식으로 따라가 주차한다.
+- 구독: odom, scan, tf, 탐색이 넘긴 칸 (slot_goal.GoalInbox: goal, goal_size, goal_cars,
+  goal_occ). 발행:
   cmd_vel, slot_parallel/state, slot_parallel/path. 서비스: slot_parallel/start (Trigger)
-방법: OBSERVE (정지, 스캔 -> 물체 격자) -> PLAN -> DRIVE -> ALIGN -> DONE. 탐색이 이웃 차를 넘기면 OBSERVE 생략, PLAN 은
-      칸 안 경로부터 (settle 과 겹침). DRIVE 의 앞보기보다 짧은 기어와 ALIGN 은 방향 추종 (fine). 안전 정지 = self_filter
-      (odom 끊김, 차체에 닿는 스캔 점, 들린 앞판이 가리면 PAUSE 뒤 재개). 칸 = 파라미터 (실험) 또는 goal (탐색 칸, 크기 = 같은 시각 goal_size)
-실행: slot_parallel_sim.launch.py / slot_parallel_real.launch.py (탐색과 함께), 실험은 /slot_parallel/start 호출
+방법: OBSERVE (정지, 스캔 -> 물체 격자) -> PLAN -> DRIVE -> ALIGN -> DONE. 탐색이 이웃 차를 넘기면 OBSERVE
+      생략, PLAN 은 칸 안 경로부터 (settle 과 겹침). DRIVE 의 앞보기보다 짧은 기어와 ALIGN 은 방향 추종 (fine). 안전
+      정지 = self_filter (odom 끊김, 차체에 닿는 스캔 점, 들린 앞판이 가리면 PAUSE 뒤 재개). 칸 = 파라미터 (실험) 또는
+      goal (탐색 칸, 크기 = 같은 시각 goal_size)
+실행: slot_parallel_sim.launch.py / slot_parallel_real.launch.py (탐색과 함께), 실험은
+      /slot_parallel/start 호출
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
@@ -118,7 +124,8 @@ class SlotParallelNode(ParallelState, ParallelInputs, ParallelSteps, Node):
         self.create_timer(0.05, self.on_timer)  # 20 Hz
         self.get_logger().info(
             f'slot_parallel ready: style {self.sp.style}, entry {self.sp.entry_gear}, '
-            f'keep_lines {self.sp.keep_lines}, laser yaw {p["laser_yaw_offset_deg"]} deg'
+            f'keep_lines {self.sp.keep_lines}, laser yaw '
+            f'{p["laser_yaw_offset_deg"]} deg'
         )
 
     def now(self):

@@ -2,8 +2,10 @@
 
 역할: 고정 지연, 1 차 지연, 명령 끊김 정지가 하나씩 맞게 들어가는지, 기본값이 실물 녹화와 같은 모습인지 확인한다.
 방법: 20 Hz 명령 (주차 노드와 같음) 을 넣고 100 Hz 로 읽음 (ROS 불필요).
-      실물 (1호기 12-03 18:24, 20 mm/s 명령): 명령 뒤 0.1 s 에 약 12, 0.2 s 에 약 17, 0.3 s 에 약 20 mm/s
-실행: cd ~/pinky_wall_parking/src/pinky_wall_parking_sim && python3 -m pytest -q test/test_drive_model.py
+      실물 (1호기 12-03 18:24, 20 mm/s 명령): 명령 뒤 0.1 s 에 약 12, 0.2 s 에 약 17, 0.3 s 에 약 20
+      mm/s
+실행: cd ~/pinky_wall_parking/src/pinky_wall_parking_sim && python3 -m pytest -q
+        test/test_drive_model.py
 """
 
 # --- 외부 라이브러리 ---------------------------------------------------------------

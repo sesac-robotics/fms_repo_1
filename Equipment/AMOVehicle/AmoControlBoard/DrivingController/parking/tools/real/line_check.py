@@ -85,7 +85,8 @@ def main():
                 f'[line] {t - first:5.1f} s | '
                 + (
                     ' | '.join(
-                        f'옆 {g[0]:+6.1f} mm {g[1]:+5.1f} deg 길이 {g[2]:3.0f} (앞 {g[3]:.0f}~{g[4]:.0f})'
+                        f'옆 {g[0]:+6.1f} mm {g[1]:+5.1f} deg 길이 {g[2]:3.0f} (앞 '
+                        f'{g[3]:.0f}~{g[4]:.0f})'
                         for g in got
                     )
                     or '선 없음'
@@ -103,8 +104,10 @@ def main():
         right = [g for g in right if g is not None]
         if right:
             print(
-                f'[line]   오른쪽 가장 가까운 선 (길이 40 mm 이상) 중간값: 옆 {np.median([g[0] for g in right]):+.1f} mm, '
-                f'각도 {np.median([g[1] for g in right]):+.2f} deg ({len(right)}/{len(rows)} 장)',
+                '[line]   오른쪽 가장 가까운 선 (길이 40 mm 이상) 중간값: 옆 '
+                f'{np.median([g[0] for g in right]):+.1f} mm, '
+                f'각도 {np.median([g[1] for g in right]):+.2f} deg '
+                f'({len(right)}/{len(rows)} 장)',
                 flush=True,
             )
         else:

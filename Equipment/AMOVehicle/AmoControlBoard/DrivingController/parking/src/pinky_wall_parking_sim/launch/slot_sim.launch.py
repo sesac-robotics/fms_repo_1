@@ -7,9 +7,10 @@ src/pinky_wall_parking_sim/launch/slot_sim.launch.py - 종이벽돌 벽 주차 �
     2. 핑키 프로 시뮬 launch (pinky_mujoco/launch_sim.launch.py) 를 world:=<저장 경로> 로 포함
     3. 칸 입구 정답 자세를 static tf (world -> slot_entrance, x = 칸 밖 방향) 로 발행 (평가용)
 - 핑키 프로 launch 를 불러다 사용 (핑키 launch 의 URDF 저장 방식과 같은 구조)
-- 카메라는 실물 값: physics_config (기본 config/mujoco_real_camera.yaml, 640x480, 화각 53.5°), cam_tilt_deg (기본 8)
-  -> 포크 wall-parking 의 launch_sim 에 추가한 physics_config 인자로 전달
-- 원본 영상을 압축 영상 (camera/image_raw/compressed) 으로도 발행 (실물과 같은 토픽, image_transport republish)
+- 카메라는 실물 값: physics_config (기본 config/mujoco_real_camera.yaml, 640x480, 화각 53.5°),
+  cam_tilt_deg (기본 8) -> 포크 wall-parking 의 launch_sim 에 추가한 physics_config 인자로 전달
+- 원본 영상을 압축 영상 (camera/image_raw/compressed) 으로도 발행 (실물과 같은 토픽, image_transport
+  republish)
 - use_gpu 기본값 true (이 PC 확인 결과: 소프트웨어 렌더링은 카메라 13.5 Hz 로 제한)
 
 실행:
@@ -22,9 +23,11 @@ src/pinky_wall_parking_sim/launch/slot_sim.launch.py - 종이벽돌 벽 주차 �
   실물 칸 모양: mouth_width:=135 (입구 쪽 폭 mm, 비우면 slot_width = 나란함),
     side_end:=0 (방 옆 벽이 입구선 밖으로 나온 길이 mm, 비우면 판 끝까지)
     c1~c5 녹화 당시: slot_width:=130 mouth_width:=135 side_gap:=13 side_end:=0
-    카메라 설정: physics_config:=<yaml> (빈 값 = 핑키 기본 mujoco.yaml), cam_tilt_deg:=8 (아래로 숙임, deg)
-  라이다: lidar_model:=ideal (기본, /scan 그대로) / real_c1 (scan_realism_node: /scan -> 실물 특성 -> /scan_real,
-    값 = config/lidar_real_c1.yaml). 처리 노드는 scan:=/scan_real, laser_yaw_offset_deg:=-2.2, near_correction:=true
+    카메라 설정: physics_config:=<yaml> (빈 값 = 핑키 기본 mujoco.yaml), cam_tilt_deg:=8 (아래로 숙임,
+    deg)
+  라이다: lidar_model:=ideal (기본, /scan 그대로) / real_c1 (scan_realism_node: /scan -> 실물 특성
+    -> /scan_real, 값 = config/lidar_real_c1.yaml). 처리 노드는 scan:=/scan_real,
+    laser_yaw_offset_deg:=-2.2, near_correction:=true
 """
 
 # ==================== 표준 라이브러리 ======================
@@ -91,7 +94,8 @@ def setup(context):
         width_mm / 1000.0, gap_mm / 1000.0, start
     )  # 칸 입구 정답 (월드)
     print(
-        f'[pinky_wall_parking_sim] slot width={width_mm:g} mm, mouth={mouth_mm} mm, side gap={gap_mm:g} mm, '
+        f'[pinky_wall_parking_sim] slot width={width_mm:g} mm, mouth={mouth_mm} '
+        f'mm, side gap={gap_mm:g} mm, '
         f'side end={end_mm} mm, '
         f'start={start}, entrance=({entrance[0]:.3f}, {entrance[1]:.3f}, '
         f'{math.degrees(entrance[2]):.1f} deg), world={world_path}'

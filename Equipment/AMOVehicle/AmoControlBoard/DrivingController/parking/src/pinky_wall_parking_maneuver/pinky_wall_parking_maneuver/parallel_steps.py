@@ -1,7 +1,9 @@
-"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/parallel_steps.py - 주차 계획과 주행 끝 정렬
+"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/parallel_steps.py
 
-역할: 물체 격자로 이웃 상자를 정하고 칸 안 -> 칸 밖 순서로 경로를 계획 (plan, 계획 스레드), 주행이 끝나면 자세를 알리고 정렬 경로를 정하거나 끝냄
-      (finish_drive). (slot_parallel_node.py 의 SlotParallelNode 가 상속, 파일 200 줄 규칙)
+주차 계획과 주행 끝 정렬
+
+역할: 물체 격자로 이웃 상자를 정하고 칸 안 -> 칸 밖 순서로 경로를 계획 (plan, 계획 스레드), 주행이 끝나면 자세를 알리고 정렬 경로를 정하거나
+      끝냄 (finish_drive). (slot_parallel_node.py 의 SlotParallelNode 가 상속, 파일 200 줄 규칙)
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
@@ -22,7 +24,9 @@ from pinky_wall_parking_maneuver.slot_parallel import (
 
 
 class ParallelSteps:
-    """Parking plan and the alignment after driving (mixin for SlotParallelNode, uses its attributes)."""
+    """Parking plan and the alignment after driving (mixin for SlotParallelNode, uses
+    its attributes).
+    """
 
     def plan(self, occ):
         nbs, notes = neighbor_boxes(
@@ -51,7 +55,8 @@ class ParallelSteps:
         ok = 'ok' if self.gears else f'failed ({why["reason"]})'
         n = len(self.gears or [])
         self.get_logger().info(
-            f'plan {ok} in {self.now() - t:.1f} s (in-slot + settle {t_in:.1f} s), gears {n}, '
+            f'plan {ok} in {self.now() - t:.1f} s (in-slot + settle {t_in:.1f} '
+            f's), gears {n}, '
             f'slot {self.sp.length:.3f} x {self.sp.width:.3f} m | ' + '; '.join(notes)
         )
         self.set_phase('READY' if self.gears else 'FAIL')

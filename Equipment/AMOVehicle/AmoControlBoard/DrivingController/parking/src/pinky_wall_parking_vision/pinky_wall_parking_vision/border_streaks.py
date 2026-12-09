@@ -1,7 +1,9 @@
-"""src/pinky_wall_parking_vision/pinky_wall_parking_vision/border_streaks.py - 영상 테두리 가짜 선 버리기
+"""src/pinky_wall_parking_vision/pinky_wall_parking_vision/border_streaks.py
 
-역할: 영상 좌우 끝 띠에서 테두리 방향으로 뻗은 줄무늬 (카메라 가장자리 가짜 선) 를 찾아 선 마스크에서 버린다 (border_dirs, drop_border_streaks).
-      (line_extract.py 에서 나눔, 파일 200 줄 규칙)
+영상 테두리 가짜 선 버리기
+
+역할: 영상 좌우 끝 띠에서 테두리 방향으로 뻗은 줄무늬 (카메라 가장자리 가짜 선) 를 찾아 선 마스크에서 버린다 (border_dirs,
+      drop_border_streaks). (line_extract.py 에서 나눔, 파일 200 줄 규칙)
 """
 
 import math  # 각도
@@ -15,7 +17,9 @@ from pinky_wall_parking_vision.line_slot import top_view  # 바닥 역투영
 
 
 def border_dirs(cam, lp):
-    """Return the ground directions (rad, base) of the left and right image borders (bottom -> 40 % height)."""
+    """Return the ground directions (rad, base) of the left and right image borders
+    (bottom -> 40 % height).
+    """
     out = []
     for u in (0.0, cam.size[0] - 1.0):
         g, _ = cam.ground(
@@ -26,7 +30,9 @@ def border_dirs(cam, lp):
 
 
 def drop_border_streaks(top, cam, lp, xp):
-    """Return top without pieces that lie in the left / right image border strips and run along the border."""
+    """Return top without pieces that lie in the left / right image border strips and
+    run along the border.
+    """
     if xp.edge_px <= 0:
         return top
     strip = np.zeros((cam.size[1], cam.size[0]), np.uint8)

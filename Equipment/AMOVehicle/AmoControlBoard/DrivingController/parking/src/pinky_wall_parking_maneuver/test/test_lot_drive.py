@@ -8,7 +8,8 @@
       - lead: 입구가 가까우면 lead_max 보다 작게 (전진만으로 갈 수 있는 가장 큰 값), 멀면 lead_max
       - 탐색 DONE -> PAR_PARK -> 주차 DONE -> PARKED, 줄 끝 -> PAR_FULL, 차선 놓침·주차 FAIL -> FAIL
       - 기록: 시작 기록에 판단 (줄 고르기), 상태마다 지도 자세
-실행: cd ~/pinky_wall_parking && python3 -m pytest -q src/pinky_wall_parking_maneuver/test/test_lot_drive.py
+실행: cd ~/pinky_wall_parking && python3 -m pytest -q
+        src/pinky_wall_parking_maneuver/test/test_lot_drive.py
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
@@ -38,7 +39,9 @@ ODOM0, DT = (3.0, -2.0, 0.7), 0.05  # 지도와 다른 odom 원점, 주기
 
 
 def drive(d, true_start=None):
-    """Run ENTER on a unicycle until the drive leaves ENTER; return (true map poses, commands)."""
+    """Run ENTER on a unicycle until the drive leaves ENTER; return (true map poses,
+    commands).
+    """
     lot = d.lot
     real = true_start or lot.start  # 실제로 놓인 자세 (지도 좌표)
     odom = ODOM0

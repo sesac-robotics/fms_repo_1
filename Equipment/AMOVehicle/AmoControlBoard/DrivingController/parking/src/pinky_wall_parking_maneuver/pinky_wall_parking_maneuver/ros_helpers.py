@@ -1,4 +1,6 @@
-"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/ros_helpers.py - 노드 공용 작은 도구 (ROS 쪽: tf, 메시지, spin)
+"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/ros_helpers.py
+
+노드 공용 작은 도구 (ROS 쪽: tf, 메시지, spin)
 
 역할: 주차 노드들이 함께 쓰는 ROS 도구. dataclass 파라미터 선언, 라이다 장착 자세 (tf), 기어 목록 -> nav_msgs/Path,
       속도 명령, 영상 -> rgb, Ctrl+C 를 놓치지 않는 spin (시뮬 시간이 멈춰도 period 마다
@@ -40,7 +42,9 @@ def declare(node, cls):
 
 
 def lidar_mount(buf, frame, yaw_offset_deg):
-    """Return the lidar pose (x, y, yaw) in base_footprint from tf plus the mount yaw correction, or None if unknown."""
+    """Return the lidar pose (x, y, yaw) in base_footprint from tf plus the mount yaw
+    correction, or None if unknown.
+    """
     if not buf.can_transform('base_footprint', frame, Time()):
         return None
     t = buf.lookup_transform('base_footprint', frame, Time()).transform
@@ -52,13 +56,17 @@ def lidar_mount(buf, frame, yaw_offset_deg):
 
 
 def spin(node, period=0.1):
-    """Spin until Ctrl+C or shutdown, waking every period s (wall clock) so Ctrl+C is seen even if sim time stops.
+    """Spin until Ctrl+C or shutdown, waking every period s (wall clock) so Ctrl+C is
+    seen even if sim time stops.
 
-    rclpy.spin waits inside C until a callback is ready; with sim-time timers and a stopped /clock nothing
-    becomes ready and KeyboardInterrupt (SignalHandlerOptions.NO) is never raised.
-    A process started with & from a non-interactive shell inherits SIGINT ignored, and Python then installs
-    no KeyboardInterrupt handler, so it is installed here explicitly.
-    Shutdown from outside (rclpy's own signal handler, launch stop) raises ExternalShutdownException: also normal.
+    rclpy.spin waits inside C until a callback is ready; with sim-time timers and a
+    stopped /clock nothing becomes ready and KeyboardInterrupt (SignalHandlerOptions.NO)
+    is never raised.
+    A process started with & from a non-interactive shell inherits SIGINT ignored, and
+    Python then installs no KeyboardInterrupt handler, so it is installed here
+    explicitly.
+    Shutdown from outside (rclpy's own signal handler, launch stop) raises
+    ExternalShutdownException: also normal.
     """
     signal.signal(signal.SIGINT, signal.default_int_handler)
     try:
@@ -69,9 +77,11 @@ def spin(node, period=0.1):
 
 
 def run(make, args=None, halt=False):
-    """Run the node make() until Ctrl+C or shutdown (the shared body of each node's main).
+    """Run the node make() until Ctrl+C or shutdown (the shared body of each node's
+    main).
 
-    halt: the node drives the robot, so Ctrl+C is handled here (SignalHandlerOptions.NO keeps publishing possible)
+    halt: the node drives the robot, so Ctrl+C is handled here (SignalHandlerOptions.NO
+          keeps publishing possible)
     and node.halt() sends stop commands before the node is destroyed.
     """
     rclpy.init(
@@ -89,7 +99,9 @@ def run(make, args=None, halt=False):
 
 
 def to_rgb(bridge, msg, compressed, logger):
-    """Return the rgb8 image of msg (CompressedImage if compressed), or None with a warning on a bad image."""
+    """Return the rgb8 image of msg (CompressedImage if compressed), or None with a
+    warning on a bad image.
+    """
     try:
         return (
             bridge.compressed_imgmsg_to_cv2(msg, 'rgb8')

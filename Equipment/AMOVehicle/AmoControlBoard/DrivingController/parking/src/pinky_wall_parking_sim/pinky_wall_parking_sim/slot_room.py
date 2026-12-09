@@ -1,6 +1,7 @@
 """src/pinky_wall_parking_sim/pinky_wall_parking_sim/slot_room.py - 벽돌 칸 월드 치수와 방·상자 만들기
 
-역할: 벽돌·판·방 벽 치수와 색 (상수), SDF 상자 하나 (add_box), 판과 방 벽 (add_room). (slot_world.py 에서 나눔, 파일 200 줄 규칙)
+역할: 벽돌·판·방 벽 치수와 색 (상수), SDF 상자 하나 (add_box), 판과 방 벽 (add_room). (slot_world.py 에서 나눔,
+      파일 200 줄 규칙)
 """
 
 # ==================== 표준 라이브러리 ======================

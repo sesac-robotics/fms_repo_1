@@ -1,7 +1,7 @@
 """tools/real/run_csv.py - 실물 회차 표 한 줄 만들기·쓰기
 
-역할: 표 열·손 측정 순서 (HEADER, MEASURE), 로그 값과 손 측정으로 끝 자세 (end_pose), 표 한 줄 (csv_row), 표에 덧붙이기
-      (append_csv), 입력 묻기 (ask). (run_summary.py 에서 나눔, 파일 200 줄 규칙)
+역할: 표 열·손 측정 순서 (HEADER, MEASURE), 로그 값과 손 측정으로 끝 자세 (end_pose), 표 한 줄 (csv_row), 표에
+      덧붙이기 (append_csv), 입력 묻기 (ask). (run_summary.py 에서 나눔, 파일 200 줄 규칙)
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
@@ -10,15 +10,19 @@ import math  # 각도
 import os  # 경로
 
 HEADER = (
-    'date,method,commit,case,run,start_mark,result,fail_reason,search_s,plan_s,total_s,gears,F_mm,R_mm,Lf_mm,'
-    'Lr_mm,Cf_mm,Cr_mm,end_x_mm,end_y_mm,end_yaw_deg,intr_mm,side_over_mm,contact,hand_stop,bag,note'
+    'date,method,commit,case,run,start_mark,result,fail_reason,'
+    'search_s,plan_s,total_s,gears,F_mm,R_mm,Lf_mm,'
+    'Lr_mm,Cf_mm,Cr_mm,end_x_mm,end_y_mm,end_yaw_deg,'
+    'intr_mm,side_over_mm,contact,hand_stop,bag,note'
 ).split(',')
 MEASURE = ('F', 'R', 'Lf', 'Lr', 'Cf', 'Cr')  # 손 측정 순서
 WHEEL_BASE_MM = 118.0  # Lf, Lr 사이 거리 (yaw 계산)
 
 
 def end_pose(m):
-    """Return (end_x mm, end_y mm, yaw deg) from hand measurements {F, R, Lf, Lr, Cf, Cr}, or Nones if incomplete."""
+    """Return (end_x mm, end_y mm, yaw deg) from hand measurements {F, R, Lf, Lr, Cf,
+    Cr}, or Nones if incomplete.
+    """
     if any(m.get(k) is None for k in MEASURE):
         return None, None, None
     return (

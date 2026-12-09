@@ -1,15 +1,22 @@
-"""src/pinky_wall_parking_vision/pinky_wall_parking_vision/camera_model.py - 앞 카메라 모델 (픽셀 <-> 바닥) + 로봇별 보정 파일
+"""src/pinky_wall_parking_vision/pinky_wall_parking_vision/camera_model.py
+
+앞 카메라 모델 (픽셀 <-> 바닥) + 로봇별 보정 파일
 
 역할: 핑키 앞 카메라의 내부 값·장착 자세로 영상 픽셀과 바닥 점 (base_footprint, z = 0) 을 서로 바꾼다. ROS 미사용.
 방법: (바닥 역투영 IPM 의 표준 구성: 핀홀 모델 + 장착 자세, 왜곡은 먼저 펴서 핀홀로 다룸)
-      - 기본값 (CamParams()) = 시뮬 카메라: 화각 hfov 에서 초점 거리, 주점 = 화면 가운데, URDF 장착 위치, 숙임 tilt_deg
-      - 실물: camera_calibration 결과 (ost.yaml 형식: camera_matrix K, distortion_coefficients D, projection_matrix P)
-        + 바닥 판 solvePnP 로 잰 외부 값 (tilt_deg 아래로 +, roll_deg 카메라 오른쪽 위로 +, cam_z 바닥 위 높이 m)
-        rectify: initUndistortRectifyMap + remap 으로 왜곡을 편 영상 (image_proc rectify 와 같은 처리),
+      - 기본값 (CamParams()) = 시뮬 카메라: 화각 hfov 에서 초점 거리, 주점 = 화면 가운데, URDF 장착 위치, 숙임
+        tilt_deg
+      - 실물: camera_calibration 결과 (ost.yaml 형식: camera_matrix K, distortion_coefficients
+        D, projection_matrix P)
+        + 바닥 판 solvePnP 로 잰 외부 값 (tilt_deg 아래로 +, roll_deg 카메라 오른쪽 위로 +, cam_z 바닥 위 높이
+        m)
+        rectify: initUndistortRectifyMap + remap 으로 왜곡을 편 영상 (image_proc rectify 와 같은
+                 처리),
         편 영상의 내부 값 = P. 왜곡이 없으면 rectify 는 영상을 그대로 돌려줌
       - 재지 않은 값 (카메라 앞뒤 x, 좌우 y, 좌우 방향 yaw) 은 URDF 값 그대로
       - depth_error (실물 파일, 없어도 됨): 앞 거리별로 잰 선 위치 오차 [[앞 거리 m, 오차 m], ...] (가까운 거리부터).
-        sure_range 가 이 표에서 오차가 tol 이하인 가장 먼 거리를 냄. 표가 없으면 (시뮬) 영상 한 줄 깊이 기준 (depth_range) 그대로.
+        sure_range 가 이 표에서 오차가 tol 이하인 가장 먼 거리를 냄. 표가 없으면 (시뮬) 영상 한 줄 깊이 기준
+        (depth_range) 그대로.
         재는 도구: tools/check/cam_depth_error.py (주행 녹화의 가로 선을 가까이서 본 자리와 비교)
 실행: 라이브러리 (line_slot, line_extract, line_map 에서 호출). 로봇별 파일: config/camera_pinky1.yaml
 """
@@ -41,7 +48,9 @@ class CamParams:
 
 
 class Camera:
-    """Pinhole camera on the Pinky (optical: x right, y down, z forward) for pixel <-> ground."""
+    """Pinhole camera on the Pinky (optical: x right, y down, z forward) for pixel <->
+    ground.
+    """
 
     def __init__(self, p=None):
         p = p or CamParams()
@@ -80,13 +89,17 @@ class Camera:
         )  # base <- optical
 
     def rectify(self, img):
-        """Return the image with lens distortion removed (the same image when there is no distortion)."""
+        """Return the image with lens distortion removed (the same image when there is
+        no distortion).
+        """
         if self.maps is None:
             return img
         return cv2.remap(img, self.maps[0], self.maps[1], cv2.INTER_LINEAR)
 
     def ground(self, u, v):
-        """Return ground points (N, 2) and a validity mask for pixel centers (u, v) (index coords)."""
+        """Return ground points (N, 2) and a validity mask for pixel centers (u, v)
+        (index coords).
+        """
         rays = np.stack(
             [
                 (np.asarray(u) + 0.5 - self.c[0]) / self.f,
@@ -100,7 +113,9 @@ class Camera:
         return (self.pos[:2, None] + rb[:2] * s).T, ok
 
     def pixel(self, pts):
-        """Return pixel coords (N, 2, index) and an in-front mask for ground (N, 2) or 3D (N, 3) points."""
+        """Return pixel coords (N, 2, index) and an in-front mask for ground (N, 2) or
+        3D (N, 3) points.
+        """
         pts = np.asarray(pts, dtype=float)
         if pts.shape[1] == 2:
             pts = np.column_stack([pts, np.zeros(len(pts))])  # 바닥 점 (z = 0)
@@ -116,12 +131,16 @@ class Camera:
         ), ok
 
     def row_depth(self, x):
-        """Return the ground depth (m) covered by one pixel row straight ahead at distance x (m, base)."""
+        """Return the ground depth (m) covered by one pixel row straight ahead at
+        distance x (m, base).
+        """
         px, _ = self.pixel([[x, 0.0], [x + 1e-3, 0.0]])
         return 1e-3 / max(abs(px[1, 1] - px[0, 1]), 1e-9)
 
     def depth_range(self, tol, near, far):
-        """Return the largest x in [near, far] whose pixel row depth is <= tol (near if none; far if all)."""
+        """Return the largest x in [near, far] whose pixel row depth is <= tol (near if
+        none; far if all).
+        """
         if self.row_depth(far) <= tol:
             return far
         lo, hi = near, far  # 줄 깊이는 멀수록 커짐
@@ -131,7 +150,9 @@ class Camera:
         return lo
 
     def sure_range(self, tol, near, far):
-        """Return the largest x in [near, far] up to which the measured line error is <= tol (far if no table)."""
+        """Return the largest x in [near, far] up to which the measured line error is <=
+        tol (far if no table).
+        """
         if not self.err:
             return far  # 잰 값 없음: 줄 깊이 기준 (far) 그대로
         d, e = np.asarray(self.err, float).T
@@ -148,7 +169,9 @@ class Camera:
 
 
 def load_camera(path):
-    """Return a Camera from a robot camera file (ost.yaml + tilt_deg, roll_deg, cam_z); '' = simulator camera."""
+    """Return a Camera from a robot camera file (ost.yaml + tilt_deg, roll_deg, cam_z);
+    '' = simulator camera.
+    """
     if not path:
         return Camera()
     with open(path) as f:

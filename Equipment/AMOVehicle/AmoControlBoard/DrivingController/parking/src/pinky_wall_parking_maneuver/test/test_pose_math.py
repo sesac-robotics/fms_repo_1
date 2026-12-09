@@ -1,10 +1,14 @@
-"""src/pinky_wall_parking_maneuver/test/test_pose_math.py - pose_math 단위 시험 (scan_points, 자세 도구)
+"""src/pinky_wall_parking_maneuver/test/test_pose_math.py
 
-역할: 근거리 보정 (REAL_NEAR) 이 perception line_extraction 과 같게 들어가는지, 시뮬 실물 특성 (scan_model) 을 되돌리는지 확인한다.
+pose_math 단위 시험 (scan_points, 자세 도구)
+
+역할: 근거리 보정 (REAL_NEAR) 이 perception line_extraction 과 같게 들어가는지, 시뮬 실물 특성 (scan_model) 을
+      되돌리는지 확인한다.
       relative = compose 의 역, pose_at = 메시지 시각의 odom (기록 보간, 방향은 +-pi 를 넘어도 이어짐,
       기록보다 오래된 시각이면 최신 값), stamp = header 시각 (초).
 방법: LaserScan 대신 같은 필드를 가진 SimpleNamespace 를 씀.
-실행: cd ~/pinky_wall_parking/src/pinky_wall_parking_maneuver && python3 -m pytest -q test/test_pose_math.py
+실행: cd ~/pinky_wall_parking/src/pinky_wall_parking_maneuver && python3 -m pytest -q
+        test/test_pose_math.py
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------

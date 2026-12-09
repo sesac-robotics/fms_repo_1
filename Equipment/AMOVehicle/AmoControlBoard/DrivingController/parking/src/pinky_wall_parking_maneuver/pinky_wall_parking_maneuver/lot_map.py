@@ -1,10 +1,12 @@
-"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/lot_map.py - 주차장 지도 (차로 길·칸 줄 위치) 읽기와 계산
+"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/lot_map.py
+
+주차장 지도 (차로 길·칸 줄 위치) 읽기와 계산
 
 역할: 주차장 주행 (lot_drive) 이 차로를 따라갈 때 쓰는 지도. 실제 자동 발레 주차 (AVP) 처럼 길은 지도로 가고,
       어느 칸이 비었는지는 지도에 없다 (탐색 노드가 카메라·라이다로 판단). ROS 미사용.
-- 지도 파일 (YAML): scene (선 좌표가 든 장면 파일, 지도 파일 폴더 기준), rows (줄 이름 -> kind, lane (차선 쪽 선 이름),
-  curb (반대쪽 선 이름), dividers (나눔 선 이름 앞부분), slots (칸 이름, 진행 순서)). 좌표 숫자는 장면 선을 그대로 써서
-  두 파일에 같은 숫자를 두 번 적지 않음. entry (입구 화살표 선 이름): 출발 자세 = 그 선 꼬리 (p0), 방향 = p0 -> p1
+- 지도 파일 (YAML): scene (선 좌표가 든 장면 파일, 지도 파일 폴더 기준), rows (줄 이름 -> kind, lane (차선 쪽 선
+  이름), curb (반대쪽 선 이름), dividers (나눔 선 이름 앞부분), slots (칸 이름, 진행 순서)). 좌표 숫자는 장면 선을 그대로
+  써서 두 파일에 같은 숫자를 두 번 적지 않음. entry (입구 화살표 선 이름): 출발 자세 = 그 선 꼬리 (p0), 방향 = p0 -> p1
   (도면의 입구 길 가운데). entry 가 없으면 장면 start. 장면 좌표 = 지도 좌표
 - 계산: 진행 방향 (출발 방향과 같은 쪽 차선 방향), 칸 쪽 (진행 기준 +1 오른쪽 / -1 왼쪽), 나눔 선 위치 (진행 방향 거리),
         탐색 시작 자세 (첫 나눔 선 lead 앞, 차선 쪽 선에서 offset 만큼 로봇 쪽), 탐색 거리, 칸 중심 (평가 정답), 칸 크기
@@ -81,24 +83,32 @@ def travel(row, yaw):
 
 
 def normal_to_curb(row, u):
-    """Return the unit normal (2,) of the lane line that points from the lane line to the curb line."""
+    """Return the unit normal (2,) of the lane line that points from the lane line to
+    the curb line.
+    """
     n = np.array([-u[1], u[0]])  # 진행 왼쪽
     return n if n @ (row.curb.mean(0) - row.lane.mean(0)) > 0 else -n
 
 
 def side(row, u):
-    """Return the slot side seen while driving along u: +1 right, -1 left (slot_search slot_side)."""
+    """Return the slot side seen while driving along u: +1 right, -1 left (slot_search
+    slot_side).
+    """
     n = normal_to_curb(row, u)
     return 1 if u[0] * n[1] - u[1] * n[0] < 0 else -1  # 외적 < 0 = 오른쪽
 
 
 def stations(row, u):
-    """Return the divider positions along u (sorted, m), measured from lane end point 0."""
+    """Return the divider positions along u (sorted, m), measured from lane end point
+    0.
+    """
     return sorted(float(u @ (d.mean(0) - row.lane[0])) for d in row.divs)
 
 
 def slot_size(row, u):
-    """Return (length, width) of the row slots: mean divider spacing and lane-to-curb distance (line centers)."""
+    """Return (length, width) of the row slots: mean divider spacing and lane-to-curb
+    distance (line centers).
+    """
     s = stations(row, u)
     return float(np.mean(np.diff(s))), float(
         normal_to_curb(row, u) @ (row.curb.mean(0) - row.lane.mean(0))
@@ -106,20 +116,26 @@ def slot_size(row, u):
 
 
 def search_start(row, yaw, offset, lead):
-    """Return the search start pose (x, y, yaw): lead before the first divider, offset from the lane (robot side)."""
+    """Return the search start pose (x, y, yaw): lead before the first divider, offset
+    from the lane (robot side).
+    """
     u = travel(row, yaw)
     p = row.lane[0] + u * (stations(row, u)[0] - lead) - normal_to_curb(row, u) * offset
     return float(p[0]), float(p[1]), math.atan2(u[1], u[0])
 
 
 def search_span(row, yaw, lead):
-    """Return the drive length from the search start to the last divider (m), the search distance limit."""
+    """Return the drive length from the search start to the last divider (m), the search
+    distance limit.
+    """
     s = stations(row, travel(row, yaw))
     return s[-1] - s[0] + lead
 
 
 def slot_center(row, yaw, name):
-    """Return the center pose (x, y, yaw) of slot name; yaw = travel direction (evaluation truth)."""
+    """Return the center pose (x, y, yaw) of slot name; yaw = travel direction
+    (evaluation truth).
+    """
     u = travel(row, yaw)
     s = stations(row, u)
     k = row.slots.index(name)

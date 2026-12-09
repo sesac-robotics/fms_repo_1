@@ -1,4 +1,6 @@
-"""src/pinky_wall_parking_vision/pinky_wall_parking_vision/line_extract.py - 바닥 칸 선 픽셀 뽑기 (대비 / 색) + 한 장 검출
+"""src/pinky_wall_parking_vision/pinky_wall_parking_vision/line_extract.py
+
+바닥 칸 선 픽셀 뽑기 (대비 / 색) + 한 장 검출
 
 역할: 앞 카메라 영상에서 바닥 칸 선을 위에서 본 격자 (line_slot.top_view) 의 선 칸 마스크로 뽑는다. ROS 미사용.
 방법: (차선 검출의 표준 구성: 바닥 역투영 (IPM) -> 가는 띠 형태 필터 -> 문턱)
@@ -21,13 +23,14 @@
            긴 띠가 없으면 (또는 같으면) 가장 뚜렷한 띠 대비가 큰 쪽. dark / bright / both 고정 가능.
            바닥 밝기 절대값 (이전 128 기준) 으로 정하면 실물에서 뒤집힘: 검은 판이 조명 반사·자동 노출로
            회색조 166 으로 찍혀 흰 선을 버림 (2026-12-01 1호기)
-           이웃 차 칸을 채우는 바닥 밝기 = 로봇 바로 앞 주행 경로 (앞 ref_x, 좌우 ref_y) 의 중간 밝기 (비어 있으면 보인 칸 전체)
+           이웃 차 칸을 채우는 바닥 밝기 = 로봇 바로 앞 주행 경로 (앞 ref_x, 좌우 ref_y) 의 중간 밝기 (비어 있으면 보인 칸
+           전체)
       mode color: 채도 높은 파란 픽셀 (line_slot.line_mask, 이전 방식, 비교용)
       이웃 차 (boxes, 라이다 OBB) 가 덮는 픽셀은 두 방식 모두 뺀다 (line_slot.occluder_mask)
-      4. 영상 좌우 끝 띠 (edge_px) 안에만 있고 화면 테두리 방향 (바닥에서 약 +-28 deg) 과 edge_deg 안으로 나란한 조각은 버림
-         (drop_border_streaks): 실물 1호기 (2026-12-07 AC_B_f 1, 2 회차) 에서 화면 끝의 조명 반사 + 주변 어두움 (비네팅) 이
-         밝기 3~6 단계의 약한 밝은 둔덕을 만들어, 극성이 bright 로 바뀐 장에서 비스듬한 가짜 선이 되어 탐색이 칸 쪽으로 꺾임.
-         끝 띠를 통째로 버리면 화면 끝으로 들어오는 진짜 칸 선 (차선 쪽, 연석) 까지 잘려 테두리와 나란한 조각만 버림
+      4. 영상 좌우 끝 띠 (edge_px) 안에만 있고 화면 테두리 방향 (바닥에서 약 +-28 deg) 과 edge_deg 안으로 나란한 조각은
+         버림 (drop_border_streaks): 실물 1호기 (2026-12-07 AC_B_f 1, 2 회차) 에서 화면 끝의 조명 반사 +
+         주변 어두움 (비네팅) 이 밝기 3~6 단계의 약한 밝은 둔덕을 만들어, 극성이 bright 로 바뀐 장에서 비스듬한 가짜 선이 되어 탐색이
+         칸 쪽으로 꺾임. 끝 띠를 통째로 버리면 화면 끝으로 들어오는 진짜 칸 선 (차선 쪽, 연석) 까지 잘려 테두리와 나란한 조각만 버림
       영상은 맨 앞에서 cam.rectify 로 렌즈 왜곡을 편다 (실물 보정 파일, 시뮬 카메라는 그대로)
 실행: 라이브러리 (line_map.LineMap.add, test_line_extract / test_line_slot 에서 호출)
 """
@@ -73,7 +76,9 @@ class ExtractParams:
 
 
 def stripes(gray, hidden, op, kernel, xp):
-    """Return (thin-stripe response, noise floor) of gray (op MORPH_OPEN = bright, MORPH_CLOSE = dark stripes)."""
+    """Return (thin-stripe response, noise floor) of gray (op MORPH_OPEN = bright,
+    MORPH_CLOSE = dark stripes).
+    """
     base = cv2.morphologyEx(gray, op, kernel)  # 가는 띠를 지운 바닥
     hat = cv2.absdiff(gray, base)  # top-hat / black-hat
     floor = noise_floor(hat, hidden, xp)  # 경계를 버리기 전 응답으로 잼
@@ -86,7 +91,9 @@ def stripes(gray, hidden, op, kernel, xp):
 
 
 def noise_floor(resp, hidden, xp):
-    """Return the smallest response that counts as a line: median + noise_k x robust spread of the floor."""
+    """Return the smallest response that counts as a line: median + noise_k x robust
+    spread of the floor.
+    """
     v = resp[~hidden].astype(np.float32)
     if not v.size:
         return 255.0
@@ -97,20 +104,26 @@ def noise_floor(resp, hidden, xp):
 
 
 def peak(resp, floor, hidden, xp):
-    """Return the contrast of the clearest stripe (peak_pct percentile of the cells above the noise floor)."""
+    """Return the contrast of the clearest stripe (peak_pct percentile of the cells
+    above the noise floor).
+    """
     v = resp[~hidden & (resp >= floor)]
     return float(np.percentile(v, xp.peak_pct)) if v.size else 0.0
 
 
 def cut(resp, floor, hidden, xp):
-    """Return the uint8 mask (255 = line cell) of response resp at max(noise floor, half x peak)."""
+    """Return the uint8 mask (255 = line cell) of response resp at max(noise floor, half
+    x peak).
+    """
     return np.where(
         resp >= max(floor, xp.half * peak(resp, floor, hidden, xp)), 255, 0
     ).astype(np.uint8)
 
 
 def long_stripes(mask, min_cells):
-    """Return the summed extent (cells) of connected blobs at least min_cells long: how line-like the mask is."""
+    """Return the summed extent (cells) of connected blobs at least min_cells long: how
+    line-like the mask is.
+    """
     stats = cv2.connectedComponentsWithStats(mask, connectivity=8)[2][1:]  # 배경 뺌
     ext = (
         np.maximum(stats[:, cv2.CC_STAT_WIDTH], stats[:, cv2.CC_STAT_HEIGHT])
@@ -121,7 +134,9 @@ def long_stripes(mask, min_cells):
 
 
 def line_top(rgb, occ, cam, lp, xp):
-    """Return the uint8 top-view mask (255 = line cell) of one RGB image; occ = pixels covered by neighbor cars."""
+    """Return the uint8 top-view mask (255 = line cell) of one RGB image; occ = pixels
+    covered by neighbor cars.
+    """
     rgb = cam.rectify(rgb)  # 렌즈 왜곡 펴기 (없으면 그대로)
     if xp.mode == 'color':
         mask = line_mask(rgb, lp)
@@ -174,7 +189,9 @@ def line_top(rgb, occ, cam, lp, xp):
 
 
 def detect(rgb, cam=None, lp=None, boxes=None, xp=None):
-    """Return (SlotRect list, merged lines, top-view mask) for one RGB image (boxes = neighbor cars, base)."""
+    """Return (SlotRect list, merged lines, top-view mask) for one RGB image (boxes =
+    neighbor cars, base).
+    """
     cam, lp, xp = cam or Camera(), lp or LineParams(), xp or ExtractParams()
     occ = occluder_mask(boxes or [], cam, lp)
     top = line_top(rgb, occ, cam, lp, xp)

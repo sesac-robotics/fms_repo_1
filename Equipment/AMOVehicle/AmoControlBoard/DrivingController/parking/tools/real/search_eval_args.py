@@ -1,6 +1,7 @@
 """tools/real/search_eval_args.py - search_eval.py 인자, 결과 표 열, csv 저장
 
-역할: search_eval.py 의 명령줄 인자 (parser), 결과 표 열 이름 (KEYS), csv 저장 (save_csv). (search_eval.py 에서 나눔, 파일 200 줄 규칙)
+역할: search_eval.py 의 명령줄 인자 (parser), 결과 표 열 이름 (KEYS), csv 저장 (save_csv).
+      (search_eval.py 에서 나눔, 파일 200 줄 규칙)
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------

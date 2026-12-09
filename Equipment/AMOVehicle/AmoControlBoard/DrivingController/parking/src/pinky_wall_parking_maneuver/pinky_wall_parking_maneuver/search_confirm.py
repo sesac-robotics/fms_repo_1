@@ -1,7 +1,9 @@
-"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/search_confirm.py - 칸 확정과 goal
+"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/search_confirm.py
 
-역할: slot_side 쪽 후보로 최근 confirm_k 개가 confirm_tol 안이면 확정 (check), 확정 칸 평균과 이웃 차·물체 격자 (goal).
-      (search_core.py 의 SearchCore 가 상속, 파일 200 줄 규칙)
+칸 확정과 goal
+
+역할: slot_side 쪽 후보로 최근 confirm_k 개가 confirm_tol 안이면 확정 (check), 확정 칸 평균과 이웃 차·물체 격자
+      (goal). (search_core.py 의 SearchCore 가 상속, 파일 200 줄 규칙)
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
@@ -19,7 +21,9 @@ class SearchConfirm:
     """Slot confirmation and the goal (mixin for SearchCore, uses its attributes)."""
 
     def check(self, cands, n_lines, cars, diag, now):
-        """Update the confirmation run with this image's candidates; return True when confirmed."""
+        """Update the confirmation run with this image's candidates; return True when
+        confirmed.
+        """
         diag['wrong_side'] = sum(
             c.side != self.p['slot_side'] for c in cands
         )  # 반대편 (차로 쪽) 후보 수
@@ -55,7 +59,9 @@ class SearchConfirm:
         return len(self.hits) >= self.p['confirm_k'] and spread <= self.p['confirm_tol']
 
     def goal(self):
-        """Return the confirmed slot: pose (cx, cy, yaw), size (length, width), neighbor cars, object cells near it."""
+        """Return the confirmed slot: pose (cx, cy, yaw), size (length, width), neighbor
+        cars, object cells near it.
+        """
         h = self.hits
         cx, cy = float(np.mean([s.cx for s in h])), float(np.mean([s.cy for s in h]))
         yaw = math.atan2(

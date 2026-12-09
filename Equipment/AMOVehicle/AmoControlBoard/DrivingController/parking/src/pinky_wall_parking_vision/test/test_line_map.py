@@ -1,14 +1,18 @@
 """src/pinky_wall_parking_vision/test/test_line_map.py - line_map 단위 시험
 
-역할: 차선을 따라 50 mm 마다 찍은 합성 영상 (test_line_slot.render) 을 쌓아 칸을 찾고, odom 오차를 자세 보정이 줄이는지 확인.
+역할: 차선을 따라 50 mm 마다 찍은 합성 영상 (test_line_slot.render) 을 쌓아 칸을 찾고, odom 오차를 자세 보정이 줄이는지
+      확인.
 방법: 로봇이 x 0 ~ 0.55 m 를 똑바로 가며 12 장 (칸 옆 200 mm). odom 은 그대로 또는 방향 쏠림 3 deg/m 를 넣어 만든다.
       - 오차 없음: 차선 쪽 선·연석 선 3 mm, 빈 칸 (0.600, -0.200) 중심 5 mm·방향 0.5 deg·길이·폭 10 mm 안
       - 쏠림 +-3 deg/m: 보정 끔 (기본) 이면 마지막 자세 방향 오차 1.6 deg 넘음, 보정 켜면 그보다 작음
-      - with_camera(px_tol 5 mm): (0.05, -0.06), (0.10, -0.06) 에서 두 장. 앞 0.385-0.435 m 의 나눔 선 (x 0.485) 은
-        지도에 있고, 앞 0.615-0.665 m (한 줄 8-10 mm) 의 나눔 선 (x 0.715) 은 없음. px_tol 없으면 둘 다 있음
-      - 믿을 거리 (sure 0.36 m): 앞 0.385-0.435 m 에서만 본 나눔 선 (x 0.485) 은 lines() 에는 있고 lines(sure=True) 에는
-        없음. 앞 0.335-0.345 m 까지 다가가 두 장 더 보면 sure 선에도 있음 (2 mm 안). sure 를 안 주면 두 선 목록이 같음
-실행: cd ~/pinky_wall_parking && python3 -m pytest -q src/pinky_wall_parking_vision/test/test_line_map.py
+      - with_camera(px_tol 5 mm): (0.05, -0.06), (0.10, -0.06) 에서 두 장. 앞 0.385-0.435 m 의
+        나눔 선 (x 0.485) 은 지도에 있고, 앞 0.615-0.665 m (한 줄 8-10 mm) 의 나눔 선 (x 0.715) 은 없음.
+        px_tol 없으면 둘 다 있음
+      - 믿을 거리 (sure 0.36 m): 앞 0.385-0.435 m 에서만 본 나눔 선 (x 0.485) 은 lines() 에는 있고
+        lines(sure=True) 에는 없음. 앞 0.335-0.345 m 까지 다가가 두 장 더 보면 sure 선에도 있음 (2 mm 안).
+        sure 를 안 주면 두 선 목록이 같음
+실행: cd ~/pinky_wall_parking && python3 -m pytest -q
+        src/pinky_wall_parking_vision/test/test_line_map.py
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
@@ -61,7 +65,9 @@ def test_no_drift_finds_lines_and_slot():
 
 
 def dividers(lm, sure=False):
-    """Return the x (map) of the lines across the lane (sure: only from what was seen within the sure range)."""
+    """Return the x (map) of the lines across the lane (sure: only from what was seen
+    within the sure range).
+    """
     return [
         -d if math.sin(th) > 0 else d
         for th, d, _, _ in lm.lines(sure)

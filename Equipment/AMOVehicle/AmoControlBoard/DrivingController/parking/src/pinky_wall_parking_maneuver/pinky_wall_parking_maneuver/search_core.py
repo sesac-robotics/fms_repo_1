@@ -1,15 +1,21 @@
-"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/search_core.py - 칸 탐색 계산 한 곳 (ROS 없이, 노드와 bag 도구 공용)
+"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/search_core.py
 
-역할: 탐색 한 번 (출발 ~ 확정 / 실패) 의 계산과 상태. 탐색 노드 (slot_search_node) 와 bag 재생 도구 (tools/real/search_eval.py)
+칸 탐색 계산 한 곳 (ROS 없이, 노드와 bag 도구 공용)
+
+역할: 탐색 한 번 (출발 ~ 확정 / 실패) 의 계산과 상태. 탐색 노드 (slot_search_node) 와 bag 재생 도구
+      (tools/real/search_eval.py)
       가 같은 클래스를 써서 계산이 한 곳에만 있다. 자세는 모두 출발 기준 (출발 = 원점, 진행 = +x).
-방법: scan  : 스캔 점 -> LidarView (원통 = 이웃 차 중심, 모든 점 격자 = 물체가 있는 곳, 모양 무관) + 충돌 방지 (search_guard)
+방법: scan  : 스캔 점 -> LidarView (원통 = 이웃 차 중심, 모든 점 격자 = 물체가 있는 곳, 모양 무관) + 충돌 방지
+              (search_guard)
               + 옆에 주차된 물체 비켜 가기 (lane_avoid -> LaneKeep.limit. 옆 물체로는 닿기 직전에만 멈춤)
-      image : LineMap.add (영상, 자세, 이웃 차 상자 + 라이다가 본 물체 자리 가림) -> 지도 선 -> LaneRef (차선보다 로봇 쪽
-              조각 = 바닥 반사 뺌, 기준 확인) -> 차선을 못 본 채 lane_lost 넘게 가면 end -> LaneKeep (선 기준 주행, 선 전에는
-              라이다 이웃 줄) -> DividerMemory (size_free) -> fuse -> check -> 줄 끝 (차선 기준이 정해진 뒤, row_end_frames 장 연속이면 end)
-              fuse 의 나눔 선 = 카메라가 믿을 거리 안에서 본 선 (LineMap.lines(sure=True)): 먼 선만 보고는 칸을 정하지 않고 더 다가감
-      check : slot_side 쪽 후보만. 첫 후보 (pick n >= 1 이면 진행 방향 n 번째 빈 칸) 가 need 출처이고 최근 confirm_k 개가
-              모두 평균에서 confirm_tol 안이면 확정 (image 가 True)
+      image : LineMap.add (영상, 자세, 이웃 차 상자 + 라이다가 본 물체 자리 가림) -> 지도 선 -> LaneRef (차선보다
+              로봇 쪽 조각 = 바닥 반사 뺌, 기준 확인) -> 차선을 못 본 채 lane_lost 넘게 가면 end -> LaneKeep (선
+              기준 주행, 선 전에는 라이다 이웃 줄) -> DividerMemory (size_free) -> fuse -> check -> 줄
+              끝 (차선 기준이 정해진 뒤, row_end_frames 장 연속이면 end)
+              fuse 의 나눔 선 = 카메라가 믿을 거리 안에서 본 선 (LineMap.lines(sure=True)): 먼 선만 보고는 칸을
+              정하지 않고 더 다가감
+      check : slot_side 쪽 후보만. 첫 후보 (pick n >= 1 이면 진행 방향 n 번째 빈 칸) 가 need 출처이고 최근
+              confirm_k 개가 모두 평균에서 confirm_tol 안이면 확정 (image 가 True)
       goal  : 확정한 confirm_k 개의 평균 칸 (중심, 방향, 길이, 폭) + 이웃 차 + 칸 둘레 물체 격자
       log 는 그 장에서 남길 로그 문장 (노드가 출력), last 는 기록용 판단 근거 (search_record)
 실행: 라이브러리.
@@ -44,7 +50,9 @@ from pinky_wall_parking_maneuver.slot_fusion import fuse  # 칸 융합
 
 
 class SearchCore(SearchConfirm):
-    """One search run: p = parameters (DEFAULTS keys), fp = FusionParams, op = ObsParams."""
+    """One search run: p = parameters (DEFAULTS keys), fp = FusionParams, op =
+    ObsParams.
+    """
 
     def __init__(self, p, fp, op):
         self.p, self.fp, self.op = p, fp, op
@@ -78,7 +86,9 @@ class SearchCore(SearchConfirm):
         self.cands = []
 
     def scan(self, pts, robot, sensor_xy):
-        """Add scan points pts (lidar at sensor_xy, robot pose robot); return the guard text if too close, else None."""
+        """Add scan points pts (lidar at sensor_xy, robot pose robot); return the guard
+        text if too close, else None.
+        """
         self.track.update(pts, sensor_xy)
         self.scans += 1
         line = self.keep.line or self.keep.row  # 주행 기준 선 (없으면 피하기 없음)
@@ -103,7 +113,9 @@ class SearchCore(SearchConfirm):
         return None
 
     def image(self, rgb, odom, now):
-        """Process one image taken at robot pose odom (time now, s); return True when the slot is confirmed."""
+        """Process one image taken at robot pose odom (time now, s); return True when
+        the slot is confirmed.
+        """
         self.log = []
         (hl, hw, _), cars = (
             body_half(self.op),
@@ -141,7 +153,8 @@ class SearchCore(SearchConfirm):
             first = self.keep.row is None
             if self.keep.set_row(cars) and first:
                 self.log.append(
-                    f'approach: neighbor row {math.degrees(self.keep.row[0]):+.1f} deg, '
+                    'approach: neighbor row '
+                    f'{math.degrees(self.keep.row[0]):+.1f} deg, '
                     f'target t {self.keep.row[2] * 1000:.0f} mm'
                 )
         if self.keep.update(lines, odom):  # 처음 고른 차선 쪽 선

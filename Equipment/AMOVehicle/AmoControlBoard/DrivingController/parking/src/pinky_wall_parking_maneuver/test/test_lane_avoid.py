@@ -1,13 +1,16 @@
-"""src/pinky_wall_parking_maneuver/test/test_lane_avoid.py - 옆에 주차된 물체를 멈추지 않고 지나가는지 시험 (lane_avoid)
+"""src/pinky_wall_parking_maneuver/test/test_lane_avoid.py
+
+옆에 주차된 물체를 멈추지 않고 지나가는지 시험 (lane_avoid)
 
 역할: 12-08 실물 (A·B 이웃 -> 칸 C): 칸 A 종이 블럭 (선 안쪽 10 mm) 옆에서 충돌 방지가 탐색을 멈춤. 사용자 요구 = 선 안쪽에
       주차된 물체는 그대로 지나가고, 선을 넘어 나온 물체는 비켜 가며, 옆 물체로 멈추지 않음.
       - 선 안쪽 물체: 한도 없음 (원래 옆 거리 그대로)
       - 선을 넘은 물체: 한도가 생기고, 그 한도로 달리면 need 간격으로 지나감
       - 길을 다 막은 벽: 피하지 않음 (앞 충돌 방지 몫)
-      - 주행 흉내 (LaneKeep 조향 + side_limit, 탐색과 같은 순서): 선을 20 / 60 mm 넘은 물체 옆을 충돌 방지에 걸리지 않고
-        지나가고, 지난 뒤 원래 옆 거리로 돌아옴. 선 안쪽 10 mm 물체는 옆 거리가 바뀌지 않음
-실행: cd ~/pinky_wall_parking/src/pinky_wall_parking_maneuver && python3 -m pytest -q test/test_lane_avoid.py
+      - 주행 흉내 (LaneKeep 조향 + side_limit, 탐색과 같은 순서): 선을 20 / 60 mm 넘은 물체 옆을 충돌 방지에 걸리지
+        않고 지나가고, 지난 뒤 원래 옆 거리로 돌아옴. 선 안쪽 10 mm 물체는 옆 거리가 바뀌지 않음
+실행: cd ~/pinky_wall_parking/src/pinky_wall_parking_maneuver && python3 -m pytest -q
+        test/test_lane_avoid.py
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
@@ -31,14 +34,18 @@ NEED = OP.margin + 0.01  # 탐색과 같음 (여유 + 격자 한 칸)
 
 
 def keeper():
-    """Return a LaneKeep on a lane line along +x whose target is y = 0, and the y of the line center."""
+    """Return a LaneKeep on a lane line along +x whose target is y = 0, and the y of the
+    line center.
+    """
     keep = LaneKeep(0.03, 1.5, side=1)
     keep.line = (0.0, N, 0.0)  # 목표 = 로봇 중심 y 0
     return keep, -keep.offset  # 선 중심 (선 폭 10 mm: 가장자리 = +-5 mm)
 
 
 def block(center, over, x0=0.50, x1=0.73):
-    """Return lidar cells of a parked box: face over (m) past the line's robot-side edge (negative = behind it)."""
+    """Return lidar cells of a parked box: face over (m) past the line's robot-side edge
+    (negative = behind it).
+    """
     face = center + 0.005 + over
     return np.array(
         [(x0 + 0.01 * k, face) for k in range(int(round((x1 - x0) / 0.01)) + 1)]
@@ -74,7 +81,9 @@ def test_wall_across_the_path_is_not_avoided():
 
 
 def drive(over):
-    """Drive past the block like the search does; return (min side gap, guard texts, y past the block, y at end)."""
+    """Drive past the block like the search does; return (min side gap, guard texts, y
+    past the block, y at end).
+    """
     keep, edge = keeper()
     occ = block(edge, over)
     pose = [0.0, 0.0, 0.0]

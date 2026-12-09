@@ -1,11 +1,14 @@
-"""src/pinky_wall_parking_maneuver/test/test_search_record.py - 탐색 판단 근거 기록 시험 (search_record)
+"""src/pinky_wall_parking_maneuver/test/test_search_record.py
 
-역할: slot_search_node 가 slot_search/debug 로 내보내는 기록 (학습 데이터) 이 JSON 한 줄로 바뀌고 다시 읽으면 같은 값인지,
-      고른 후보 번호·차선 쪽 선 양 끝·출처가 맞는지 확인한다. ROS 없이 실행됨
+탐색 판단 근거 기록 시험 (search_record)
+
+역할: slot_search_node 가 slot_search/debug 로 내보내는 기록 (학습 데이터) 이 JSON 한 줄로 바뀌고 다시 읽으면 같은
+      값인지, 고른 후보 번호·차선 쪽 선 양 끝·출처가 맞는지 확인한다. ROS 없이 실행됨
       - 후보 2 개 중 두 번째를 고르면 best = 1, 고른 게 없으면 None
       - 차선 쪽 선 (y = -0.14, x 0.1 ~ 0.6) 이 있으면 lane = 양 끝, 선이 없으면 None
       - NaN / inf 는 null (JSON 으로 읽을 수 있게), numpy 값도 숫자로
-실행: cd ~/pinky_wall_parking/src/pinky_wall_parking_maneuver && python3 -m pytest -q test/test_search_record.py
+실행: cd ~/pinky_wall_parking/src/pinky_wall_parking_maneuver && python3 -m pytest -q
+        test/test_search_record.py
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------

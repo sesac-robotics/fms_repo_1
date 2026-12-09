@@ -20,7 +20,9 @@ from pinky_wall_parking_vision.line_slot import occluder_mask  # 라이다 가�
 
 
 def snap_image(path, bgr, boxes, lmap, raw, lines, occ_pts, cands, odom, fp, op, text):
-    """Save one picture: camera image (lidar-hidden area in red) beside the line map around the robot."""
+    """Save one picture: camera image (lidar-hidden area in red) beside the line map
+    around the robot.
+    """
     # 지도 그림: px/m, 로봇 기준 범위
     cam = lmap.cam
     lp = lmap.lp

@@ -1,8 +1,11 @@
 """src/pinky_wall_parking_maneuver/test/test_obstacles.py - obstacles 단위 시험
 
-역할: 퍼크 원 맞춤 (시뮬 실측 점, 합성 원호), 벽 거르기, 묶음 나누기, SAT / 원 / 점 충돌, 방향 모름 (원) 과 방향 앎 (상자) 차이를 확인한다.
-방법: 시뮬 실측 = scan_shape_check (scene_parallel_two, 로봇 출발점) 의 parked_0 점 4 개, parked_1 점 2 개 (핑키 기준 mm).
-실행: cd ~/pinky_wall_parking && python3 -m pytest -q src/pinky_wall_parking_maneuver/test/test_obstacles.py
+역할: 퍼크 원 맞춤 (시뮬 실측 점, 합성 원호), 벽 거르기, 묶음 나누기, SAT / 원 / 점 충돌, 방향 모름 (원) 과 방향 앎 (상자) 차이를
+      확인한다.
+방법: 시뮬 실측 = scan_shape_check (scene_parallel_two, 로봇 출발점) 의 parked_0 점 4 개, parked_1 점 2
+      개 (핑키 기준 mm).
+실행: cd ~/pinky_wall_parking && python3 -m pytest -q
+        src/pinky_wall_parking_maneuver/test/test_obstacles.py
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------

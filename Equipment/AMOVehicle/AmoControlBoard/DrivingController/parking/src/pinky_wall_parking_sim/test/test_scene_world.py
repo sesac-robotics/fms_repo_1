@@ -1,8 +1,10 @@
 """src/pinky_wall_parking_sim/test/test_scene_world.py - scene_world 단위 시험
 
 역할: 장면 YAML -> SDF 변환 (상자 수, 바닥 라인, 세워 둔 핑키 링크·변환, 출발 자세 이동, 판·선 색) 을 확인한다.
-방법: 핑키 URDF 와 같은 구조 (base_footprint -> base_link 고정, 바퀴 회전 관절, 위쪽 라이다) 의 작은 URDF 를 씀 (xacro·ROS 불필요).
-실행: cd ~/pinky_wall_parking/src/pinky_wall_parking_sim && python3 -m pytest -q test/test_scene_world.py
+방법: 핑키 URDF 와 같은 구조 (base_footprint -> base_link 고정, 바퀴 회전 관절, 위쪽 라이다) 의 작은 URDF 를 씀
+      (xacro·ROS 불필요).
+실행: cd ~/pinky_wall_parking/src/pinky_wall_parking_sim && python3 -m pytest -q
+        test/test_scene_world.py
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
@@ -23,14 +25,18 @@ from pinky_wall_parking_sim.urdf_parts import pinky_links  # URDF 링크 변환
 
 URDF = """<robot name="mini">
   <link name="base_footprint"/>
-  <link name="base_link"><collision><geometry><box size="0.09 0.08 0.086"/></geometry></collision></link>
+  <link name="base_link"><collision>
+    <geometry><box size="0.09 0.08 0.086"/></geometry></collision></link>
   <link name="left_wheel"><collision><origin xyz="0 0.008 0" rpy="1.5708 0 0"/>
     <geometry><cylinder radius="0.028" length="0.0145"/></geometry></collision></link>
-  <link name="rplidar_mount"><visual><geometry><mesh filename="package://p/m/lidar.dae"/></geometry></visual>
-    <collision><geometry><cylinder radius="0.025" length="0.042"/></geometry></collision></link>
+  <link name="rplidar_mount">
+    <visual><geometry><mesh filename="package://p/m/lidar.dae"/></geometry></visual>
+    <collision><geometry><cylinder radius="0.025" length="0.042"/></geometry>
+    </collision></link>
   <joint name="j0" type="fixed"><parent link="base_footprint"/><child link="base_link"/>
     <origin xyz="0 0 0.028"/></joint>
-  <joint name="j1" type="continuous"><parent link="base_link"/><child link="left_wheel"/>
+  <joint name="j1" type="continuous"><parent link="base_link"/>
+    <child link="left_wheel"/>
     <origin xyz="0 0.04055 0"/></joint>
   <joint name="j2" type="fixed"><parent link="base_link"/><child link="rplidar_mount"/>
     <origin xyz="-0.017 0 0.05"/></joint>

@@ -2,8 +2,8 @@
 """tools/real/plan_dump.py - bag 에서 주차 계획 입력 (칸, 이웃, 로봇 자세) 을 한 줄 JSON 으로 꺼내기
 
 역할: 주차 계획이 실패한 회차를 다른 PC 에서 다시 계산해 볼 수 있게, 탐색이 넘긴 칸 (goal, goal_size), 이웃 차 중심
-      (goal_cars), 칸 둘레 물체 격자 (goal_occ), 그때와 그 뒤 로봇 자세 (odom), 탐색·주차 상태 변화를 JSON 한 줄로 낸다.
-      값은 odom 좌표 (m, rad). ROS 없이 동작 (bag_decode).
+      (goal_cars), 칸 둘레 물체 격자 (goal_occ), 그때와 그 뒤 로봇 자세 (odom), 탐색·주차 상태 변화를 JSON 한 줄로
+      낸다. 값은 odom 좌표 (m, rad). ROS 없이 동작 (bag_decode).
 실행: python3 tools/real/plan_dump.py ~/bags/<bag 폴더>          (화면의 JSON 한 줄을 그대로 전달)
 """
 

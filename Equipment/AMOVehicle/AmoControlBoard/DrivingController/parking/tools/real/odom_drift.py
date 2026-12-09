@@ -9,7 +9,8 @@
 출력: 차이 (odom x, y, mm / 각도 deg), 로봇 진행 방향 기준 앞 (+)·왼쪽 (+) mm, 맞은 점 수, 남은 어긋남 (mm)
       "실제 - odom" 부호: 왼쪽 + 이면 로봇이 odom 이 아는 것보다 실제로 더 왼쪽에 있음.
 실행: cd ~/pinky_wall_parking && source install/setup.bash &&
-      PYTHONNOUSERSITE=1 python3 tools/real/odom_drift.py ~/bags/20261208_1647_check2_BC_A_block_1
+      PYTHONNOUSERSITE=1 python3 tools/real/odom_drift.py
+      ~/bags/20261208_1647_check2_BC_A_block_1
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
@@ -59,7 +60,9 @@ def thin(p, cell=0.005):
 
 
 def fit(a, b, rounds=40):
-    """Return (R, t, matched, rms) moving cloud b onto cloud a (trimmed nearest-point matching)."""
+    """Return (R, t, matched, rms) moving cloud b onto cloud a (trimmed nearest-point
+    matching).
+    """
     rot, tr, lim = np.eye(2), np.zeros(2), 0.08
     for _ in range(rounds):
         q = b @ rot.T + tr
@@ -146,8 +149,10 @@ def main():
         fwd = dx * math.cos(pe[2]) + dy * math.sin(pe[2])
         left = -dx * math.sin(pe[2]) + dy * math.cos(pe[2])
         print(
-            f'[drift]   실제 - odom: x {dx * 1000:+.1f} y {dy * 1000:+.1f} mm, 각도 {dyaw:+.2f} deg | '
-            f'로봇 기준 앞 {fwd * 1000:+.1f} 왼쪽 {left * 1000:+.1f} mm | 맞은 점 {n}/{len(cb)}, 남은 어긋남 '
+            f'[drift]   실제 - odom: x {dx * 1000:+.1f} y {dy * 1000:+.1f} mm, 각도 '
+            f'{dyaw:+.2f} deg | '
+            f'로봇 기준 앞 {fwd * 1000:+.1f} 왼쪽 {left * 1000:+.1f} mm | 맞은 점 '
+            f'{n}/{len(cb)}, 남은 어긋남 '
             f'{rms * 1000:.1f} mm',
             flush=True,
         )

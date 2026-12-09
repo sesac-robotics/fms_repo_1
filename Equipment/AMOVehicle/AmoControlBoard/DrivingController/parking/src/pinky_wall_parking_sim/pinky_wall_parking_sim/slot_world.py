@@ -11,7 +11,8 @@ src/pinky_wall_parking_sim/pinky_wall_parking_sim/slot_world.py - 종이벽돌 �
 - 칸 깊이 190 mm, 칸 안쪽 폭은 인자 (최대 190 mm = 칸 뒤 벽 길이)
 - 실물 칸 모양 (선택): mouth_width = 입구 쪽 폭 (옆 벽을 기울임, None = width 와 같음 = 나란함),
     side_end = 방 옆 벽 (흡음판) 이 칸 입구선 밖으로 나온 길이 (None = 판 끝까지)
-    예: c1~c5 녹화 당시 = width 130, mouth_width 135 (라이다 높이 97 mm), side_gap 13, side_end 0 (입구 근처에서 끝남, 추정)
+    예: c1~c5 녹화 당시 = width 130, mouth_width 135 (라이다 높이 97 mm), side_gap 13, side_end 0
+        (입구 근처에서 끝남, 추정)
 - 벽돌·방 벽은 link 하나에 visual (색, 카메라에 보임) + collision (라이다·충돌, 화면에서는 숨김)
 - 시작 위치: 로봇은 원점 고정 (핑키 설정), 월드 전체를 model pose 로 옮겨 칸 입구 기준 로봇 자세를 맞춤
     start = (dist, lat, yaw): 입구 중심 -> 바깥쪽 dist, 옆 lat, yaw 0 = 로봇 뒷면이 칸을 향함
@@ -24,7 +25,8 @@ src/pinky_wall_parking_sim/pinky_wall_parking_sim/slot_world.py - 종이벽돌 �
 실행 (파일 확인용):
   python3 slot_world.py --width 130 --out /tmp/slot_130.world
   python3 slot_world.py --width 131 --start 0.25 0.0 0 --out /tmp/slot_start.world
-  python3 slot_world.py --width 130 --mouth 135 --gap 13 --side-end 0 --out /tmp/slot_c.world
+  python3 slot_world.py --width 130 --mouth 135 --gap 13 --side-end 0 --out
+      /tmp/slot_c.world
 """
 
 # ==================== 표준 라이브러리 ======================
@@ -55,7 +57,8 @@ def slot_opening(width, side_gap=SIDE_GAP):
     """칸 폭 width -> 입구 중심 (x, y). 칸은 방 모서리에 붙여 놓음."""
     if not 0.0 < width <= MAX_WIDTH:
         raise ValueError(
-            f'slot width must be in (0, {MAX_WIDTH * 1000:.0f}] mm: {width * 1000:.1f} mm'
+            f'slot width must be in (0, {MAX_WIDTH * 1000:.0f}] mm: '
+            f'{width * 1000:.1f} mm'
         )
     slot_x = (
         ROOM_SIDE_X - side_gap - BRICK_THICK - width / 2

@@ -1,18 +1,22 @@
-"""src/pinky_wall_parking_maneuver/test/test_align_follow.py - 자세 맞춤 경로의 방향 추종 시험 (car_path 의 yaw_len)
+"""src/pinky_wall_parking_maneuver/test/test_align_follow.py
+
+자세 맞춤 경로의 방향 추종 시험 (car_path 의 yaw_len)
 
 역할: 칸 안 마무리 정렬 (plan_align, 12~19 mm 짜리 짧은 왕복) 을 추종했을 때 방향이 실제로 고쳐지는지 확인한다.
-방법: 실물 1호기의 주행 끝 자세 (12-03: 앞뒤 +2.9 mm, 옆 +0.1 mm, 방향 +1.85 deg / +2.9, +0.2, +2.31 deg) 에서 시작해
-      주차 노드처럼 정렬 계획 -> 추종 (끝 판정 1 mm) 을 최대 3 번 되풀이. 단륜차 모델 (dt 0.05 s, 오차 없음)
-      - pure pursuit (yaw_len 0, 기본값): 앞보기 거리 (30 mm) 보다 짧은 경로라 회전을 거의 명령하지 않음 -> 3 번 뒤에도
-        방향 1 deg 밖, 뒤로 10 mm 쯤 밀림 (실물 로그와 같은 모습: 1.53 / 1.33 / 1.50 deg, -2.5 / -6.9 / -10.3 mm)
+방법: 실물 1호기의 주행 끝 자세 (12-03: 앞뒤 +2.9 mm, 옆 +0.1 mm, 방향 +1.85 deg / +2.9, +0.2, +2.31 deg)
+      에서 시작해 주차 노드처럼 정렬 계획 -> 추종 (끝 판정 1 mm) 을 최대 3 번 되풀이. 단륜차 모델 (dt 0.05 s, 오차 없음)
+      - pure pursuit (yaw_len 0, 기본값): 앞보기 거리 (30 mm) 보다 짧은 경로라 회전을 거의 명령하지 않음 -> 3 번
+        뒤에도 방향 1 deg 밖, 뒤로 10 mm 쯤 밀림 (실물 로그와 같은 모습: 1.53 / 1.33 / 1.50 deg, -2.5 / -6.9
+        / -10.3 mm)
       - 방향 추종 (yaw_len 0.02): 한 번에 허용 범위 (방향 1 deg, 옆 4 mm) 안, 밀림 5 mm 안
       - 회전이 8 % 덜 나오고 명령이 0.1 s 늦어도 2 번 안에 범위 안
-      - 속도가 서서히 붙는 로봇 (명령 0.1 s 늦음 + 1 차 지연 0.08 s, 실물 12-03 18:24 녹화에 맞춘 값) 도 한 번에 범위 안.
-        방향 전환 지점을 지나쳐도 겹친 점에서 곡률이 0 이 되지 않아야 함 (실물: -1.72 -> +1.24 -> -1.82 deg 로 오감)
+      - 속도가 서서히 붙는 로봇 (명령 0.1 s 늦음 + 1 차 지연 0.08 s, 실물 12-03 18:24 녹화에 맞춘 값) 도 한 번에 범위
+        안. 방향 전환 지점을 지나쳐도 겹친 점에서 곡률이 0 이 되지 않아야 함 (실물: -1.72 -> +1.24 -> -1.82 deg 로 오감)
       - 차량 조건: 늘 |w| <= |v| / R, v = 0 이면 w = 0 (제자리 회전 없음)
       - 주행 끝 자세가 연석 선을 넘어 있어도 (시뮬 12-03: 방향 +4.12 deg, 뒤 모서리가 0.6 mm 넘음) 정렬 경로가 나오고,
         그 경로는 선을 더 넘지 않음. 이웃 차와 겹친 자세는 경로 없음 (slot_free.free_lines)
-실행: cd ~/pinky_wall_parking && python3 -m pytest -q src/pinky_wall_parking_maneuver/test/test_align_follow.py
+실행: cd ~/pinky_wall_parking && python3 -m pytest -q
+        src/pinky_wall_parking_maneuver/test/test_align_follow.py
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
@@ -47,7 +51,9 @@ SWING = [(2.3, 0.0, -1.72), (7.9, -0.2, 1.24)]  # 실물에서 오가던 자세 
 
 
 def align(start, yaw_len, gain=1.0, lag=0, tau=0.0):
-    """Return (passes, (x mm, y mm, yaw deg) of the body center in the slot, worst |w| R / |v|, turned in place)."""
+    """Return (passes, (x mm, y mm, yaw deg) of the body center in the slot, worst |w| R
+    / |v|, turned in place).
+    """
     pose = SLOT.to_world(
         (start[0] / 1000 - OFF, start[1] / 1000, math.radians(start[2]))
     )
@@ -115,7 +121,9 @@ def test_heading_follow_with_slow_speed_response(start):
 
 
 def over_line(start):
-    """Return (gears or None, deepest curb-line overshoot on the path mm, at the start mm) for a 230 mm sim slot."""
+    """Return (gears or None, deepest curb-line overshoot on the path mm, at the start
+    mm) for a 230 mm sim slot.
+    """
     sp = SlotParams(
         length=0.230, width=0.119, keep_lines=True, tol_x=0.005, line_margin=0.004
     )

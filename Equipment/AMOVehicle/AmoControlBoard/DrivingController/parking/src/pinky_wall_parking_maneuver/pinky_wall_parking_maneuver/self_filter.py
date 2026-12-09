@@ -1,4 +1,6 @@
-"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/self_filter.py - 라이다에 잡힌 자기 몸과 장애물 구분 (안전 정지용)
+"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/self_filter.py
+
+라이다에 잡힌 자기 몸과 장애물 구분 (안전 정지용)
 
 역할: 차체에 닿을 만큼 가까운 스캔 점을 고르고, 로봇 자기 부품 (예: 들린 앞판) 이 라이다를 가리면 알려 준다. ROS 미사용.
 배경: 안전 정지 = "스캔 점이 차체 사각형 (+ 여유) 안". 실물 1호기에서 앞판이 들려 라이다 높이에 걸리자 그 판이
@@ -33,7 +35,9 @@ SLIP = (0.005, math.radians(2.0))  # 미끄럼 한도 기본값 (m, rad)
 
 
 class SelfFilter:
-    """Pick scan points that may touch the body, leaving out returns from the robot's own parts."""
+    """Pick scan points that may touch the body, leaving out returns from the robot's
+    own parts.
+    """
 
     def __init__(
         self,
@@ -65,14 +69,18 @@ class SelfFilter:
         self.paused = None
 
     def depth(self, pts):
-        """Return how far (m) body-frame points (base_footprint) lie inside the body box (negative = outside)."""
+        """Return how far (m) body-frame points (base_footprint) lie inside the body box
+        (negative = outside).
+        """
         hl, hw, off = self.half
         return np.minimum(hl - np.abs(pts[:, 0] - off), hw - np.abs(pts[:, 1]))
 
     def update(self, scan, lidar, pose, now):
-        """Return the points (Nx2, frame of pose) that are not the robot itself, from one scan taken at pose.
+        """Return the points (Nx2, frame of pose) that are not the robot itself, from
+        one scan taken at pose.
 
-        scan = LaserScan (ranges, angle_min, angle_increment, range_min, range_max), lidar = mount pose (x, y, yaw)
+        scan = LaserScan (ranges, angle_min, angle_increment, range_min, range_max),
+        lidar = mount pose (x, y, yaw)
         in base_footprint, pose = robot (x, y, yaw), now = time (s).
         """
         r = np.asarray(scan.ranges, dtype=float)
@@ -108,7 +116,9 @@ class SelfFilter:
         )
 
     def touching(self, pose, pts):
-        """Return True if a kept point lies in the rim of the body at pose (box + outer, depth <= inner)."""
+        """Return True if a kept point lies in the rim of the body at pose (box + outer,
+        depth <= inner).
+        """
         if pts is None or len(pts) == 0:
             return False
         d, (c, s) = np.asarray(pts) - pose[:2], (math.cos(pose[2]), math.sin(pose[2]))
@@ -118,7 +128,9 @@ class SelfFilter:
         return bool(np.any((depth >= -self.outer) & (depth <= self.inner)))
 
     def blocked(self, now):
-        """Return the (lo, hi) directions in deg from the front (+ left) hidden by the robot's own parts, or None."""
+        """Return the (lo, hi) directions in deg from the front (+ left) hidden by the
+        robot's own parts, or None.
+        """
         own = (
             now - self.last <= self.hold if self.last is not None else np.zeros(0, bool)
         )
@@ -129,14 +141,17 @@ class SelfFilter:
         )
 
     def verdict(self, pose, pts, now):
-        """Return (kind, say): kind = "go" / "wait" / "stop", say = what to announce when the state changes or None."""
+        """Return (kind, say): kind = "go" / "wait" / "stop", say = what to announce
+        when the state changes or None.
+        """
         hid = self.blocked(now)
         if self.paused is None:
             if hid is not None:
                 self.paused = [pose, now]  # 멈춘 자세, 마지막으로 가려지거나 닿은 시각
                 return (
                     'wait',
-                    f'PAUSE lidar blocked by own part ({hid[0]:+.0f}..{hid[1]:+.0f} deg from the front)',
+                    'PAUSE lidar blocked by own part '
+                    f'({hid[0]:+.0f}..{hid[1]:+.0f} deg from the front)',
                 )
             return (
                 ('stop', 'STOP scan point inside the body')

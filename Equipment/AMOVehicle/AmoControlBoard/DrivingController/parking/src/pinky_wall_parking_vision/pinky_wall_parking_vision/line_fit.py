@@ -1,4 +1,6 @@
-"""src/pinky_wall_parking_vision/pinky_wall_parking_vision/line_fit.py - 바닥 격자의 선 칸 -> 직선 (방향·위치 = 그 선의 칸 전체)
+"""src/pinky_wall_parking_vision/pinky_wall_parking_vision/line_fit.py
+
+바닥 격자의 선 칸 -> 직선 (방향·위치 = 그 선의 칸 전체)
 
 역할: 위에서 본 선 마스크 (line_slot.top_view 격자) 에서 직선을 찾아 (방향, 거리, 보인 구간) 으로 낸다. ROS 미사용.
 방법: 1. HoughLinesP 선분은 "어느 칸들이 같은 선인가" 를 고르는 데만 쓴다 (방향·위치는 선분에서 가져오지 않음).
@@ -27,7 +29,9 @@ import numpy as np  # 배열
 
 
 def near_cells(top, segs, lp):
-    """Return ground points (N x 2, m) of the line cells within merge_d of the segments [(x0, y0, x1, y1), ...] (m)."""
+    """Return ground points (N x 2, m) of the line cells within merge_d of the segments
+    [(x0, y0, x1, y1), ...] (m).
+    """
     g = np.rint(
         (np.asarray(segs, dtype=float).reshape(-1, 2) + [0.0, lp.side]) / lp.res
     ).astype(int)
@@ -42,7 +46,9 @@ def near_cells(top, segs, lp):
 
 
 def axis(pts):
-    """Return (theta in [0, pi), d) of the least-squares line through the points (principal axis, n.p = d)."""
+    """Return (theta in [0, pi), d) of the least-squares line through the points
+    (principal axis, n.p = d).
+    """
     m = pts.mean(axis=0)
     e = np.linalg.eigh(np.cov((pts - m).T))[1][:, 1]  # 주성분 방향
     th = math.atan2(e[1], e[0]) % math.pi
@@ -50,7 +56,9 @@ def axis(pts):
 
 
 def in_width(pts, th):
-    """Return (points inside the measured line width, half width m): median offset +- 2 x median deviation."""
+    """Return (points inside the measured line width, half width m): median offset +- 2
+    x median deviation.
+    """
     off = pts @ [-math.sin(th), math.cos(th)]  # 수직 거리
     dev = np.abs(off - np.median(off))  # 선 가운데에서 떨어진 정도
     half = 2.0 * float(np.median(dev))  # 고른 띠: 편차 중앙값 = 폭 / 4
@@ -58,7 +66,9 @@ def in_width(pts, th):
 
 
 def fit(top, segs, lp):
-    """Return (theta, d, s0, s1, half width) fitted to the line cells around the member segments."""
+    """Return (theta, d, s0, s1, half width) fitted to the line cells around the member
+    segments.
+    """
     ends, half = np.asarray(segs, dtype=float).reshape(-1, 2), 0.0  # 선분 끝점들
     pts = near_cells(top, segs, lp)
     th, d = axis(pts if len(pts) > 2 else ends)  # 선분 둘레의 칸 전체
@@ -76,7 +86,9 @@ def fit(top, segs, lp):
 
 
 def fit_lines(top, lp):
-    """Return ground lines [(theta, d, s0, s1)] (direction theta in [0, pi), n.p = d, extent s0..s1)."""
+    """Return ground lines [(theta, d, s0, s1)] (direction theta in [0, pi), n.p = d,
+    extent s0..s1).
+    """
     segs = cv2.HoughLinesP(
         top,
         1,

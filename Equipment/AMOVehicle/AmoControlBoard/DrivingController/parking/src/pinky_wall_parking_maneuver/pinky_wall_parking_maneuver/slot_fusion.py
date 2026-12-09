@@ -1,4 +1,6 @@
-"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/slot_fusion.py - 카메라 칸 선 + 라이다 앞뒤 차 -> 평행 주차 칸 하나
+"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/slot_fusion.py
+
+카메라 칸 선 + 라이다 앞뒤 차 -> 평행 주차 칸 하나
 
 역할: 바닥 지도의 선 (line_map.lines, 지도 좌표) 과 라이다로 찾은 이웃 차 중심으로 빈 칸 사각형을 정한다. ROS 미사용.
 방법: docs/slot_fusion.md 참고.
@@ -25,12 +27,17 @@ from pinky_wall_parking_maneuver.lane_frame import (
 
 
 def fuse(lines, cars, robot, fp=None, diag=None, occ=None, mem=None, sure=None):
-    """Return FusedSlot candidates (best first) from map lines, neighbor car centers and robot pose (x, y, yaw).
+    """Return FusedSlot candidates (best first) from map lines, neighbor car centers and
+    robot pose (x, y, yaw).
 
-    If diag (dict) is given, it is filled with the reason for the result (see the module docstring).
-    occ: points (Nx2, map) where the lidar saw something; None = old rule (camera slot must agree with the car gap).
-    mem: DividerMemory (size_free only): also use dividers and curb width seen in earlier images.
-    sure: map lines seen within the camera's sure range; if given, dividers are taken from these only.
+    If diag (dict) is given, it is filled with the reason for the result (see the module
+    docstring).
+    occ: points (Nx2, map) where the lidar saw something; None = old rule (camera slot
+         must agree with the car gap).
+    mem: DividerMemory (size_free only): also use dividers and curb width seen in
+         earlier images.
+    sure: map lines seen within the camera's sure range; if given, dividers are taken
+          from these only.
     """
     fp = fp or FusionParams()
     fr = frame(lines, robot, fp)
@@ -49,17 +56,12 @@ def fuse(lines, cars, robot, fp=None, diag=None, occ=None, mem=None, sure=None):
     e, n, t0, lane = fr
     par, per = classify(lines, e, n, t0, fp)
     if sure is not None:
-        per = classify(sure, e, n, t0, fp)[
-            1
-        ]  # 앞뒤 경계 = 믿을 거리 안에서 본 나눔 선만
+        # 앞뒤 경계 = 믿을 거리 안에서 본 나눔 선만
+        per = classify(sure, e, n, t0, fp)[1]
+    rel = math.remainder(math.atan2(e[1], e[0]) - robot[2], 2 * math.pi)  # 선 - 로봇
     info = {
         'lane_len': round(lane[1] - lane[0], 3),  # 진단: 고른 차선 쪽 선
-        'lane_deg': round(
-            math.degrees(
-                math.remainder(math.atan2(e[1], e[0]) - robot[2], 2 * math.pi)
-            ),
-            1,
-        ),
+        'lane_deg': round(math.degrees(rel), 1),
         'lane_p': [
             tuple(round(float(v) * 1000) for v in e * s + n * t0) for s in lane
         ],  # 양 끝점 (mm)
@@ -81,9 +83,8 @@ def fuse(lines, cars, robot, fp=None, diag=None, occ=None, mem=None, sure=None):
             if curb
             else (fp.width, 'std')
         )
-    divs = sorted(
-        s for s, ta, tb in per if tb > 0.0 and ta < width
-    )  # 칸 띠에 걸친 나눔 선
+    # 칸 띠에 걸친 나눔 선
+    divs = sorted(s for s, ta, tb in per if tb > 0.0 and ta < width)
     if fp.size_free and mem is not None:  # + 지도에서 사라진 본 나눔 선
         divs = merge_close(divs + mem.divs(e), fp.div_merge)
     car_s = sorted(

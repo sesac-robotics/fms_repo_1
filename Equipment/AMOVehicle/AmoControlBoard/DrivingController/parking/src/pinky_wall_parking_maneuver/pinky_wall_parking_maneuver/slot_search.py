@@ -1,4 +1,6 @@
-"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/slot_search.py - 평행 칸 안 움직임 탐색 (출차 역순, 마무리 정렬)
+"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/slot_search.py
+
+평행 칸 안 움직임 탐색 (출차 역순, 마무리 정렬)
 
 역할: 앞뒤에 차가 선 평행 칸 안에서 차량식 움직임 조합을 찾는다. ROS 미사용. slot_parallel 에서 호출.
 방법: docs/slot_search.md 참고.
@@ -11,10 +13,9 @@ import math  # 삼각 함수
 # --- 외부 라이브러리 ---------------------------------------------------------------
 import numpy as np  # 자세·상자 배열
 
+# --- 이 패키지 ---------------------------------------------------------------------
 from pinky_wall_parking_maneuver.inslot_bfs import bfs, chain
 from pinky_wall_parking_maneuver.obstacles import sat_hit
-
-# --- 이 패키지 ---------------------------------------------------------------------
 from pinky_wall_parking_maneuver.stroke_batch import (
     batch_strokes,  # 여러 노드 움직임 한 번에
 )
@@ -36,15 +37,9 @@ class InSlot:
         boxes.append((0.0, curb, 1.0, 0.0, 2.0, 0.5))
         if sp.keep_lines:  # 칸 선 넘지 않기: 앞뒤 이웃 칸 (선 중심)
             lm = sp.line_margin  # 칸 선 여유 (칸 쪽으로 늘림)
+            hx = sp.length / 2 + lm / 2  # 이웃 칸 상자 반길이
             boxes += [
-                (
-                    sx - math.copysign(lm / 2, sx),
-                    0.0,
-                    1.0,
-                    0.0,
-                    sp.length / 2 + lm / 2,
-                    sp.width / 2,
-                )
+                (sx - math.copysign(lm / 2, sx), 0.0, 1.0, 0.0, hx, sp.width / 2)
                 for sx in (-sp.length, sp.length)
             ]
         # 장애물, 이 위면 빠져나옴 (차선 쪽 선)
@@ -68,18 +63,24 @@ class InSlot:
         return (p[0] + self.off * c, p[1] + self.off * s, c, s, self.hl, self.op.body_w)
 
     def hit(self, p):
-        """Return True if the pose breaks the angle limit or the body overlaps a neighbor or the curb."""
+        """Return True if the pose breaks the angle limit or the body overlaps a
+        neighbor or the curb.
+        """
         return abs(p[2]) > self.sp.max_yaw or any(
             sat_hit(self.body(p), b) for b in self.boxes
         )
 
     def deep(self, p):
-        """Return True if the body center at p is inside the slot band (below the lane line, within the length)."""
+        """Return True if the body center at p is inside the slot band (below the lane
+        line, within the length).
+        """
         r = self.body(p)  # 내 차체
         return r[1] < self.top and abs(r[0]) < self.sp.length / 2
 
     def hits(self, cx, cy, c, s, th):
-        """Return a bool array: the pose breaks the angle limit or the body overlaps a box (array SAT)."""
+        """Return a bool array: the pose breaks the angle limit or the body overlaps a
+        box (array SAT).
+        """
         near = (
             (self.hi[0] >= cx.min())
             & (self.lo[0] <= cx.max())
@@ -112,7 +113,9 @@ class InSlot:
         return (np.abs(th) > self.sp.max_yaw) | ~sep.all(axis=1)
 
     def strokes(self, p, d, ks):
-        """Return [(poses, first out index or None), ...]: one move per curvature in ks (gear d), every ds to a hit."""
+        """Return [(poses, first out index or None), ...]: one move per curvature in ks
+        (gear d), every ds to a hit.
+        """
         return [(pts.tolist(), fo) for pts, fo in batch_strokes(self, [(p, d, ks)])[0]]
 
     chain = staticmethod(chain)  # 노드 -> 움직임 목록 (inslot_bfs)
@@ -122,7 +125,9 @@ class InSlot:
         return bfs(self, start, done, timeout, max_nodes, extra, min_n, first)
 
     def park(self):
-        """Return park moves in world [(world poses, gear), ...] (reversed unpark), or None."""
+        """Return park moves in world [(world poses, gear), ...] (reversed unpark), or
+        None.
+        """
 
         def done(pts, fo, d, k, node):  # fo = 처음 빠져나온 점
             return (
@@ -157,7 +162,9 @@ class InSlot:
         )
 
     def align(self, world_pose):
-        """Return moves in world from world_pose to the parking tolerance, [] if already there, or None."""
+        """Return moves in world from world_pose to the parking tolerance, [] if already
+        there, or None.
+        """
         start = self.slot.to_slot(world_pose)  # 칸 좌표 자세
         if self.aligned(start):
             return []

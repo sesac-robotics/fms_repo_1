@@ -1,7 +1,9 @@
-"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/inslot_bfs.py - 칸 안 너비 우선 탐색
+"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/inslot_bfs.py
 
-역할: InSlot 칸 안에서 움직임 조합을 너비 우선으로 찾는다 (bfs). 큐 앞쪽 BATCH 노드 몫의 움직임을 한 번에 만들고 (stroke_batch), 찾은 노드에서
-      움직임 목록을 만든다 (chain). (slot_search.py 에서 나눔, 파일 200 줄 규칙)
+칸 안 너비 우선 탐색
+
+역할: InSlot 칸 안에서 움직임 조합을 너비 우선으로 찾는다 (bfs). 큐 앞쪽 BATCH 노드 몫의 움직임을 한 번에 만들고
+      (stroke_batch), 찾은 노드에서 움직임 목록을 만든다 (chain). (slot_search.py 에서 나눔, 파일 200 줄 규칙)
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
@@ -20,9 +22,11 @@ BATCH = 64  # 한 번에 움직임을 만드는 노드 수 (결과와 무관)
 
 
 def bfs(ins, start, done, timeout, max_nodes, extra=None, min_n=1, first=None):
-    """Breadth-first search in InSlot ins from start until done(pts, fo, d, k, node) gives an end index; moves or None.
+    """Breadth-first search in InSlot ins from start until done(pts, fo, d, k, node)
+    gives an end index; moves or None.
 
-    Stops after max_nodes expanded nodes (same result on any PC) or the safety timeout (s).
+    Stops after max_nodes expanded nodes (same result on any PC) or the safety timeout
+    (s).
     first: curvatures allowed for the first move only (None = all).
     """
     k = 1.0 / ins.sp.radius
@@ -93,7 +97,9 @@ def bfs(ins, start, done, timeout, max_nodes, extra=None, min_n=1, first=None):
 
 
 def chain(last):
-    """Return moves from the root to last (each node = (poses, gear, parent node, ...))."""
+    """Return moves from the root to last (each node = (poses, gear, parent node,
+    ...)).
+    """
     moves = []  # 결과 (거꾸로)
     while last is not None:
         pts, d, node = last

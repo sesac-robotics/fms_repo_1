@@ -1,7 +1,8 @@
 """src/pinky_wall_parking_maneuver/test/test_slot_fusion.py - slot_fusion 단위 시험
 
 역할: 장면 (230 x 120 칸 3 개, 가운데 빈 칸, 앞뒤 칸에 차) 의 선과 차 중심을 돌리고 옮겨 넣어 빈 칸을 찾는지 확인.
-방법: line_map.lines 와 같은 (theta, d, s0, s1) 선을 직접 만든다 (장면 좌표 -> 지도: 20 deg 회전 + (0.3, -0.1) 이동).
+방법: line_map.lines 와 같은 (theta, d, s0, s1) 선을 직접 만든다 (장면 좌표 -> 지도: 20 deg 회전 + (0.3,
+      -0.1) 이동).
       - 나눔 선 두 개: 빈 칸 중심 1 mm, 방향 0.1 deg, 앞뒤 출처 cam
       - 먼 쪽 나눔 선만: near = std (표준 길이), far = cam
       - 나눔 선 없음, 연석 선 없음: near / far = lidar, curb = std
@@ -17,7 +18,8 @@
         가까이서 본 나눔 선 + 표준 길이로 칸 중심 1 mm 안. sure 에 나눔 선이 없으면 카메라 앞뒤 경계인 후보 없음
       - pick_along: 세 칸이 모두 비면 차선 방향 순서로 1·2·3 번째 = 앞·가운데·뒤 칸, 4 번째는 없음.
         앞 칸에 물체가 있으면 1 번째 = 가운데 칸
-실행: cd ~/pinky_wall_parking && python3 -m pytest -q src/pinky_wall_parking_maneuver/test/test_slot_fusion.py
+실행: cd ~/pinky_wall_parking && python3 -m pytest -q
+        src/pinky_wall_parking_maneuver/test/test_slot_fusion.py
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------

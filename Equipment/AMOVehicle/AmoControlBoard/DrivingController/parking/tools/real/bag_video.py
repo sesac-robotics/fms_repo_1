@@ -9,11 +9,11 @@
       오른쪽 위 = 카메라 영상, 오른쪽 아래 = 시각, 탐색·주차 상태 (한글 이름 + 하는 일, 바뀐 뒤 지난 초),
       계획 경로 지금 구간 (몇 번째 / 전체, 전진·후진), 속도 명령. 경로는 전진 초록·후진 분홍, 지금 구간 굵게,
       한글은 PIL + 한글 글꼴 (fc-match), 없으면 영어 상태 이름
-방법: bag 읽기 = bag_decode (MCAP·CDR 을 직접 풂, bag_read), 그리기 도구 = bag_draw.
-      라이다 점 = 스캔 시각의 odom 자세 (보간) x /tf_static 의 base_footprint -> 라이다 프레임.
-      영상 시간 = bag 시간 그대로 (fps 장/초, --speed 로 빨리 감기). 끝에 ffmpeg 가 있으면 h264 로 다시 압축 (작고 어디서나 재생)
-실행: python3 tools/real/bag_video.py ~/bags/20261207_1445_AC_B_r_1            (-> 같은 폴더 이름 + _video.mp4)
-      python3 tools/real/bag_video.py <bag 폴더> -o 출력.mp4 --fps 10 --speed 2 [--full | --start 0 --end 0]
+방법: docs/bag_video.md 참고.
+실행: python3 tools/real/bag_video.py ~/bags/20261207_1445_AC_B_r_1            (-> 같은 폴더
+        이름 + _video.mp4)
+      python3 tools/real/bag_video.py <bag 폴더> -o 출력.mp4 --fps 10 --speed 2 [--full |
+          --start 0 --end 0]
       기본은 움직이기 시작 1 초 전부터 주차가 끝난 (DONE / FAIL) 3 초 뒤까지만
 """
 
@@ -171,8 +171,10 @@ def main():
     print(f'[bag_video] 읽는 중: {bag}', flush=True)
     ev, tf_static = load(bag)
     print(
-        f'[bag_video] odom {len(ev["odom"])}, 스캔 {len(ev["scan"])}, 영상 {len(ev["img"])}, 상태 '
-        f'{len(ev["search"])}+{len(ev["park"])}, 경로 {len(ev["path"])}, 칸 {len(ev["goal"])}',
+        f'[bag_video] odom {len(ev["odom"])}, 스캔 {len(ev["scan"])}, 영상 '
+        f'{len(ev["img"])}, 상태 '
+        f'{len(ev["search"])}+{len(ev["park"])}, 경로 {len(ev["path"])}, 칸 '
+        f'{len(ev["goal"])}',
         flush=True,
     )
     tmp = out + '.mp4v.mp4'

@@ -1,12 +1,14 @@
-"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/occupancy.py - 라이다로 본 것 누적: 이웃 핑키 원통 + 물체가 있는 곳
+"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/occupancy.py
+
+라이다로 본 것 누적: 이웃 핑키 원통 + 물체가 있는 곳
 
 역할: 스캔마다 받은 점 (고정 좌표, 예 odom) 에서 (1) 홀로 선 원통 (핑키 라이다) 중심을 PuckTrack 에 쌓고,
       (2) 모양과 관계없이 모든 점을 격자 (cell) 에 쌓아 "물체가 있는 곳" 을 기억한다. ROS 미사용.
 방법: 점유 격자 (occupancy grid) 의 단순형. 스캔 한 장에서 같은 격자는 한 번만 세고, min_hits 장 이상에서 맞은 격자만
       물체로 인정 (잡음 한두 점 제외). 라이다에서 max_range 밖의 점은 쓰지 않음 (먼 벽은 칸 판단에 필요 없음).
       빈 곳을 지나간 광선으로 격자를 지우지는 않음 (탐색 주행은 몇 초, 물체는 서 있다고 봄).
-      원통 = 원 맞춤 (fit_puck) 통과 + 라이다 max_range 안 + 홀로 섬 (스캔 순서로 앞뒤 묶음의 가장 가까운 점이 alone 보다 멂).
-      점 2 개짜리 조각은 원 맞춤을 늘 통과하므로, 상자·벽의 조각 (바로 옆에 같은 물체의 점이 이어짐) 을 이 조건으로 뺌.
+      원통 = 원 맞춤 (fit_puck) 통과 + 라이다 max_range 안 + 홀로 섬 (스캔 순서로 앞뒤 묶음의 가장 가까운 점이 alone 보다
+      멂). 점 2 개짜리 조각은 원 맞춤을 늘 통과하므로, 상자·벽의 조각 (바로 옆에 같은 물체의 점이 이어짐) 을 이 조건으로 뺌.
       핑키는 차체가 스캔 면보다 낮아 원통 주변에 다른 점이 없음
       occluders = 물체 격자 중 로봇 앞쪽 것을 로봇 기준 상자 (격자 크기, 높이 tall) 로: 카메라 선 지도에서 물체와 그 뒤
       (가려진 바닥) 를 빼는 데 씀 (line_slot.occluder_mask). 물체 높이는 모르므로 화면 위 끝까지 가리는 값
@@ -49,7 +51,9 @@ class LidarView:
             self.count[key] = self.count.get(key, 0) + 1
 
     def lone_pucks(self, pts, sensor):
-        """Return centers of clusters that fit a puck, are within max_range and stand alone in scan order."""
+        """Return centers of clusters that fit a puck, are within max_range and stand
+        alone in scan order.
+        """
         groups, centers = cluster(pts, self.op.gap), []
         for i, g in enumerate(groups):
             fit = fit_puck(g, sensor, self.op)
@@ -78,7 +82,9 @@ class LidarView:
         )
 
     def occluders(self, pose, tall=1.0):
-        """Return boxes (x, y, yaw, hl, hw, height) in the robot frame at pose for occupied cells ahead of the robot."""
+        """Return boxes (x, y, yaw, hl, hw, height) in the robot frame at pose for
+        occupied cells ahead of the robot.
+        """
         occ = self.occupied() - pose[:2]
         (c, s) = (np.cos(pose[2]), np.sin(pose[2]))
         half = self.cell / 2

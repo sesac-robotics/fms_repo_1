@@ -1,4 +1,6 @@
-"""src/pinky_wall_parking_maneuver/test/test_lane_ref.py - 처음 고른 차선 쪽 선 기준 (LaneRef) 과 줄 끝 연속 장 (Streak) 시험
+"""src/pinky_wall_parking_maneuver/test/test_lane_ref.py
+
+처음 고른 차선 쪽 선 기준 (LaneRef) 과 줄 끝 연속 장 (Streak) 시험
 
 역할: 12-07 실물 AB_C_f_1 실패 (이웃 핑키 옆 바닥 반사 조각이 차선보다 로봇에 가까워 차선으로 뽑히고, 그 한 장으로 줄 끝
       판정) 를 지도 선 목록으로 만들어 확인.
@@ -7,7 +9,8 @@
         진짜 차선, 칸 쪽 연석 선, 나눔 선 (수직) 은 그대로. 차선이 조금씩 옮겨 보이면 (odom 쏠림) 기준이 따라감
       - 기준 띠 안에서는 가장 긴 선을 차선으로 (12-09 이웃 블럭 밑면 조각이 띠 안에서 더 가까워 차선이 짧게 끝남)
       - Streak: 줄 끝 문장이 n 장 연속일 때만 넘김, 중간에 끊기면 처음부터
-실행: cd ~/pinky_wall_parking/src/pinky_wall_parking_maneuver && python3 -m pytest -q test/test_lane_ref.py
+실행: cd ~/pinky_wall_parking/src/pinky_wall_parking_maneuver && python3 -m pytest -q
+        test/test_lane_ref.py
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
@@ -51,7 +54,9 @@ def test_first_images_keep_lines_and_set_ref_when_stable():
 
 
 def test_wobbly_first_images_set_no_ref():
-    """A first lane estimate turning 3 deg per image (like 2.5 -> 8.4 deg on 12-07) must not fix the reference."""
+    """A first lane estimate turning 3 deg per image (like 2.5 -> 8.4 deg on 12-07) must
+    not fix the reference.
+    """
     ref = LaneRef(FP)
     for k in range(6):
         wob = seg(
@@ -122,7 +127,9 @@ def test_wobbly_image_turns_ref_slowly():
 
 
 def test_collision_sequence_stays_on_lane():
-    """12-07 A·C -> B: lane seen, then wobbly tilted lane images, then no lane for a while, then only the curb line."""
+    """12-07 A·C -> B: lane seen, then wobbly tilted lane images, then no lane for a
+    while, then only the curb line.
+    """
     ref, robot = ready(), list(ROBOT)
     wob = seg((0.34, -0.100), (0.84, -0.100 + 0.5 * math.tan(math.radians(8.4))))
     seq = [[wob, CURB]] * 10 + [[CURB]] * 20 + [[CURB, DIVIDER]] * 10
@@ -145,7 +152,9 @@ def test_in_band_line_preferred_over_nearer_curb_piece():
 
 
 def test_object_edge_in_band_does_not_cut_lane():
-    """12-09 AC_B_r_near_1: a parked block's bottom edge 10 mm on the robot side of the lane (in the band, 0.21 m)."""
+    """12-09 AC_B_r_near_1: a parked block's bottom edge 10 mm on the robot side of the
+    lane (in the band, 0.21 m).
+    """
     edge = (0.0, -0.090, 0.45, 0.66)  # 이웃 블럭 밑면 조각
     assert (
         abs(frame([LANE, edge, CURB], ROBOT, FP)[3][1] - 0.66) < 1e-6

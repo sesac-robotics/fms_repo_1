@@ -1,12 +1,14 @@
-"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/search_record.py - 탐색 판단 근거 기록 (학습 데이터용)
+"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/search_record.py
+
+탐색 판단 근거 기록 (학습 데이터용)
 
 역할: slot_search_node 가 영상 한 장을 처리할 때마다 (그리고 상태가 바뀔 때) 그 순간의 판단 근거를 기계가 읽을 수 있는
       dict 로 만든다. 노드는 이것을 JSON 문자열로 slot_search/debug 에 발행하고, bag 에 같이 녹화한다.
       - 쓰임: 학습 1단계 (PPO 상위 판단) 의 관측·행동 예시, 룰베이스 따라하기, 탐색 실패 재분석
       - 로그 글 (skip / candidate / lane keep) 과 같은 내용. 주행 동작은 바꾸지 않음
 내용 (좌표는 모두 출발 기준 m, 각도 rad. 출발 = 원점, 진행 = +x):
-  t (영상 처리 시각 s), img (영상 header 시각 s), event (image / CRUISE / STOP / DONE / FAIL), phase,
-  pose (x, y, yaw), cmd (v, w: 마지막 속도 명령), lines (지도 선 (theta, d, s0, s1)),
+  t (영상 처리 시각 s), img (영상 header 시각 s), event (image / CRUISE / STOP / DONE / FAIL),
+  phase, pose (x, y, yaw), cmd (v, w: 마지막 속도 명령), lines (지도 선 (theta, d, s0, s1)),
   lane (차선 쪽 선 양 끝 [[x, y], [x, y]] 또는 None), cars (라이다 이웃 차 중심), occ (라이다 물체 칸 수),
   cands (같은 쪽 후보: cx, cy, yaw, length, width, side, src), wrong_side (반대쪽 후보 수),
   best (확정에 쓰는 후보 번호 (cands 안) 또는 None), hits (연속 후보 수), spread (평균에서 가장 먼 후보 m),
@@ -77,7 +79,9 @@ def record(
     end=None,
     goal=None,
 ):
-    """Build one JSON-ready search record; best is the chosen FusedSlot (or None), found by identity in cands."""
+    """Build one JSON-ready search record; best is the chosen FusedSlot (or None), found
+    by identity in cands.
+    """
     cands = list(cands)
     idx = next((i for i, c in enumerate(cands) if c is best), None)
     return {

@@ -19,5 +19,7 @@ from ament_pep257.main import main
 @pytest.mark.linter
 @pytest.mark.pep257
 def test_pep257():
-    rc = main(argv=['.', 'test', '--add-ignore', 'D213', 'D400', 'D415', 'D403'])
+    rc = main(
+        argv=['.', 'test', '--add-ignore', 'D205', 'D213', 'D400', 'D415', 'D403']
+    )
     assert rc == 0, 'Found code style errors / warnings'

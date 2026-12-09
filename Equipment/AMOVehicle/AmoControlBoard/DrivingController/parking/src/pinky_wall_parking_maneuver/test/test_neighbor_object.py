@@ -1,4 +1,6 @@
-"""src/pinky_wall_parking_maneuver/test/test_neighbor_object.py - 칸 둘레 물체를 종류와 관계없이 같은 규칙으로 보는지 시험
+"""src/pinky_wall_parking_maneuver/test/test_neighbor_object.py
+
+칸 둘레 물체를 종류와 관계없이 같은 규칙으로 보는지 시험
 
 역할: neighbor_boxes (규칙 하나: 찬 칸 = 사각형 전체, 그 밖의 격자 = 잰 그대로) 가 물체 종류를 가리지 않는지 확인한다.
 방법: 230 x 130 칸 (실물 판), 라이다는 차선 쪽에서 보므로 물체의 차선 쪽 면만 격자로 줌 (10 mm)
@@ -9,7 +11,8 @@
       - 12-08 실물 입력 (종이 블럭 A·B, 칸 C 주차: 블럭 일부를 핑키로 보아 계획 실패) 으로 경로가 나옴
       - 앞뒤 칸이 찬 상태로 칸 안 경로를 짜면 경로의 차체가 찬 칸 사각형과 겹치지 않음 (전진·후진 진입)
       - 차로를 가로지른 벽 (12-09 실물 판 끝 벽) 이 있어도 칸에서 빠져나온 높이는 칸 폭에서만 나오고 경로가 나옴
-실행: cd ~/pinky_wall_parking/src/pinky_wall_parking_maneuver && python3 -m pytest -q test/test_neighbor_object.py
+실행: cd ~/pinky_wall_parking/src/pinky_wall_parking_maneuver && python3 -m pytest -q
+        test/test_neighbor_object.py
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
@@ -43,9 +46,11 @@ SLOT = Slot(0.775, -0.202, math.radians(3.0), 1)  # 조금 기운 칸
 
 
 def block(cx, half=0.05, lane_y=0.05):
-    """Return world cells (10 mm) the lidar sees of a square block centered at slot-frame x cx (lane face + inner end).
+    """Return world cells (10 mm) the lidar sees of a square block centered at
+    slot-frame x cx (lane face + inner end).
 
-    The inner end is the face toward our slot (the one the lidar sees at an angle from the lane).
+    The inner end is the face toward our slot (the one the lidar sees at an angle from
+    the lane).
     """
     xs = [
         cx - half + 0.005 + 0.01 * k for k in range(int(2 * half / 0.01))
@@ -56,7 +61,9 @@ def block(cx, half=0.05, lane_y=0.05):
 
 
 def ring(cx, r):
-    """Return world cells of the lane-side half of a round object (radius r) centered at slot-frame x cx."""
+    """Return world cells of the lane-side half of a round object (radius r) centered at
+    slot-frame x cx.
+    """
     pts = {
         (
             round((cx + r * math.cos(math.radians(a))) / 0.01) * 0.01,
@@ -121,7 +128,9 @@ def test_parts_outside_the_slot_stay_as_measured():
 
 
 def test_real_paper_block_input_gets_a_path():
-    """12-08 check3_AB_C_block_2 (blocks in A and B, slot C): part of block B was taken for a Pinky, planning failed."""
+    """12-08 check3_AB_C_block_2 (blocks in A and B, slot C): part of block B was taken
+    for a Pinky, planning failed.
+    """
     slot = Slot(4.9991, -1.5009, -0.0402, 1)
     sp = SlotParams(
         length=0.23,
@@ -161,7 +170,9 @@ def test_path_keeps_off_the_occupied_slots():
 
 
 def test_wall_across_the_lane_keeps_the_exit_height():
-    """12-09 AC_B_f_cam_1 (wall across the lane 0.40 m ahead): wall cells raised the exit height, planning failed."""
+    """12-09 AC_B_f_cam_1 (wall across the lane 0.40 m ahead): wall cells raised the
+    exit height, planning failed.
+    """
     wall = [
         SLOT.to_world((0.40 + dx, 0.07 + 0.01 * k, 0.0))[:2]
         for dx in (0.0, 0.01)

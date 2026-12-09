@@ -1,6 +1,9 @@
-"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/pucks.py - 라이다 퍼크 찾기 (점 묶기, 원 맞춤, 중심 누적)
+"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/pucks.py
 
-역할: 라이다 점을 간격으로 묶고, 묶음에 퍼크 (반지름 고정 원) 를 맞춰 중심을 찾고, 여러 스캔의 중심을 중앙값으로 누적한다. (obstacles.py 에서 나눔, 파일 200 줄 규칙)
+라이다 퍼크 찾기 (점 묶기, 원 맞춤, 중심 누적)
+
+역할: 라이다 점을 간격으로 묶고, 묶음에 퍼크 (반지름 고정 원) 를 맞춰 중심을 찾고, 여러 스캔의 중심을 중앙값으로 누적한다. (obstacles.py
+      에서 나눔, 파일 200 줄 규칙)
 """
 
 # --- 외부 라이브러리 ---------------------------------------------------------------

@@ -1,17 +1,23 @@
-"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/car_path.py - 차량식 경로 계획·추종
+"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/car_path.py
 
-역할: 일반 차량처럼 (제자리 회전 없이, 최소 회전 반경 R, 전진·후진 전환 허용) 시작 자세에서 목표 자세까지 가는 경로를 만들고 따라간다. ROS 미사용.
-방법: 계획 = Reeds-Shepp 최단 경로 (rsplan). 반경은 R x plan_margin (추종 여유), 목표 직전에 runway 만큼 들어가는 방향으로 직진.
-      같은 방향 (전진 / 후진) 구간끼리 묶어 기어로 나눈다.
-      추종 = 기어마다 pure pursuit. 앞보기 점까지 원호 곡률 k = 2 y / (x^2 + y^2) 를 |k| <= 1 / R 로 자르고 w = v k.
-      그래서 늘 |w| <= |v| / R (차량 조건) 이고 v = 0 이면 w = 0. 기어 끝 접선 방향 남은 거리 <= goal_tol 이면 그 기어를 끝낸다.
-      방향 추종 (yaw_len > 0, 짧은 경로용): 앞보기 거리보다 짧은 경로에서는 앞보기 점이 늘 경로 끝 너머 직선 위라
+차량식 경로 계획·추종
+
+역할: 일반 차량처럼 (제자리 회전 없이, 최소 회전 반경 R, 전진·후진 전환 허용) 시작 자세에서 목표 자세까지 가는 경로를 만들고 따라간다. ROS
+      미사용.
+방법: 계획 = Reeds-Shepp 최단 경로 (rsplan). 반경은 R x plan_margin (추종 여유), 목표 직전에 runway 만큼 들어가는
+      방향으로 직진. 같은 방향 (전진 / 후진) 구간끼리 묶어 기어로 나눈다.
+      추종 = 기어마다 pure pursuit. 앞보기 점까지 원호 곡률 k = 2 y / (x^2 + y^2) 를 |k| <= 1 / R 로 자르고 w
+      = v k.
+      그래서 늘 |w| <= |v| / R (차량 조건) 이고 v = 0 이면 w = 0. 기어 끝 접선 방향 남은 거리 <= goal_tol 이면 그
+      기어를 끝낸다. 방향 추종 (yaw_len > 0, 짧은 경로용): 앞보기 거리보다 짧은 경로에서는 앞보기 점이 늘 경로 끝 너머 직선 위라
       pure pursuit 가 거의 회전을 명령하지 않음 (실물 자세 맞춤: 계획 -1.9 deg 에 명령 -0.35 deg, 방향을 못 고침).
       그래서 가장 가까운 경로 점의 곡률을 그대로 쓰고 (앞먹임) 방향 오차 / yaw_len 을 더함. 목표 방향 = 경로 방향에서
       옆 오차를 줄이는 쪽으로 atan (옆 오차 / lat_len) 만큼 돌린 방향. 곡률 한도 (차량 조건) 는 같음.
-      PathFollower(short=...): 앞보기 거리보다 짧은 기어만 short 파라미터 (방향 추종, 작은 goal_tol) 로 따라감. 긴 경로 끝에
-      붙은 수 mm 기어 (12-04 시뮬 후진 진입: 4 mm 에 1.27 deg) 는 goal_tol 3 mm 와 pure pursuit 때문에 거의 안 움직였음.
-실행: 라이브러리 (hybrid_astar, slot_parallel_node, 단위 시험에서 호출). rsplan 은 pip 패키지 (pip install rsplan).
+      PathFollower(short=...): 앞보기 거리보다 짧은 기어만 short 파라미터 (방향 추종, 작은 goal_tol) 로 따라감. 긴
+      경로 끝에 붙은 수 mm 기어 (12-04 시뮬 후진 진입: 4 mm 에 1.27 deg) 는 goal_tol 3 mm 와 pure pursuit
+      때문에 거의 안 움직였음.
+실행: 라이브러리 (hybrid_astar, slot_parallel_node, 단위 시험에서 호출). rsplan 은 pip 패키지 (pip install
+      rsplan).
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
@@ -144,7 +150,9 @@ class GearTracker:
         return v, v * k, False
 
     def heading(self, pose, rest):
-        """Return (v, w, False): follow the path heading with its curvature fed forward (short paths)."""
+        """Return (v, w, False): follow the path heading with its curvature fed forward
+        (short paths).
+        """
         x, y, yaw = pose
         j = int(
             np.searchsorted(self.s, self.s[self.i] + 1e-6, side='right')

@@ -1,5 +1,7 @@
 """
-src/pinky_wall_parking_perception/pinky_wall_parking_perception/line_extraction.py - 2D 라이다 점에서 직선 조각 추출
+src/pinky_wall_parking_perception/pinky_wall_parking_perception/line_extraction.py
+
+2D 라이다 점에서 직선 조각 추출
 
 - ROS 없이 numpy 만 사용 (노드와 분리해 따로 시험 가능)
 - 방법 (2D 라이다 직선 추출의 표준 구성, laser_line_extraction 패키지와 같은 순서)
@@ -14,8 +16,8 @@ src/pinky_wall_parking_perception/pinky_wall_parking_perception/line_extraction.
     6 cm 미만 버림 (값이 들쭉날쭉), 6~10 cm 보정 (약 9 -> 3 mm), 10 cm 이상 그대로
 
 사용:
-  points = scan_to_points(ranges, angle_min, angle_increment, range_min, range_max, near=REAL_NEAR)
-  segments = extract_lines(points, LineParams())
+  points = scan_to_points(ranges, angle_min, angle_increment, range_min, range_max,
+  near=REAL_NEAR) segments = extract_lines(points, LineParams())
 """
 
 # ==================== 표준 라이브러리 ======================

@@ -1,4 +1,6 @@
-"""src/pinky_wall_parking_maneuver/test/test_lane_approach.py - 선 보기 전 칸 쪽으로 다가가기 (LaneKeep set_row 등) 시험
+"""src/pinky_wall_parking_maneuver/test/test_lane_approach.py
+
+선 보기 전 칸 쪽으로 다가가기 (LaneKeep set_row 등) 시험
 
 역할: 12-07 실물 실패 (B·C 이웃 -> A, 출발이 선에서 멀고 앞이 바깥으로 벌어짐 -> 출발 방향 유지로 멀어지며 칸 A 를 못 봄)
       를 막는 동작 확인. 로봇 = 단륜차 (dt 0.05 s, 오차 없음), 0.03 m/s, 출발 기준 좌표 (칸 = 오른쪽, side 1).
@@ -8,7 +10,8 @@
         (다가가는 각은 선 기준 주행과 같은 lane_deg 절반 7.5 deg 한도 -> 옆 161 mm 는 약 1.3 m 걸림)
         (줄이 출발 방향과 -9.5 deg 기운 실물 장면 포함)
       - 이웃이 하나뿐 / 반대쪽 / 너무 멀면 줄 없음. 차선을 보면 차선이 이웃 줄보다 먼저
-실행: cd ~/pinky_wall_parking/src/pinky_wall_parking_maneuver && python3 -m pytest -q test/test_lane_approach.py
+실행: cd ~/pinky_wall_parking/src/pinky_wall_parking_maneuver && python3 -m pytest -q
+        test/test_lane_approach.py
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------

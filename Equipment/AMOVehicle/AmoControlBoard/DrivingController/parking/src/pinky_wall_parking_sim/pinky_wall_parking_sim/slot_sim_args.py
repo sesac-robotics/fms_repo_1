@@ -1,7 +1,9 @@
-"""src/pinky_wall_parking_sim/pinky_wall_parking_sim/slot_sim_args.py - slot_sim.launch.py 인자 표
+"""src/pinky_wall_parking_sim/pinky_wall_parking_sim/slot_sim_args.py
 
-역할: slot_sim.launch.py 의 인자 (이름, 기본값, 설명). 기본값 None = launch 가 채움 (physics_config = 실물 카메라 설정 파일).
-      (slot_sim.launch.py 에서 나눔, 파일 200 줄 규칙)
+slot_sim.launch.py 인자 표
+
+역할: slot_sim.launch.py 의 인자 (이름, 기본값, 설명). 기본값 None = launch 가 채움 (physics_config = 실물
+      카메라 설정 파일). (slot_sim.launch.py 에서 나눔, 파일 200 줄 규칙)
 """
 
 ARGS = (

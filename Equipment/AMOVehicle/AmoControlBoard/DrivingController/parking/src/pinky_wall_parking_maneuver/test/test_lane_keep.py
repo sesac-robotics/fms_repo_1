@@ -1,16 +1,19 @@
 """src/pinky_wall_parking_maneuver/test/test_lane_keep.py - lane_keep (선 기준 주행) 단위 시험
 
 역할: 탐색 주행이 차선 쪽 선과 나란히, 목표 옆 거리 (차체 반폭 + 회전 때 모서리 + 여유 = 약 79 mm) 로 모이는지 확인한다.
-방법: 장면 (차선 쪽 선 y -0.140, x 0.255 ~ 0.945) 을 지도 좌표로 돌리고 옮겨 (20 deg + (0.3, -0.1)) 선을 (theta, d, s0, s1) 로
-      직접 만든다. 로봇 = 단륜차 (dt 0.05 s, 오차 없음), 속도 0.03 m/s, 영상 = 4 주기마다 선 갱신 (0.2 s)
+방법: 장면 (차선 쪽 선 y -0.140, x 0.255 ~ 0.945) 을 지도 좌표로 돌리고 옮겨 (20 deg + (0.3, -0.1)) 선을
+      (theta, d, s0, s1) 로 직접 만든다. 로봇 = 단륜차 (dt 0.05 s, 오차 없음), 속도 0.03 m/s, 영상 = 4 주기마다
+      선 갱신 (0.2 s)
       - 선을 보기 전: 출발 방향 유지 (기존 탐색과 같은 w = -k_yaw x 방향)
-      - 선 중심에서 70-160 mm, 선 쪽 / 반대쪽 10 deg 로 출발: 0.9 m (탐색 거리 시험값) 안에 옆 거리 목표 +- 2 mm, 방향 0.5 deg 안.
-        도는 동안 선과의 각도는 lane_deg 절반 (7.5 deg) 안, 차체가 선 중심을 넘지 않음
-      - 50 mm/s + 실물 지연 (drive_lag: 지연 0.03 s, 1 차 지연 0.07 s) 이어도 선과의 각도가 lane_deg 절반 근처 (한도가 lane_deg
-        이던 때는 14.8 deg 로 여유가 없어, 선 각도·자세 오차가 더해지면 frame 이 선을 못 고름, 12-04 시뮬 BC_A_r)
+      - 선 중심에서 70-160 mm, 선 쪽 / 반대쪽 10 deg 로 출발: 0.9 m (탐색 거리 시험값) 안에 옆 거리 목표 +- 2 mm,
+        방향 0.5 deg 안. 도는 동안 선과의 각도는 lane_deg 절반 (7.5 deg) 안, 차체가 선 중심을 넘지 않음
+      - 50 mm/s + 실물 지연 (drive_lag: 지연 0.03 s, 1 차 지연 0.07 s) 이어도 선과의 각도가 lane_deg 절반 근처
+        (한도가 lane_deg 이던 때는 14.8 deg 로 여유가 없어, 선 각도·자세 오차가 더해지면 frame 이 선을 못 고름, 12-04
+        시뮬 BC_A_r)
       - 칸이 왼쪽에 있어도 (선이 로봇 왼쪽) 같은 옆 거리로 모임
       - 차량 조건: 늘 |w| <= v / R
-실행: cd ~/pinky_wall_parking && python3 -m pytest -q src/pinky_wall_parking_maneuver/test/test_lane_keep.py
+실행: cd ~/pinky_wall_parking && python3 -m pytest -q
+        src/pinky_wall_parking_maneuver/test/test_lane_keep.py
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
@@ -50,7 +53,9 @@ def seg(a, b):
 
 
 def drive(y0, yaw0_deg, lane_y=LANE_Y, dist=0.9, v=V, delay=0.0, tau=0.0):
-    """Drive from scene (0.255, y0, yaw0); return (keep, scene poses, w list). delay / tau = drive lag (s)."""
+    """Drive from scene (0.255, y0, yaw0); return (keep, scene poses, w list). delay /
+    tau = drive lag (s).
+    """
     keep = LaneKeep(v, K_YAW)
     poses = []
     ws = []

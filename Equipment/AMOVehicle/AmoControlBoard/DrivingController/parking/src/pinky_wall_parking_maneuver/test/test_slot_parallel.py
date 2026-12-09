@@ -7,7 +7,8 @@
       칸 방향 각도 <= 45 deg, 진입 기어, 145 mm 칸 (이웃이 라인에 붙음) = None, 칸 회전 / 오른쪽 칸에도 같은 결과,
       PathFollower 로 단륜차 모델 (dt 0.05 s) 을 닫힌 고리로 돌려 끝 오차 / 접촉 없음.
       keep_lines: 이웃 칸 침범 깊이 계산, 230 칸 전진 진입이 칸 선을 넘지 않음 (기본 S 자 진입은 넘음).
-실행: cd ~/pinky_wall_parking && python3 -m pytest -q src/pinky_wall_parking_maneuver/test/test_slot_parallel.py
+실행: cd ~/pinky_wall_parking && python3 -m pytest -q
+        src/pinky_wall_parking_maneuver/test/test_slot_parallel.py
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------

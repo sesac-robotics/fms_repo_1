@@ -1,4 +1,6 @@
-"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/divider_memory.py - 탐색 중 본 나눔 선과 연석 폭 기억
+"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/divider_memory.py
+
+탐색 중 본 나눔 선과 연석 폭 기억
 
 역할: size_free (표준 칸 크기 없이) 칸 찾기에서, 지도에서 사라진 나눔 선과 잰 연석 폭을 기억해 slot_fusion.fuse 에 준다.
       merge_close 는 가까운 값을 평균으로 묶음 (fuse 도 씀). ROS 미사용.
@@ -34,13 +36,17 @@ def merge_close(vals, tol):
 
 
 class DividerMemory:
-    """Remember divider lines (where they cross the lane-side line) and curb widths seen during one search."""
+    """Remember divider lines (where they cross the lane-side line) and curb widths seen
+    during one search.
+    """
 
     def __init__(self, fp):
         self.fp, self.pts, self.widths = fp, [], []  # [x, y, 본 수], 잰 폭
 
     def update(self, lines, robot):
-        """Add the dividers and curb width of the current map lines (size_free rules)."""
+        """Add the dividers and curb width of the current map lines (size_free
+        rules).
+        """
         fr = frame(lines, robot, self.fp)
         if fr is None:
             return
@@ -68,7 +74,9 @@ class DividerMemory:
                 self.pts.append([float(p[0]), float(p[1]), 1])
 
     def divs(self, e):
-        """Return the lane-direction positions (s along e) of dividers seen at least div_hits times."""
+        """Return the lane-direction positions (s along e) of dividers seen at least
+        div_hits times.
+        """
         return [
             float(np.array(q[:2]) @ e) for q in self.pts if q[2] >= self.fp.div_hits
         ]

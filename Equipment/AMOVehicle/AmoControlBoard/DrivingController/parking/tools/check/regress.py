@@ -3,15 +3,17 @@
 
 역할: 패치를 넣기 전과 뒤에 같은 명령을 돌려, 전에 되던 것이 그대로 되는지 한 번에 확인한다 (실패할 때마다 한 곳만 고쳐
       다른 곳이 깨지는 일을 막음). 코드를 바꾸지 않음 (읽고 계산만).
-      1. bag (bag_case.py): 실물 bag 마다 탐색 재생 결과 (DONE / NONE / FAIL, 칸 위치) + 주차 경로 계획 (ok / failed),
-         그때 실제 결과와 나란히
-      2. 가상 주행 (synth_search.py): 빈 칸 A / B / C x (오차 없음, 카메라 보정 오차, odom 눈금, 출발 자세) 51 회의
-         확정 여부와 칸 위치 오차 (x = 앞뒤, y = 옆, mm)
+      1. bag (bag_case.py): 실물 bag 마다 탐색 재생 결과 (DONE / NONE / FAIL, 칸 위치) + 주차 경로 계획 (ok
+         / failed), 그때 실제 결과와 나란히
+      2. 가상 주행 (synth_search.py): 빈 칸 A / B / C x (오차 없음, 카메라 보정 오차, odom 눈금, 출발 자세) 51
+         회의 확정 여부와 칸 위치 오차 (x = 앞뒤, y = 옆, mm)
       결과는 한 줄씩 바로 화면에 나오고 (끝난 순서), 표는 --out (기본 ~/bags/regress_<시각>.csv) 에 저장.
       --base 전에 저장한 표: 판정이 바뀌었거나 위치가 MOVE mm 넘게 달라진 줄만 따로 보여 줌.
 실행: cd ~/pinky_wall_parking && source install/setup.bash &&
-      PYTHONNOUSERSITE=1 python3 tools/check/regress.py                       (bag = ~/bags 의 날짜 폴더 전부)
-      PYTHONNOUSERSITE=1 python3 tools/check/regress.py --base ~/bags/regress_20261208_1930.csv
+      PYTHONNOUSERSITE=1 python3 tools/check/regress.py                       (bag =
+      ~/bags 의 날짜 폴더 전부)
+      PYTHONNOUSERSITE=1 python3 tools/check/regress.py --base
+      ~/bags/regress_20261208_1930.csv
 """
 
 # --- 표준 라이브러리 --------------------------------------------------------------
@@ -46,7 +48,8 @@ def batch(pool, func, jobs, label):
         rows.append(r)
         pos = f'({r["x_mm"]}, {r["y_mm"]}) mm ' if r.get('x_mm', '') != '' else ''
         print(
-            f'[regress] {label} {i}/{len(jobs)} ({time.time() - t0:.0f} s) {r["name"]}: {r["verdict"]} {pos}'
+            f'[regress] {label} {i}/{len(jobs)} ({time.time() - t0:.0f} s) '
+            f'{r["name"]}: {r["verdict"]} {pos}'
             f'| {r.get("info", "")}',
             flush=True,
         )
@@ -54,7 +57,9 @@ def batch(pool, func, jobs, label):
 
 
 def changed(rows, base):
-    """Return texts for rows whose verdict changed or whose position moved more than MOVE from the base table."""
+    """Return texts for rows whose verdict changed or whose position moved more than
+    MOVE from the base table.
+    """
     with open(base, newline='') as f:
         old = {(r['kind'], r['name']): r for r in csv.DictReader(f)}
     out = []
@@ -88,7 +93,8 @@ def main():
         glob.glob(os.path.expanduser('~/bags/20*/'))
     )
     print(
-        f'[regress] bag {len(bags)} 개, 가상 주행 {0 if a.no_synth else len(synth_search.JOBS)} 회, '
+        f'[regress] bag {len(bags)} 개, 가상 주행 '
+        f'{0 if a.no_synth else len(synth_search.JOBS)} 회, '
         f'한 번에 {a.jobs} 개 (한 줄씩 끝난 순서로 나옴)',
         flush=True,
     )

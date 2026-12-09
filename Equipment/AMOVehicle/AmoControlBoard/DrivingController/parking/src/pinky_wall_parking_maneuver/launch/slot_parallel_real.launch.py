@@ -1,23 +1,28 @@
-"""src/pinky_wall_parking_maneuver/launch/slot_parallel_real.launch.py - 실물 라인 평행 칸 주차 실행 (PC)
+"""src/pinky_wall_parking_maneuver/launch/slot_parallel_real.launch.py
+
+실물 라인 평행 칸 주차 실행 (PC)
 
 실행 구성 (PC. 핑키 쪽 bringup_robot.launch.xml 과 camera_ros 카메라 노드는 따로 실행):
   1. slot_search_node: 칸 위치 모름 -> 차선 따라 직진, 카메라 칸 선 (압축 영상, 로봇별 카메라 파일) + 라이다 앞뒤 차로
      칸 확정 -> slot_parallel/goal. 시작은 /slot_search/start
   2. slot_parallel_node: goal 을 받아 정지 관측 -> 칸 경로 계획 -> 차량식 추종 -> 마무리 정렬
      (search_only:=true 면 띄우지 않음: 탐색만 하고 멈춤, 선 검출 시험용)
-- 시뮬 launch (slot_parallel_sim) 와 차이: 시뮬·평가·republish 없음, use_sim_time false, 칸 규격 = 실물 판 (아래 slot_length),
-  영상 = 핑키 camera/image_raw/compressed, 라이다 = 핑키 /scan, 로봇별 값 (ROBOTS) = 라이다 장착 각도·근거리 보정·카메라 파일
+- 시뮬 launch (slot_parallel_sim) 와 차이: 시뮬·평가·republish 없음, use_sim_time false, 칸 규격 = 실물
+  판 (아래 slot_length), 영상 = 핑키 camera/image_raw/compressed, 라이다 = 핑키 /scan, 로봇별 값
+  (ROBOTS) = 라이다 장착 각도·근거리 보정·카메라 파일
 - 판·주차장 크기는 쓰지 않음: 주차 노드가 칸 밖 계획 범위를 찾은 칸 기준으로 정함 (slot_parallel.plan_area)
-- 실험 (칸을 아는 주차, /slot_parallel/start) 전용: slot_x / slot_y (칸 중심), start_y / start_yaw (출발), slot_length.
-  탐색으로 goal 을 받으면 쓰지 않음 (칸 위치·크기 = 탐색이 잰 값)
-인자: robot (ROBOTS 키), slot_length / slot_width (표준 칸 길이·폭 m = 선 가운데 간격, 기본 = fusion_params.FusionParams),
-      style, entry_gear, slot_x, slot_y, start_y, start_yaw, keep_lines,
-      tol_x, line_margin (keep_lines 칸 선 여유 m, 기본 0.006 = 시뮬 시험 값), search_only, pick,
-      max_dist (탐색 거리 상한 m, 기본 1.0 = 칸 C (출발에서 약 1.085 m) 도 찾게. 줄 끝 판정 전 안전 한도),
-      cruise_v (탐색 속도 m/s, 비우면 노드 기본 0.03),
+- 실험 (칸을 아는 주차, /slot_parallel/start) 전용: slot_x / slot_y (칸 중심), start_y / start_yaw
+  (출발), slot_length. 탐색으로 goal 을 받으면 쓰지 않음 (칸 위치·크기 = 탐색이 잰 값)
+인자: robot (ROBOTS 키), slot_length / slot_width (표준 칸 길이·폭 m = 선 가운데 간격, 기본 =
+      fusion_params.FusionParams), style, entry_gear, slot_x, slot_y, start_y,
+      start_yaw, keep_lines, tol_x, line_margin (keep_lines 칸 선 여유 m, 기본 0.006 = 시뮬 시험
+      값), search_only, pick, max_dist (탐색 거리 상한 m, 기본 1.0 = 칸 C (출발에서 약 1.085 m) 도 찾게. 줄
+      끝 판정 전 안전 한도), cruise_v (탐색 속도 m/s, 비우면 노드 기본 0.03),
       size_free (true = 표준 칸 크기 없이 카메라로 잰 네 변만으로 칸 찾기, 기본 false)
-실행: ros2 launch pinky_wall_parking_maneuver slot_parallel_real.launch.py search_only:=true
-      ros2 launch pinky_wall_parking_maneuver slot_parallel_real.launch.py style:=multi entry_gear:=1 keep_lines:=true
+실행: ros2 launch pinky_wall_parking_maneuver slot_parallel_real.launch.py
+        search_only:=true
+      ros2 launch pinky_wall_parking_maneuver slot_parallel_real.launch.py style:=multi
+          entry_gear:=1 keep_lines:=true
       ros2 service call /slot_search/start std_srvs/srv/Trigger
 주의: 핑키에는 명령 끊김 정지가 없음 (무선이 끊기면 마지막 속도로 계속 감). 손으로 멈출 준비
 """

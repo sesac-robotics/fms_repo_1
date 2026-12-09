@@ -1,7 +1,8 @@
 """tools/real/bag_msgs.py - ROS 메시지 CDR 풀기
 
-역할: bag 의 메시지 바이트 (CDR) 를 파이썬 값으로 푼다 (dec_string, dec_odom, dec_scan, dec_pose_stamped, dec_path,
-      dec_vec3_stamped, dec_pose_array, dec_image, dec_twist, dec_tf). (bag_decode.py 에서 나눔, 파일 200 줄 규칙)
+역할: bag 의 메시지 바이트 (CDR) 를 파이썬 값으로 푼다 (dec_string, dec_odom, dec_scan, dec_pose_stamped,
+      dec_path, dec_vec3_stamped, dec_pose_array, dec_image, dec_twist, dec_tf).
+      (bag_decode.py 에서 나눔, 파일 200 줄 규칙)
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------

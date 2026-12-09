@@ -1,19 +1,22 @@
-"""src/pinky_wall_parking_vision/test/test_line_extract.py - line_extract 단위 시험 (바닥·선 색과 관계없이 대비로 검출)
+"""src/pinky_wall_parking_vision/test/test_line_extract.py
+
+line_extract 단위 시험 (바닥·선 색과 관계없이 대비로 검출)
 
 역할: test_line_slot 의 합성 영상 (칸 옆 200 mm, 차선을 따라) 을 바닥·선 색만 바꿔 그려 대비 기준 검출을 확인한다.
       - 흰 바닥 + 파란 선 / 흰 바닥 + 검은 선 / 검은 바닥 + 흰 선 / 회색 바닥 + 노란 선 / 짙은 초록 바닥 + 흰 선:
         차선 쪽 선 (-0.14) 과 연석 선 (-0.26) 을 거리 3 mm, 각도 1 deg 안으로 찾음
       - 색 방식 (mode color, 이전) 은 흰 바닥 + 파란 선만 찾고 검은 / 흰 선은 하나도 못 찾음
       - 바닥의 검은 사각형 110 x 120 mm (핑키 차체 정도의 넓은 덩어리, 시야 안) 는 필터 폭 (30 mm) 보다 넓어 선이 아님.
-      - polarity auto: 긴 띠가 많은 쪽. 밝게 찍힌 검은 판 (회색조 166) + 흰 선, 어둡게 찍힌 흰 판 (120) + 검은 선도 찾음
-        (바닥 밝기 128 기준이면 둘 다 반대 극성을 골라 못 찾음). polarity bright / both / dark 고정도 확인
+      - polarity auto: 긴 띠가 많은 쪽. 밝게 찍힌 검은 판 (회색조 166) + 흰 선, 어둡게 찍힌 흰 판 (120) + 검은 선도
+        찾음 (바닥 밝기 128 기준이면 둘 다 반대 극성을 골라 못 찾음). polarity bright / both / dark 고정도 확인
       - 검은 판 + 흰 선에서 판 밖 (연석 선 바깥) 이 밝은 방 바닥이고 로봇이 칸 쪽으로 45 deg 돌아 시야 대부분이
         판 밖이어도 흰 선을 찾음
       - 선 대비 최소 = 바닥 잡음의 배수: 잡음 (표준편차 2) 을 넣은 바닥의 대비 30 선을 찾고 (이전 고정 40 은 못 찾음),
         선이 없으면 아무것도 없음
       - 같은 판 (가장자리 -0.32) 을 직진 / 칸 쪽 10, 20 deg / 옆 -40 mm 자세로 봐도 판 가장자리는 선이 아님
         (시야에 잘린 판 밖 쐐기 끝, 비스듬한 가장자리의 계단 칸). step 0 (이전) 이면 10 deg 에서 가장자리가 잡힘
-실행: cd ~/pinky_wall_parking && python3 -m pytest -q src/pinky_wall_parking_vision/test/test_line_extract.py
+실행: cd ~/pinky_wall_parking && python3 -m pytest -q
+        src/pinky_wall_parking_vision/test/test_line_extract.py
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
@@ -45,7 +48,9 @@ SCENES = {
 
 
 def lane_and_curb(lines):
-    """Return True if both the lane line (-0.14) and the curb line (-0.26) are found within 3 mm and 1 deg."""
+    """Return True if both the lane line (-0.14) and the curb line (-0.26) are found
+    within 3 mm and 1 deg.
+    """
     found = [(math.degrees(th), d if th < math.pi / 2 else -d) for th, d, _, _ in lines]
     for want in (-0.14, -0.26):
         best = min(found, key=lambda f: abs(f[1] - want), default=None)
@@ -113,7 +118,9 @@ def test_low_contrast_line_above_floor_noise():
 
 
 def off_board(rgb, pose, edge, bright=200):
-    """Return rgb with the ground beyond y < edge (world, off the board) painted bright."""
+    """Return rgb with the ground beyond y < edge (world, off the board) painted
+    bright.
+    """
     v, u = np.mgrid[0:480, 0:640]
     g, ok = CAM.ground(u.ravel().astype(float), v.ravel().astype(float))
     c, s = math.cos(pose[2]), math.sin(pose[2])
@@ -124,7 +131,9 @@ def off_board(rgb, pose, edge, bright=200):
 
 
 def board_ys(lines, pose):
-    """Return the board y (m) of found lines parallel to the board x axis (within 2 deg)."""
+    """Return the board y (m) of found lines parallel to the board x axis (within 2
+    deg).
+    """
     c, s, ys = math.cos(pose[2]), math.sin(pose[2]), []
     for th, d, _, _ in lines:
         if abs(math.sin(th + pose[2])) < math.sin(math.radians(2)):

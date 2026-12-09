@@ -1,11 +1,16 @@
-"""src/pinky_wall_parking_sim/pinky_wall_parking_sim/scan_realism_node.py - 시뮬 스캔에 실물 라이다 특성 적용 (ROS 2 노드)
+"""src/pinky_wall_parking_sim/pinky_wall_parking_sim/scan_realism_node.py
 
-역할: 브리지의 이상적인 스캔을 받아 scan_model 로 실물 RPLIDAR C1 특성 (근거리 오차, 입사각별 점 빠짐, 잡음, 장착 yaw) 을 덧입혀 다시 발행한다.
+시뮬 스캔에 실물 라이다 특성 적용 (ROS 2 노드)
+
+역할: 브리지의 이상적인 스캔을 받아 scan_model 로 실물 RPLIDAR C1 특성 (근거리 오차, 입사각별 점 빠짐, 잡음, 장착 yaw) 을 덧입혀
+      다시 발행한다.
 - 구독 : scan_in (sensor_msgs/LaserScan, 기본 /scan)
 - 발행 : scan_out (sensor_msgs/LaserScan, 기본 /scan_real), 헤더·시간·frame 그대로
 - 파라미터: ScanModel 필드 이름 그대로 (config/lidar_real_c1.yaml), seed (-1 = 매번 다름)
-- 처리 쪽은 scan:=/scan_real 로 remap, 실물과 같게 laser_yaw_offset_deg:=-2.2, near_correction:=true
-실행: ros2 run pinky_wall_parking_sim scan_realism_node --ros-args --params-file config/lidar_real_c1.yaml
+- 처리 쪽은 scan:=/scan_real 로 remap, 실물과 같게 laser_yaw_offset_deg:=-2.2,
+  near_correction:=true
+실행: ros2 run pinky_wall_parking_sim scan_realism_node --ros-args --params-file
+        config/lidar_real_c1.yaml
       (보통은 scene_sim.launch.py lidar_model:=real_c1)
 """
 

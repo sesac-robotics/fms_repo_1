@@ -1,8 +1,11 @@
-"""src/pinky_wall_parking_maneuver/test/test_search_guard.py - 탐색 중 부딪힘 막기 (search_guard) 시험
+"""src/pinky_wall_parking_maneuver/test/test_search_guard.py
+
+탐색 중 부딪힘 막기 (search_guard) 시험
 
 역할: 라이다 점이 차체 앞 / 칸 쪽 옆에 gap 안이면 멈춤 문장, 반대쪽 옆·먼 점·자기 몸 안 점·한 점 잡음은 안 멈춤.
       로봇이 돌아 있어도 로봇 좌표로 봄. 12-07 확인 시험 (A·C -> B) 처럼 칸 쪽으로 들어가며 이웃 핑키에 닿기 전 멈춤
-실행: cd ~/pinky_wall_parking/src/pinky_wall_parking_maneuver && python3 -m pytest -q test/test_search_guard.py
+실행: cd ~/pinky_wall_parking/src/pinky_wall_parking_maneuver && python3 -m pytest -q
+        test/test_search_guard.py
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
@@ -53,7 +56,9 @@ def test_rotated_robot():
 
 
 def test_driving_into_neighbor_stops_before_contact():
-    """Robot heads 10 deg into the slot side; the neighbor's near edge is 0.12 m ahead, 0.08 m right."""
+    """Robot heads 10 deg into the slot side; the neighbor's near edge is 0.12 m ahead,
+    0.08 m right.
+    """
     edge = [
         (0.12 + 0.002 * k, -0.08) for k in range(30)
     ]  # 이웃 핑키 옆면 (라이다 높이)

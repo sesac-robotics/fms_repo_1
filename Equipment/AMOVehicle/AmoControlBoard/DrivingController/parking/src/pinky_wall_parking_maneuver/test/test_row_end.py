@@ -1,10 +1,13 @@
-"""src/pinky_wall_parking_maneuver/test/test_row_end.py - 칸 탐색 줄 끝 판정 (row_end, LineMap.clear_ahead) 시험
+"""src/pinky_wall_parking_maneuver/test/test_row_end.py
+
+칸 탐색 줄 끝 판정 (row_end, LineMap.clear_ahead) 시험
 
 역할: 선 지도 격자 (보인 횟수, 선으로 보인 횟수) 를 직접 칠해, 차선 쪽 선 (y -0.140, x 0.255 ~ 끝) 의 끝을 알아보는지 확인.
       - 선 끝 너머 바닥을 tol_l 이상 봤고 로봇이 s1 - far + 칸 반 길이를 지났으면 줄 끝 (문장)
       - 로봇이 아직 그 앞이면 / 끝 너머를 못 봤으면 (카메라가 아직 안 봄) / 선이 계속 보이면 아님 (None)
       - 선 끝 너머가 지도 밖이면 못 본 것 (아님)
-실행: cd ~/pinky_wall_parking && python3 -m pytest -q src/pinky_wall_parking_maneuver/test/test_row_end.py
+실행: cd ~/pinky_wall_parking && python3 -m pytest -q
+        src/pinky_wall_parking_maneuver/test/test_row_end.py
 """
 
 # --- 외부 라이브러리 ---------------------------------------------------------------
@@ -19,7 +22,9 @@ FP, LANE_Y, X0 = FusionParams(), -0.140, 0.255  # 차선 쪽 선 y, 시작 x
 
 
 def paint(line_end, seen_to):
-    """Return a LineMap with floor seen 3 times up to x seen_to and the lane line drawn up to x line_end."""
+    """Return a LineMap with floor seen 3 times up to x seen_to and the lane line drawn
+    up to x line_end.
+    """
     lm = LineMap()
     x0, _, y0, _ = lm.mp.bounds
     col = lambda x: int(round((x - x0) / lm.lp.res))  # noqa: E731

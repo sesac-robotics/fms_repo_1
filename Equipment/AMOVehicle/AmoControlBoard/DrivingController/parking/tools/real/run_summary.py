@@ -5,10 +5,13 @@
       (F R Lf Lr Cf Cr, mm, 은색 나사 검은 판 가장자리 -> 선 안쪽 끝) 를 받아 끝 위치 오차를 계산해
       - 결과 표 (real_parallel.csv 와 같은 열) 에 한 줄 추가 (없으면 머리줄부터)
       - bag 폴더에 meta.json (회차 정보: 케이스, 회차, launch 인자, 커밋, 출발, 결과, 손 측정, 칸 확정 위치) 저장
-계산: end_x = (R - F) / 2 (+ = 칸 중심보다 앞), end_y = ((Cf + Cr) - (Lf + Lr)) / 4, yaw = atan((Lr - Lf) / 118) deg
-      search_s = CRUISE -> 탐색 DONE/FAIL, total_s = CRUISE -> 주차 DONE/FAIL, plan_s = "plan ok in" 값
-실행: python3 tools/real/run_summary.py LOG --case AC_B_r --run 1 --bag ~/bags/<이름> --csv ~/bags/real_runs.csv \
-          [--start side110_back485] [--args "pick:=1 entry_gear:=-1"] [--commit abc1234] \
+계산: end_x = (R - F) / 2 (+ = 칸 중심보다 앞), end_y = ((Cf + Cr) - (Lf + Lr)) / 4, yaw =
+      atan((Lr - Lf) / 118) deg search_s = CRUISE -> 탐색 DONE/FAIL, total_s = CRUISE ->
+      주차 DONE/FAIL, plan_s = "plan ok in" 값
+실행: python3 tools/real/run_summary.py LOG --case AC_B_r --run 1 --bag ~/bags/<이름> \
+          --csv ~/bags/real_runs.csv \
+          [--start side110_back485] [--args "pick:=1 entry_gear:=-1"] [--commit \
+          abc1234] \
           [--measure 50 70 18 19 20 21] [--ask]
       --ask 면 출발·손 측정을 화면에서 물음 (Enter = 비움)
 """
@@ -65,7 +68,8 @@ def parse_log(text):
             else 'search'
         )
     end = re.search(
-        r'DRIVE end \(odom\): x ([-+\d.]+) y ([-+\d.]+) mm, yaw ([-+\d.]+) deg, line intrusion ([\d.]+) mm',
+        r'DRIVE end \(odom\): x ([-+\d.]+) y ([-+\d.]+) mm, yaw ([-+\d.]+) deg, '
+        r'line intrusion ([\d.]+) mm',
         text,
     )
     slot = re.search(
@@ -108,8 +112,10 @@ def main(argv=None):
     with open(a.log, encoding='utf-8', errors='replace') as f:
         info = parse_log(f.read())
     print(
-        f'결과 {info["result"]} {info["fail_reason"]} | 탐색 {info["search_s"]} s, 계획 {info["plan_s"]} s, '
-        f'전체 {info["total_s"]} s, 기어 {info["gears"]} | odom 끝 {info["odom_end"]} | 침범 {info["intr_mm"]} mm'
+        f'결과 {info["result"]} {info["fail_reason"]} | 탐색 {info["search_s"]} s, 계획 '
+        f'{info["plan_s"]} s, '
+        f'전체 {info["total_s"]} s, 기어 {info["gears"]} | odom 끝 {info["odom_end"]} '
+        f'| 침범 {info["intr_mm"]} mm'
     )
     m = dict(zip(MEASURE, a.measure, strict=False)) if a.measure else {}
     if a.ask and not a.measure and info['result'] == 'DONE':

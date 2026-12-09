@@ -1,7 +1,9 @@
-"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/search_params.py - 탐색 판단 파라미터와 로그 문장
+"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/search_params.py
 
-역할: 탐색 판단 파라미터 기본값 (DEFAULTS, 노드 파라미터와 bag 도구가 같이 씀) 과 확정에 쓸 후보가 없을 때의 로그 문장 (skip_text).
-      (search_core.py 에서 나눔, 파일 200 줄 규칙)
+탐색 판단 파라미터와 로그 문장
+
+역할: 탐색 판단 파라미터 기본값 (DEFAULTS, 노드 파라미터와 bag 도구가 같이 씀) 과 확정에 쓸 후보가 없을 때의 로그 문장
+      (skip_text). (search_core.py 에서 나눔, 파일 200 줄 규칙)
 """
 
 DEFAULTS = {
@@ -22,7 +24,9 @@ DEFAULTS = {
 
 
 def skip_text(best, n_cands, diag, n_lines, cars):
-    """Return the search log text when no candidate can be used for confirmation (slot_search_node)."""
+    """Return the search log text when no candidate can be used for confirmation
+    (slot_search_node).
+    """
     what = (
         f'best ({best.cx:.3f}, {best.cy:.3f}) {best.src["check"]}, {n_cands} cands'
         if best

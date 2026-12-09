@@ -1,22 +1,9 @@
-"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/lane_ref.py - 탐색 중 차선 쪽 선 기준 (LaneRef)
+"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/lane_ref.py
+
+탐색 중 차선 쪽 선 기준 (LaneRef)
 
 역할: 탐색 동안 어느 선이 차선인지 기억해, 바닥 반사 조각이나 연석 선을 차선으로 잡지 않게 한다. ROS 미사용.
-방법:
-      LaneRef: 탐색 중 처음 고른 차선 쪽 선을 기준으로, 그 선보다 로봇 쪽으로 lane_band 넘게 들어온 나란한 선 조각은
-        지도 선에서 뺌 (차선과 로봇 사이 바닥에는 선이 없음. 이웃 물체 흰 부분이 반짝이는 바닥에 비친 조각이 가장 가까운
-        선으로 뽑혀 차선이 짧고 기울게 잡히던 문제, 12-07 실물 AB_C_f_1). 기준은 ref_len 넘는 선으로만 정하고,
-        그 뒤 차선 쪽 선은 기준 띠 (+- lane_band) 안의 선만 (frame 이 Lines.lane_ref 를 봄), 못 보면 마지막 차선 그대로.
-        기준은 어느 선이 차선인지 고르는 데만 씀: 칸의 방향·위치는 그 장에서 고른 선 그대로 (12-08 bag AB_C_f_2: 기준
-        방향으로 계산하니 칸 위치가 한 장 7 mm 달라져 확정이 늦어짐).
-        기준은 본 선 쪽으로 한 장에 ref_step / ref_deg 까지만 따라감 (12-07 확인 시험 A·C -> B: 흔들린 한 장으로 기준이
-        8 deg 틀어져 진짜 차선을 버리고 칸 안쪽 연석 선을 차선으로 잡아 칸 C 핑키와 부딪힘)
-        처음 기준은 같은 선 (방향 ref_same_deg, 옆 ref_same 안) 이 ref_bad 장 연속일 때만 정함 (흔들린 한 장으로 기준 방향이
-        틀어지면 진짜 차선이 띠 밖이 되어 못 고름).
-        잘못 잡은 기준 되돌리기 (라이다가 본 물체 점 occ, 모양 무관): lane_car.py.
-        안 맞는 선은 기준으로 안 잡고, 기준이 ref_bad 장 연속 안 맞으면 버리고 다시 잡음 (연석 선을 잡은 경우).
-        기준 바로 안쪽 (lane_band ~ inner_max, 연석 선보다 가까움) 에 ref_len 넘고 기준 띠 안의 선보다 긴 나란한 선이
-        ref_bad 장 연속 보이면 그 선으로 옮김 (기준이 바닥 반사였던 경우. 지도 선은 장마다 남으므로 길이로도 가림).
-        unseen: 차선을 못 본 채 간 거리 (노드가 lane_lost 넘으면 정지)
+방법: docs/lane_ref.md 참고.
 실행: 라이브러리 (slot_search_node, tools/real/search_eval.py 에서 호출)
 """
 
@@ -36,16 +23,20 @@ from pinky_wall_parking_maneuver.lane_frame import (
 
 
 class LaneRef:
-    """Keep the lane-side line: drop along-lines on its robot side (floor reflections) and pick the lane in its band.
+    """Keep the lane-side line: drop along-lines on its robot side (floor reflections)
+    and pick the lane in its band.
 
-    The reference is set only from a lane line at least ref_len long and then follows the seen lane line slowly
-    (ref_step per image sideways, ref_deg per image in direction), so one wobbly image can not move it.
-    A wrong reference is undone with the lidar object points (occ, any shape): most points beside the seen part
-    of the lane must not be on its robot side (car_ok). Lines that fail are not taken as the reference, a
-    reference that fails ref_bad
-    images in a row is dropped (picked again), and a long along-line up to inner_max past the reference on the slot
-    side for ref_bad images in a row (the real lane, the reference was a reflection) becomes the reference.
-    note: text of the last change (None if none in this image). unseen(robot): distance driven without the lane.
+    The reference is set only from a lane line at least ref_len long and then follows
+    the seen lane line slowly (ref_step per image sideways, ref_deg per image in
+    direction), so one wobbly image can not move it.
+    A wrong reference is undone with the lidar object points (occ, any shape): most
+    points beside the seen part of the lane must not be on its robot side (car_ok).
+    Lines that fail are not taken as the reference, a reference that fails ref_bad
+    images in a row is dropped (picked again), and a long along-line up to inner_max
+    past the reference on the slot side for ref_bad images in a row (the real lane, the
+    reference was a reflection) becomes the reference.
+    note: text of the last change (None if none in this image). unseen(robot): distance
+          driven without the lane.
     """
 
     def __init__(self, fp):
@@ -57,9 +48,11 @@ class LaneRef:
     def first(self, lines, robot, occ):
         """Return (frame or None, lines to use) for the first reference.
 
-        The frame is given once the nearest along-line that agrees with the lidar objects is at least ref_len long
-        and stayed the same line (ref_same_deg, ref_same) for ref_bad images in a row. If the nearest along-line
-        of the old rule is one that the objects rule out, the lines are returned without the ruled out ones.
+        The frame is given once the nearest along-line that agrees with the lidar
+        objects is at least ref_len long and stayed the same line (ref_same_deg,
+        ref_same) for ref_bad images in a row. If the nearest along-line of the old rule
+        is one that the objects rule out, the lines are returned without the ruled out
+        ones.
         """
         fp, ok = self.fp, lidar_ok(lines, robot, occ, self.fp)
         near = pick(lines, robot, fp)
@@ -83,12 +76,16 @@ class LaneRef:
         return (fr if self.stable >= fp.ref_bad else None), use
 
     def clean(self, lines, robot, occ=None):
-        """Return map lines (Lines with lane_ref) without along-lines reaching lane_band past the reference lane."""
+        """Return map lines (Lines with lane_ref) without along-lines reaching lane_band
+        past the reference lane.
+        """
         self.note = None
         return self.apply(lines, robot, occ)
 
     def apply(self, lines, robot, occ):
-        """Do the work of clean (called again after the reference moved, keeping note)."""
+        """Do the work of clean (called again after the reference moved, keeping
+        note).
+        """
         fp = self.fp
         if self.ref is not None:  # 물체 점과 안 맞는 기준은 버림
             self.bad = (
@@ -144,7 +141,10 @@ class LaneRef:
             self.inner + 1 if inner is not None and inner[2] > own else 0
         )  # 띠 안 선보다 길 때만 (긴 쪽 = 차선)
         if self.inner >= fp.ref_bad:  # 기준이 반사였음 -> 진짜 차선으로
-            self.note = f'lane ref moved {inner[0] * 1000:.0f} mm to the longer line on the slot side'
+            self.note = (
+                f'lane ref moved {inner[0] * 1000:.0f} mm to the longer line on the '
+                'slot side'
+            )
             self.ref, self.inner = (e, n, t + inner[0], tuple(inner[1])), 0
             return self.apply(lines, robot, occ)
         out.lane_ref = self.ref
@@ -158,7 +158,9 @@ class LaneRef:
         return out
 
     def unseen(self, robot):
-        """Return the distance (m) driven along the lane since the lane line was last seen (0 before the first)."""
+        """Return the distance (m) driven along the lane since the lane line was last
+        seen (0 before the first).
+        """
         return (
             0.0
             if self.ref is None
@@ -166,7 +168,9 @@ class LaneRef:
         )
 
     def follow(self, best, robot, span):
-        """Move the reference toward the seen lane line: at most ref_deg in direction and ref_step sideways."""
+        """Move the reference toward the seen lane line: at most ref_deg in direction
+        and ref_step sideways.
+        """
         fp, (e, n, t, _) = self.fp, self.ref
         th, d, _, s0, s1, _ = best
         if s1 - s0 < fp.ref_len:  # 짧은 선은 보인 구간만

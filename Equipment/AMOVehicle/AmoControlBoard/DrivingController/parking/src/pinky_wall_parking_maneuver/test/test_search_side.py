@@ -1,9 +1,12 @@
-"""src/pinky_wall_parking_maneuver/test/test_search_side.py - 탐색이 반대편 (차로 쪽) 칸 후보를 확정에 쓰지 않는지 시험
+"""src/pinky_wall_parking_maneuver/test/test_search_side.py
+
+탐색이 반대편 (차로 쪽) 칸 후보를 확정에 쓰지 않는지 시험
 
 역할: SearchCore.check 에 칸 후보를 넣어, slot_side 와 다른 쪽 후보는 최근 후보 (hits) 에 들어가지 않고 확정되지
       않는지, 같은 쪽 후보만 confirm_k 개 모이면 확정되는지 확인한다 (12-04 시뮬 50 mm/s BC_A_r: 선을 잃은 뒤 반대편 칸을
       확정해 주차 실패). check 만 부름 (가짜 self).
-실행: cd ~/pinky_wall_parking && python3 -m pytest -q src/pinky_wall_parking_maneuver/test/test_search_side.py
+실행: cd ~/pinky_wall_parking && python3 -m pytest -q
+        src/pinky_wall_parking_maneuver/test/test_search_side.py
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------

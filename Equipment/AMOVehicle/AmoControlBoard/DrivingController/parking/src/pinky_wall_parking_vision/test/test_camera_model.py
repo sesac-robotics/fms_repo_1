@@ -5,12 +5,14 @@
       - 보정 파일 (config/camera_pinky1.yaml) 을 읽으면 숙임·옆 기울기·높이가 파일 값과 같음
         (옆 기울기는 runs/cam_extrinsic.py 와 같은 정의: 카메라 오른쪽 위로 +)
       - 바닥 점 -> 픽셀 -> 바닥 점 왕복이 같음
-      - 원본 영상 (왜곡 있음) 에 cv2.projectPoints 로 찍은 점을 undistortPoints (P) 로 편 위치 = Camera.pixel
+      - 원본 영상 (왜곡 있음) 에 cv2.projectPoints 로 찍은 점을 undistortPoints (P) 로 편 위치 =
+        Camera.pixel
       - 왜곡 펴기: 원본 영상의 한 점 무늬가 편 영상에서 Camera.pixel 위치로 옮겨짐, 왜곡 없으면 그대로
-      - 영상 한 줄의 바닥 깊이: 멀수록 커짐 (시뮬 0.3 m 약 1.9 mm, 0.7 m 약 11 mm). depth_range(5 mm) 는 그 깊이가
-        5 mm 가 되는 거리 (시뮬 약 0.48 m), 범위 끝에서는 near / far
+      - 영상 한 줄의 바닥 깊이: 멀수록 커짐 (시뮬 0.3 m 약 1.9 mm, 0.7 m 약 11 mm). depth_range(5 mm) 는 그
+        깊이가 5 mm 가 되는 거리 (시뮬 약 0.48 m), 범위 끝에서는 near / far
       - sure_range: 잰 오차 표에서 오차 <= tol 인 가장 먼 거리 (두 점 사이 보간), 표가 없으면 far
-실행: cd ~/pinky_wall_parking && python3 -m pytest -q src/pinky_wall_parking_vision/test/test_camera_model.py
+실행: cd ~/pinky_wall_parking && python3 -m pytest -q
+        src/pinky_wall_parking_vision/test/test_camera_model.py
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
@@ -37,7 +39,9 @@ PTS = np.array(
 
 
 def raw_camera(cam):
-    """Return K, D and the base <- optical pose (rvec, tvec of base in the optical frame) from the file."""
+    """Return K, D and the base <- optical pose (rvec, tvec of base in the optical
+    frame) from the file.
+    """
     import yaml
 
     c = yaml.safe_load(FILE.read_text())

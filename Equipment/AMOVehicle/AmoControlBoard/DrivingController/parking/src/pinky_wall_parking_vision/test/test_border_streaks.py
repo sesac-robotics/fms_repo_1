@@ -1,16 +1,21 @@
-"""src/pinky_wall_parking_vision/test/test_border_streaks.py - 화면 좌우 끝을 따라 생긴 가짜 선 버리기 시험
+"""src/pinky_wall_parking_vision/test/test_border_streaks.py
+
+화면 좌우 끝을 따라 생긴 가짜 선 버리기 시험
 
 역할: line_extract.drop_border_streaks (영상 좌우 끝 띠 안에만 있고 화면 테두리 방향과 나란한 조각 버림) 를 확인한다.
-      - 실물 1호기 영상 (2026-12-07 AC_B_f 2 회차 bag, 출발 직후 r3_edge_a / r3_edge_b, 칸 쪽으로 25 deg 돈 r3_edge_turn):
+      - 실물 1호기 영상 (2026-12-07 AC_B_f 2 회차 bag, 출발 직후 r3_edge_a / r3_edge_b, 칸 쪽으로 25 deg
+        돈 r3_edge_turn):
         끄면 (edge_px 0) 화면 오른쪽 끝을 따라 바닥에서 비스듬한 가짜 선이 잡히고, 켜면 (기본) 하나도 없음
       - 실물 영상에서 진짜 선은 그대로: 화면 오른쪽 끝으로 들어오는 칸 A 입구 선 (r3_lane_edge, 차선 쪽 -0.1325),
         돌아서 본 입구 선 (r3_edge_turn, 23 deg) 은 켜도 같은 선. 기준 값 = 테이프 가운데 (line_fit, 12-09:
         그 전 기준 -0.136 / 3.4 deg 는 테이프 두 가장자리 -0.127, -0.136 을 선 2 개로 잡던 때의 한쪽 가장자리)
       - 합성 영상: 무늬 없는 판에 화면 끝 밝은 둔덕 (밝기 20, 끝에서 20 px 안쪽이 가장 밝음, 조명 경사 있음 / 없음),
         좌우 양쪽: 끄면 테두리와 나란한 선, 켜면 없음
-      - 합성 영상: 칸 선 (검은 판 + 흰 선 / 흰 판 + 파란 선) 을 칸 쪽 -20 ~ +10 deg, 옆 -40 / 0 / +30 mm, 앞 0.0 ~ 0.3 m
-        자세로 보고, 화면 끝 둔덕까지 더해도 끈 경우에 찾은 차선 쪽 선 (-0.14) 과 연석 선 (-0.26) 을 켜도 1 mm, 0.5 deg 안으로 찾음
-실행: cd ~/pinky_wall_parking && python3 -m pytest -q src/pinky_wall_parking_vision/test/test_border_streaks.py
+      - 합성 영상: 칸 선 (검은 판 + 흰 선 / 흰 판 + 파란 선) 을 칸 쪽 -20 ~ +10 deg, 옆 -40 / 0 / +30 mm, 앞
+        0.0 ~ 0.3 m 자세로 보고, 화면 끝 둔덕까지 더해도 끈 경우에 찾은 차선 쪽 선 (-0.14) 과 연석 선 (-0.26) 을 켜도 1
+        mm, 0.5 deg 안으로 찾음
+실행: cd ~/pinky_wall_parking && python3 -m pytest -q
+        src/pinky_wall_parking_vision/test/test_border_streaks.py
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
@@ -56,7 +61,9 @@ def real(name):
 
 
 def along_border(lines, cam, lp, deg=10.0, px=64):
-    """Return the lines within deg of an image border direction whose both ends are within px of that border."""
+    """Return the lines within deg of an image border direction whose both ends are
+    within px of that border.
+    """
     dirs, out = border_dirs(cam, lp), []
     for th, d, s0, s1 in lines:
         e = np.array([math.cos(th), math.sin(th)])
@@ -73,7 +80,9 @@ def along_border(lines, cam, lp, deg=10.0, px=64):
 
 
 def signed(lines):
-    """Return (deg in [0, 180), lateral offset) of lines, with the offset sign of the 0-deg direction."""
+    """Return (deg in [0, 180), lateral offset) of lines, with the offset sign of the
+    0-deg direction.
+    """
     return [
         (math.degrees(th) % 180.0, d if th < math.pi / 2 else -d)
         for th, d, _, _ in lines
@@ -81,7 +90,9 @@ def signed(lines):
 
 
 def ridge(rgb, amp=20.0, side=1, peak=20, glare=0.0, seed=1):
-    """Return rgb with a bright ridge along one image border (side 1 = right, -1 = left) plus floor noise."""
+    """Return rgb with a bright ridge along one image border (side 1 = right, -1 = left)
+    plus floor noise.
+    """
     u = np.arange(rgb.shape[1], dtype=float)
     d = (rgb.shape[1] - 1 - u) if side > 0 else u  # 테두리에서 거리 (px)
     prof = np.clip(1 - np.abs(d - peak) / peak, 0, 1) * amp * (
@@ -140,7 +151,9 @@ POSES = [
 
 
 def best_error(lines, pose, want):
-    """Return the smallest lateral error (m) of a line within 1 deg of the world line y = want, or None."""
+    """Return the smallest lateral error (m) of a line within 1 deg of the world line y
+    = want, or None.
+    """
     # 로봇 기준 방향, 선까지 거리
     deg = math.degrees(-pose[2]) % 180.0
     dist = abs(want - pose[1])

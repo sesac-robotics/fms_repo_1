@@ -1,4 +1,6 @@
-"""src/pinky_wall_parking_maneuver/test/test_occupancy.py - 칸 점유 판단 단위 시험 (occupancy.LidarView, slot_fusion.fuse 의 occ)
+"""src/pinky_wall_parking_maneuver/test/test_occupancy.py
+
+칸 점유 판단 단위 시험 (occupancy.LidarView, slot_fusion.fuse 의 occ)
 
 역할: 칸 안에 라이다에 보이는 물체가 있으면 (모양과 관계없이) 그 칸을 후보에서 빼는지 확인.
 방법: test_slot_fusion 의 장면 (230 x 120 칸 3 개, 가운데 빈 칸) 을 그대로 씀
@@ -10,7 +12,8 @@
       - 카메라 칸이 라이다 빈 공간 중심과 20 mm 달라도 카메라 위치를 씀 (occ 없으면 이전 규칙 = lidar(cam mismatch))
       - 가운데 칸이 차 있고 다음 칸 선이 보이면 다음 빈 칸을 고름
       - occluders: 물체 격자 중 로봇 앞쪽 것만 로봇 기준 상자 (격자 크기, 높이 1 m) 로 돌려줌 (카메라 가림용)
-실행: cd ~/pinky_wall_parking && python3 -m pytest -q src/pinky_wall_parking_maneuver/test/test_occupancy.py
+실행: cd ~/pinky_wall_parking && python3 -m pytest -q
+        src/pinky_wall_parking_maneuver/test/test_occupancy.py
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
@@ -37,7 +40,9 @@ from slot_fusion_helpers import (
 
 
 def face(x0, x1, y):
-    """Return map points of a flat object face from (x0, y) to (x1, y) in the scene (5 mm apart)."""
+    """Return map points of a flat object face from (x0, y) to (x1, y) in the scene (5
+    mm apart).
+    """
     return np.array([to_map((x, y)) for x in np.arange(x0, x1 + 1e-9, 0.005)])
 
 
@@ -108,7 +113,9 @@ def test_object_in_slot_is_occupied():
 
 
 def test_any_shape_in_slot_is_occupied_without_knowing_what_it_is():
-    """Round objects (tumbler 40 mm, Pinky lidar unit 25 mm radius) fill the slot by their cells alone (no car list)."""
+    """Round objects (tumbler 40 mm, Pinky lidar unit 25 mm radius) fill the slot by
+    their cells alone (no car list).
+    """
     lines = [LANE, CURB, div(0.485), div(0.715)]
     for r in (0.040, 0.025):
         ring = np.array(

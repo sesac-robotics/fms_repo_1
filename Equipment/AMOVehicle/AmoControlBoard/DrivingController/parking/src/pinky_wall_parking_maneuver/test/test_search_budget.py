@@ -4,7 +4,8 @@
       노드 수로 멈추면 PC 성능과 관계없이 같은 결과가 나온다.
       기어 수 상한 (max_gears): 170 mm 칸 + keep_lines + 선 여유 4 mm (칸 안 86 번) 은 못 들어가는 칸으로 판정.
       칸 안 경로를 먼저 계산해 넘긴 (plan_inside -> inside) 결과는 한 번에 계산한 것과 같음. 실패 (None) 를 넘기면 실패.
-실행: cd ~/pinky_wall_parking/src/pinky_wall_parking_maneuver && python3 -m pytest -q test/test_search_budget.py
+실행: cd ~/pinky_wall_parking/src/pinky_wall_parking_maneuver && python3 -m pytest -q
+        test/test_search_budget.py
 """
 
 # --- 외부 라이브러리 ---------------------------------------------------------------

@@ -1,7 +1,9 @@
-"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/sim_launch_args.py - 시뮬 주차 launch 인자 표
+"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/sim_launch_args.py
 
-역할: slot_parallel_sim.launch.py (lot_sim 도 포함) 의 인자 기본값 (SIM_ARGS, NODE_ARGS) 과 라이다·구동 모델 짝 (LIDARS,
-      DRIVES). (slot_parallel_sim.launch.py 에서 나눔, 파일 200 줄 규칙)
+시뮬 주차 launch 인자 표
+
+역할: slot_parallel_sim.launch.py (lot_sim 도 포함) 의 인자 기본값 (SIM_ARGS, NODE_ARGS) 과 라이다·구동
+      모델 짝 (LIDARS, DRIVES). (slot_parallel_sim.launch.py 에서 나눔, 파일 200 줄 규칙)
 """
 
 SIM_ARGS = [

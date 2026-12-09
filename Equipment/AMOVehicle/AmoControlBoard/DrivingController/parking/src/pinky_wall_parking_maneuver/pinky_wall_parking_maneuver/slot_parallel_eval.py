@@ -1,16 +1,19 @@
-"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/slot_parallel_eval.py - 시뮬 평행 주차 정답 평가 (ROS 2 노드)
+"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/slot_parallel_eval.py
+
+시뮬 평행 주차 정답 평가 (ROS 2 노드)
 
 역할: slot_parallel_node 의 odom 기준 결과를 MuJoCo 정답 로봇 위치로 다시 계산해 비교한다 (시뮬 전용, 주행에는 관여 안 함).
-- 구독 : ground_truth (geometry_msgs/PoseStamped, world = 로봇 출발 = odom 원점), odom (nav_msgs/Odometry),
-         slot_parallel/state (String), tf world -> parked_<i> (세워 둔 핑키 정답),
-         slot_parallel/goal (PoseStamped, 탐색으로 찾은 칸, 있으면 정답 칸과 비교)
+- 구독 : ground_truth (geometry_msgs/PoseStamped, world = 로봇 출발 = odom 원점), odom
+         (nav_msgs/Odometry), slot_parallel/state (String), tf world -> parked_<i> (세워 둔
+         핑키 정답), slot_parallel/goal (PoseStamped, 탐색으로 찾은 칸, 있으면 정답 칸과 비교)
 - 계산 (DRIVE / ALIGN 동안 20 Hz): 칸 선 침범 깊이 (정답 / odom, slot_parallel.line_intrusion),
          칸 폭 방향 선 (차선 쪽 / 연석 쪽) 넘침 깊이 (정답, slot_parallel.side_overshoot, 최대와 끝 자세),
          이웃 핑키 차체와의 최소 거리 (정답, 겹치면 0), odom 과 정답의 위치·방향 차이 최대.
          진단: 최소 거리가 나온 시각 (DRIVE 시작부터 s)·상태·정답 자세·핑키 번호, 겹친 샘플 수,
          정답 위치가 한 샘플 사이에 가장 크게 바뀐 거리 (튄 값 확인)
 - 출력 : DONE / STOP / FAIL 때 요약 한 줄 (최종 칸 좌표 차체 중심 x, y, yaw 를 정답과 odom 으로)
-- 파라미터: slot_x, slot_y, slot_yaw_deg, slot_side (정답 칸, slot_parallel_node 와 같은 값, odom 기준) + SlotParams
+- 파라미터: slot_x, slot_y, slot_yaw_deg, slot_side (정답 칸, slot_parallel_node 와 같은 값, odom
+  기준) + SlotParams
 실행: ros2 launch pinky_wall_parking_maneuver slot_parallel_sim.launch.py eval:=true ...
 """
 

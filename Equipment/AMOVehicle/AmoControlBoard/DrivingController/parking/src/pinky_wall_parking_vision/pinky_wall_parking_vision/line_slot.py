@@ -1,4 +1,6 @@
-"""src/pinky_wall_parking_vision/pinky_wall_parking_vision/line_slot.py - 바닥 칸 선 -> 평행 주차 칸 (앞 카메라 한 장)
+"""src/pinky_wall_parking_vision/pinky_wall_parking_vision/line_slot.py
+
+바닥 칸 선 -> 평행 주차 칸 (앞 카메라 한 장)
 
 역할: 앞 카메라 영상 한 장에서 바닥과 대비되는 칸 선을 찾아 로봇 기준 (base_footprint, m) 칸 사각형 후보를 낸다. ROS 미사용.
 방법: (주차선·차선 검출의 표준 구성: 선 픽셀 뽑기 -> 바닥 역투영 (IPM) -> 직선 검출 -> 기하 조건)
@@ -9,8 +11,8 @@
          상자에 높이 (6 번째 값) 를 주면 그 높이까지 뺌: 높이를 모르는 물체 (라이다가 본 자리) 는 큰 값을 주어
          그 자리 바닥부터 화면 위 끝까지 = 물체 뒤 (세워 둔 블럭 옆면 무늬가 바닥으로 늘어져 가짜 선이 됨, 실물 12-03)
       2. 픽셀 광선을 바닥 (z = 0) 과 만나는 점으로 (camera_model.Camera: 시뮬 기본값 또는 로봇별 보정 파일)
-      3. 마스크를 바닥 격자 (res m/칸) 로 역투영 (warpPerspective) -> 직선 (line_fit.fit_lines: 선의 칸 전체로 맞춤)
-         far 0.70 m: 그보다 멀면 픽셀 1 개가 약 1 cm 깊이라 선이 뭉개짐. 나눔 선 (시선과 수직) 은 가까울 때만 보임
+      3. 마스크를 바닥 격자 (res m/칸) 로 역투영 (warpPerspective) -> 직선 (line_fit.fit_lines: 선의 칸
+         전체로 맞춤) far 0.70 m: 그보다 멀면 픽셀 1 개가 약 1 cm 깊이라 선이 뭉개짐. 나눔 선 (시선과 수직) 은 가까울 때만 보임
       4. 가장 긴 선 방향과 나란한 선 = 차선 쪽 / 연석 선 후보, 수직 선 = 나눔 선 후보
          나란한 두 선 간격 ~ width, 이웃한 나눔 선 간격 ~ length 인 사각형 = 칸 (본 변 표시)
       선 픽셀 뽑기 (대비 / 색) 와 한 장 검출 (detect) 은 line_extract.
@@ -68,7 +70,9 @@ def line_mask(rgb, lp):
 
 
 def occluder_mask(boxes, cam, lp):
-    """Return a uint8 mask of pixels covered by boxes (cx, cy, yaw, hl, hw[, height], base frame); height = box_h."""
+    """Return a uint8 mask of pixels covered by boxes (cx, cy, yaw, hl, hw[, height],
+    base frame); height = box_h.
+    """
     occ = np.zeros((cam.size[1], cam.size[0]), np.uint8)
     for cx, cy, yaw, hl, hw, *h in boxes:
         # 높이 없으면 이웃 차 높이
@@ -94,7 +98,9 @@ def occluder_mask(boxes, cam, lp):
 
 
 def top_view(mask, cam, lp, flags=cv2.INTER_NEAREST, border=cv2.BORDER_CONSTANT):
-    """Return the image warped onto the ground grid (rows = y from -side, cols = x from 0, res m/cell)."""
+    """Return the image warped onto the ground grid (rows = y from -side, cols = x from
+    0, res m/cell).
+    """
     nx, ny = int(lp.far / lp.res) + 1, int(2 * lp.side / lp.res) + 1  # 격자 크기
     corners = np.array(
         [[lp.near, -lp.side], [lp.near, lp.side], [lp.far, lp.side], [lp.far, -lp.side]]

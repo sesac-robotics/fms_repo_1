@@ -1,6 +1,9 @@
-"""src/pinky_wall_parking_sim/pinky_wall_parking_sim/scan_model.py - 이상적인 시뮬 스캔에 실물 라이다 특성 덧입히기
+"""src/pinky_wall_parking_sim/pinky_wall_parking_sim/scan_model.py
 
-역할: MuJoCo 브리지 스캔 (잡음·점 빠짐 없음) 을 실물 RPLIDAR C1 처럼 바꾼다 (시뮬레이터 센서 잡음 모델, Gazebo ray noise 와 같은 역할).
+이상적인 시뮬 스캔에 실물 라이다 특성 덧입히기
+
+역할: MuJoCo 브리지 스캔 (잡음·점 빠짐 없음) 을 실물 RPLIDAR C1 처럼 바꾼다 (시뮬레이터 센서 잡음 모델, Gazebo ray noise
+      와 같은 역할).
 방법 (스캔 1장, 순서대로):
   1. 입사각별 점 빠짐: 이웃 두 점으로 면 방향을 구해 광선과 면 사이 각 (0 = 스침, 90 = 정면) 을 구하고 (정답 거리로 판정),
      return_deg 구간별 돌아옴 확률 return_prob 로 스캔마다 점을 남기거나 뺌 (판정 못 한 끝점·끊긴 곳은 남김)
@@ -9,8 +12,8 @@
   4. near_drop 미만: 점 없음 (실물은 값이 들쭉날쭉, 처리 쪽에서 버림)
   5. 장착 yaw: angle_min 을 -yaw_offset 만큼 옮김 (처리 쪽 laser_yaw_offset_deg 로 되돌리면 정답 방향)
   6. 로봇 몸 점 (선택): 라이다 좌표 점 목록을 가장 가까운 광선에 넣음
-- 값 근거: 1 = 실측 (p1~p5, c1~c5 녹화, runs/bag_dropout.py), 2, 4, 5 = 실측 (2026-11-17 ~ 18 녹화),
-  3 = 실측 (광선별 흔들림 중앙값, runs/bag_noise_bins.py), 6 = 위치만 실측
+- 값 근거: 1 = 실측 (p1~p5, c1~c5 녹화, runs/bag_dropout.py), 2, 4, 5 = 실측 (2026-11-17 ~ 18
+  녹화), 3 = 실측 (광선별 흔들림 중앙값, runs/bag_noise_bins.py), 6 = 위치만 실측
 - 점 없음 = inf (LaserScan 관례, 처리 쪽 isfinite 로 걸러짐)
 실행: 라이브러리 (scan_realism_node, 단위 시험에서 호출)
 """
@@ -53,7 +56,9 @@ class ScanModel:
 
 
 def incidence(r, angles, inc, model):
-    """Return the angle (deg) between each ray and its surface from the two neighbor points, nan if not judged."""
+    """Return the angle (deg) between each ray and its surface from the two neighbor
+    points, nan if not judged.
+    """
     ok = np.isfinite(r)
     p = np.column_stack(
         [np.where(ok, r, 0.0) * np.cos(angles), np.where(ok, r, 0.0) * np.sin(angles)]
@@ -75,7 +80,9 @@ def incidence(r, angles, inc, model):
 
 
 def lost_mask(r, angles, inc, model, rng):
-    """Return True where the point is dropped by the incidence-angle return probability."""
+    """Return True where the point is dropped by the incidence-angle return
+    probability.
+    """
     if not model.return_prob:
         return np.zeros(len(r), dtype=bool)
     ang = incidence(r, angles, inc, model)
@@ -86,7 +93,9 @@ def lost_mask(r, angles, inc, model, rng):
 
 
 def near_bias(r_true, model, iters=30):
-    """Return measured range for true range, inverting the real correction table (bias given at measured range)."""
+    """Return measured range for true range, inverting the real correction table (bias
+    given at measured range).
+    """
     r = np.array(r_true, dtype=float)
     if not model.near_r:
         return r
@@ -99,7 +108,9 @@ def near_bias(r_true, model, iters=30):
 
 
 def add_self_points(r, angle_min, inc, model):
-    """Put the robot body points (laser frame) into the nearest rays when closer than the current range."""
+    """Put the robot body points (laser frame) into the nearest rays when closer than
+    the current range.
+    """
     pts = np.asarray(model.self_points, dtype=float).reshape(-1, 2)
     for x, y in pts:
         i = int(round((math.atan2(y, x) - angle_min) / inc)) % len(r)
@@ -108,7 +119,9 @@ def add_self_points(r, angle_min, inc, model):
 
 
 def apply(ranges, angle_min, inc, model, rng):
-    """Return (ranges, angle_min) of the realistic scan for an ideal scan (inf = no return)."""
+    """Return (ranges, angle_min) of the realistic scan for an ideal scan (inf = no
+    return).
+    """
     r = np.array(ranges, dtype=float)
     angles = angle_min + inc * np.arange(len(r))
     lost = lost_mask(r, angles, inc, model, rng)  # 정답 거리로 판정

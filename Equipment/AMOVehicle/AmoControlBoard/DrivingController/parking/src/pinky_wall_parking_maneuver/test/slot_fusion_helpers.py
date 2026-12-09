@@ -1,7 +1,7 @@
 """src/pinky_wall_parking_maneuver/test/slot_fusion_helpers.py - 칸 융합 시험 장면
 
-역할: slot_fusion 시험의 장면 (20 deg 돌린 지도, 빈 칸·이웃 차·차선·연석 선) 과 도우미 (to_map, seg, div, run, err).
-      (test_slot_fusion.py 에서 나눔, 파일 200 줄 규칙)
+역할: slot_fusion 시험의 장면 (20 deg 돌린 지도, 빈 칸·이웃 차·차선·연석 선) 과 도우미 (to_map, seg, div, run,
+      err). (test_slot_fusion.py 에서 나눔, 파일 200 줄 규칙)
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------

@@ -1,4 +1,6 @@
-"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/slot_free.py - 칸 선을 이미 넘은 자세에서 정렬을 시작하게 하기
+"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/slot_free.py
+
+칸 선을 이미 넘은 자세에서 정렬을 시작하게 하기
 
 역할: 주행이 끝난 자세가 칸 선 (연석 선, 앞뒤 이웃 칸) 을 조금 넘어 있어도 마무리 정렬 경로를 찾을 수 있게 한다. ROS 미사용.
 배경: 칸 안 탐색 (slot_search.InSlot) 은 선을 장애물 상자로 둔다. 시작 자세가 그 상자와 겹치면 모든 움직임이 첫 점부터
@@ -23,9 +25,11 @@ EPS = 1e-6  # 맞닿음 = 겹침으로 보는 판정 대비 (m)
 
 
 def free_lines(ins, p, cars):
-    """Pull back the slot-line boxes that the body at slot pose p already overlaps, so that moves can start there.
+    """Pull back the slot-line boxes that the body at slot pose p already overlaps, so
+    that moves can start there.
 
-    Boxes after the first `cars` are lines (curb, then the neighbor slots); car boxes are never changed.
+    Boxes after the first `cars` are lines (curb, then the neighbor slots); car boxes
+    are never changed.
     """
     cx, cy, c, s, hl, hw = ins.body(p)  # 차체 상자
     # 칸 좌표 축으로 본 차체 반치수

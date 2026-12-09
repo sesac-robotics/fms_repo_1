@@ -1,7 +1,7 @@
 """tools/real/bag_draw.py - bag 영상 (bag_video) 의 그리기 도구: 색, 한글 상태 이름, 글자, 좌표 -> 화면
 
-역할: 위에서 본 판 그리기 (View: odom m -> 왼쪽 판 px, 10 cm 격자, rect: 사각형), 글자 (Writer: 한글은 PIL + 한글 글꼴
-      (fc-match), 없으면 OpenCV 영어), 상태 이름 -> 한글 이름과 하는 일 (state_ko), 계획 경로를 전진·후진 구간으로
+역할: 위에서 본 판 그리기 (View: odom m -> 왼쪽 판 px, 10 cm 격자, rect: 사각형), 글자 (Writer: 한글은 PIL + 한글
+      글꼴 (fc-match), 없으면 OpenCV 영어), 상태 이름 -> 한글 이름과 하는 일 (state_ko), 계획 경로를 전진·후진 구간으로
       나누기 (path_segments) 와 지금 위치 (track), 영상에 담을 시간 구간 (drive_span).
 실행: 라이브러리 (bag_video 에서 호출).
 """
@@ -32,7 +32,9 @@ COL = {
 
 
 def path_segments(path):
-    """Split a planned path [(x, y, yaw)] into gears: list of (direction +1 forward / -1 reverse, start, end index)."""
+    """Split a planned path [(x, y, yaw)] into gears: list of (direction +1 forward / -1
+    reverse, start, end index).
+    """
     segs, cur, start = [], 0, 0
     for i in range(1, len(path)):
         dx, dy = path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]
@@ -50,7 +52,9 @@ def path_segments(path):
 
 
 def track(path, prog, pose, ahead=40):
-    """Return the path index the robot is at: nearest point (position + heading) from prog to prog + ahead."""
+    """Return the path index the robot is at: nearest point (position + heading) from
+    prog to prog + ahead.
+    """
     best, bi = 1e9, prog
     for i in range(prog, min(len(path), prog + ahead)):
         x, y, a = path[i]
@@ -118,7 +122,9 @@ def rect(view, img, pose, xs, hw, color, thick=2):
 
 
 def drive_span(ev, first, last, before=1.0, after=3.0):
-    """Return (start, end): from 1 s before the first move command to 3 s after parking ends (DONE / FAIL)."""
+    """Return (start, end): from 1 s before the first move command to 3 s after parking
+    ends (DONE / FAIL).
+    """
     moves = [t for t, (v, w) in ev['cmd'] if abs(v) > 1e-3 or abs(w) > 1e-3]
     if not moves:
         return first, last

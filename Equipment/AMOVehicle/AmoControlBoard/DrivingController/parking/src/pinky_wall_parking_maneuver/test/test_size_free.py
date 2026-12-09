@@ -1,4 +1,6 @@
-"""src/pinky_wall_parking_maneuver/test/test_size_free.py - slot_fusion size_free (표준 칸 크기 없이) 단위 시험
+"""src/pinky_wall_parking_maneuver/test/test_size_free.py
+
+slot_fusion size_free (표준 칸 크기 없이) 단위 시험
 
 역할: 표준 (240 x 130) 과 다른 칸 (길이 250, 폭 148 mm, 실물 판 손 측정과 비슷) 을 size_free 로 찾을 때 잰 크기를 그대로
       쓰는지, 네 변 중 하나라도 안 보이면 칸으로 잡지 않는지 확인.
@@ -8,14 +10,16 @@
       - 나눔 선 하나만: 후보 없음 (표준 방식은 선 하나 + 표준 길이로 칸을 만듦)
       - 연석 선 없음: 후보 없음, diag 이유 no curb line
       - 선 없이 라이다 앞뒤 차만: 후보 없음 (라이다 빈 공간 칸 안 씀)
-      - 나눔 선 간격 150 mm (로봇 x 1.5 = 177 미만): 후보 없음. 320 mm (로봇 x 2.5 = 295 넘고, 둘로 나누면 160 = 하한 미만):
+      - 나눔 선 간격 150 mm (로봇 x 1.5 = 177 미만): 후보 없음. 320 mm (로봇 x 2.5 = 295 넘고, 둘로 나누면 160
+        = 하한 미만):
         후보 없음. 400 mm: 칸 두 개 (200 mm) 로 나눔
       - 연석 선이 차선 쪽 선에서 100 mm (하한 120 미만, 칸 안 가짜 선): 그 선은 연석이 아님 -> 더 먼 148 mm 선을 연석으로
       - 칸 두 개 건넌 나눔 선 두 개 (간격 500, 가운데 선은 안 보임, 앞 칸에 이웃): 둘로 나눠 빈 칸 = 앞 cam, 뒤 pitch
         (실물 r1: 칸 A 앞 선과 칸 B·C 사이 선만 보임)
       - DividerMemory: 앞 나눔 선만 두 번 본 뒤 지도에서 사라지고 뒤 나눔 선만 보여도 칸을 찾음. 한 번만 본 선은 안 씀.
         연석 선이 사라진 영상에서는 전에 잰 폭을 씀
-실행: cd ~/pinky_wall_parking && python3 -m pytest -q src/pinky_wall_parking_maneuver/test/test_size_free.py
+실행: cd ~/pinky_wall_parking && python3 -m pytest -q
+        src/pinky_wall_parking_maneuver/test/test_size_free.py
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------

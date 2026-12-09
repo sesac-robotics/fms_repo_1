@@ -5,12 +5,13 @@
       1. 차선 흰 선의 로봇 쪽 가장자리까지 옆 거리를 앞쪽 여러 거리 (로봇 중심에서 앞으로 160 ~ 440 mm) 에서,
       2. 가장 가까운 나눔 선의 로봇 쪽 가장자리까지 앞 거리를
       재고, 자로 잰 세 값 (그림 board/cam_check_points_2026-12-08.png) 으로 계산한 값과 나란히 낸다.
-      자 값 -> 기대값: 옆 거리 (x) = [2] + 차체 반폭 + ([2] - [3]) / 76 x  (x = 바퀴 축에서 앞으로, mm. 76 = 뒤 끝까지)
-                       앞 거리 = [1] (차체 앞 끝 기준)
+      자 값 -> 기대값: 옆 거리 (x) = [2] + 차체 반폭 + ([2] - [3]) / 76 x  (x = 바퀴 축에서 앞으로, mm. 76 =
+                       뒤 끝까지) 앞 거리 = [1] (차체 앞 끝 기준)
       카메라 값이 모든 거리에서 같은 비율로 짧으면 높이·눈금, 멀수록 더 어긋나면 기울기·좌우 방향 쪽 (판정은 사람이 함).
       로봇 코드를 바꾸지 않음. 로봇은 움직이지 않아야 함 (odom 은 안 씀).
 실행: cd ~/pinky_wall_parking && source install/setup.bash &&
-      PYTHONNOUSERSITE=1 python3 tools/check/cam_check.py ~/bags/cam_check_1 --front 220 --wheel 40 --rear 41
+      PYTHONNOUSERSITE=1 python3 tools/check/cam_check.py ~/bags/cam_check_1 --front 220
+      --wheel 40 --rear 41
 """
 
 # --- 표준 라이브러리 --------------------------------------------------------------
@@ -53,7 +54,9 @@ def images(bag, n=15):
 
 
 def measure(rgbs, cam_file, line=0.010):
-    """Return (lane rows [(x, edge lateral, seen width)], divider edge x, map lines, lane angle deg), robot frame."""
+    """Return (lane rows [(x, edge lateral, seen width)], divider edge x, map lines,
+    lane angle deg), robot frame.
+    """
     lmap = LineMap.with_camera(cam_file, TOL)  # 탐색과 같은 선 뽑기, 같은 범위
     for rgb in rgbs:
         lmap.add(rgb, (0.0, 0.0, 0.0), [])
@@ -148,7 +151,8 @@ def main():
     half, rear, front = op.body_w * 1000, -op.body_x[0] * 1000, op.body_x[1] * 1000
     slope = (a.wheel - a.rear) / rear
     print(
-        f'[cam] 영상 {len(rgbs)} 장. 자로 본 로봇 각도 {math.degrees(math.atan(-slope)):+.2f} deg (+ = 앞이 선 쪽)'
+        f'[cam] 영상 {len(rgbs)} 장. 자로 본 로봇 각도 '
+        f'{math.degrees(math.atan(-slope)):+.2f} deg (+ = 앞이 선 쪽)'
     )
     print('[cam] 차선 가장자리까지 옆 거리 (로봇 중심선 기준, mm)')
     print('[cam]   앞 거리   카메라     자   차이   비율   보인 선 폭')
@@ -156,7 +160,8 @@ def main():
         want = a.wheel + half + slope * x * 1000
         got = lat * 1000
         print(
-            f'[cam]   {x * 1000:5.0f}  {got:7.1f} {want:6.1f} {got - want:+6.1f}  {got / want:5.3f}   '
+            f'[cam]   {x * 1000:5.0f}  {got:7.1f} {want:6.1f} {got - want:+6.1f}  '
+            f'{got / want:5.3f}   '
             f'{wid * 1000:5.1f}',
             flush=True,
         )
@@ -165,7 +170,8 @@ def main():
             [r[0] * 1000 for r in rows], [r[1] * 1000 for r in rows], 1
         )  # 옆 거리 = b + k x
         print(
-            f'[cam] 카메라로 본 로봇 각도 {ang:+.2f} deg, 바퀴 축 옆 (x = 0) 으로 늘린 옆 거리: 카메라 {b:.1f}, '
+            f'[cam] 카메라로 본 로봇 각도 {ang:+.2f} deg, 바퀴 축 옆 (x = 0) 으로 늘린 옆 거리: 카메라 '
+            f'{b:.1f}, '
             f'자 {a.wheel + half:.1f}, 차이 {b - a.wheel - half:+.1f} mm'
         )
     else:
@@ -176,7 +182,8 @@ def main():
         got = div * 1000 - front
         print(
             f'[cam] 나눔 선 가장자리까지 앞 거리 (차체 앞 끝 기준, mm): 카메라 {got:.1f}, 자 {a.front:.1f}, '
-            f'차이 {got - a.front:+.1f}, 비율 {(got + front) / (a.front + front):.3f} (바퀴 축 기준)'
+            f'차이 {got - a.front:+.1f}, 비율 {(got + front) / (a.front + front):.3f} '
+            '(바퀴 축 기준)'
         )
 
 

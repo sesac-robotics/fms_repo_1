@@ -1,7 +1,9 @@
-"""src/pinky_wall_parking_perception/pinky_wall_parking_perception/segment.py - 직선 조각과 직선 맞춤
+"""src/pinky_wall_parking_perception/pinky_wall_parking_perception/segment.py
 
-역할: 직선 조각 결과 (Segment) 와 점 묶음에 전체 최소제곱 (PCA) 으로 직선을 맞추는 fit_segment. (line_extraction.py 에서 나눔, 파일
-      200 줄 규칙)
+직선 조각과 직선 맞춤
+
+역할: 직선 조각 결과 (Segment) 와 점 묶음에 전체 최소제곱 (PCA) 으로 직선을 맞추는 fit_segment. (line_extraction.py
+      에서 나눔, 파일 200 줄 규칙)
 """
 
 # ==================== 표준 라이브러리 ======================

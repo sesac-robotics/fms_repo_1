@@ -4,10 +4,11 @@
 역할: 탐색 주행 bag 의 영상을 기울기 값을 바꿔 가며 바닥 지도에 쌓아, 선이 가장 또렷하게 겹치는 기울기를 찾는다.
       보정값이 맞으면 로봇이 움직여도 같은 선이 지도의 같은 자리에 쌓이고 (또렷), 틀리면 거리마다 다른 자리에 찍혀 번진다.
       보정 파일 값 (camera_pinky1.yaml tilt_deg) 과 가장 또렷한 값이 다르면 카메라가 보정 때와 다르게 기울어 있다는 뜻.
-방법: 탐색 구간 (CRUISE ~ STOP/FAIL) 영상을 0.2 s 마다, 찍힌 시각의 odom (출발 기준) 으로 LineMap 에 쌓음 (가림 없음).
-      또렷함 = 선으로 찍힌 지도 칸의 평균 겹침 수 (sum(hit^2) / sum(hit)). 기울기마다 한 줄, 끝에 가장 또렷한 값.
+방법: 탐색 구간 (CRUISE ~ STOP/FAIL) 영상을 0.2 s 마다, 찍힌 시각의 odom (출발 기준) 으로 LineMap 에 쌓음 (가림
+      없음). 또렷함 = 선으로 찍힌 지도 칸의 평균 겹침 수 (sum(hit^2) / sum(hit)). 기울기마다 한 줄, 끝에 가장 또렷한 값.
 실행: cd ~/pinky_wall_parking && source install/setup.bash &&
-      PYTHONNOUSERSITE=1 python3 tools/real/cam_tilt_check.py ~/bags/<bag 폴더> [<bag 폴더> ...]
+      PYTHONNOUSERSITE=1 python3 tools/real/cam_tilt_check.py ~/bags/<bag 폴더> [<bag 폴더>
+      ...]
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
@@ -45,7 +46,9 @@ STEPS = [
 
 
 def frames(bag):
-    """Return [(robot pose in the start frame, rgb image)] of the search drive, one per 0.2 s."""
+    """Return [(robot pose in the start frame, rgb image)] of the search drive, one per
+    0.2 s.
+    """
     ev, _ = load(bag)
     od = np.array(ev['odom'])
     od[:, 3] = np.unwrap(od[:, 3])
@@ -76,7 +79,9 @@ def frames(bag):
 
 
 def sharpness(seq, c, tilt):
-    """Return the mean overlap of line cells when the images are stacked with camera tilt (deg)."""
+    """Return the mean overlap of line cells when the images are stacked with camera
+    tilt (deg).
+    """
     cam = Camera(
         CamParams(
             width=int(c['image_width']),
@@ -118,7 +123,8 @@ def main():
             )
             continue
         print(
-            f'[tilt] {os.path.basename(bag)}: 영상 {len(seq)} 장, 이동 {seq[-1][0][0] * 1000:.0f} mm',
+            f'[tilt] {os.path.basename(bag)}: 영상 {len(seq)} 장, 이동 '
+            f'{seq[-1][0][0] * 1000:.0f} mm',
             flush=True,
         )
         score = {}
@@ -130,7 +136,8 @@ def main():
             )
         best = max(score, key=score.get)
         print(
-            f'[tilt]   가장 또렷한 기울기 {best:.2f} deg (보정 파일 {base:.2f} deg, 차이 {best - base:+.2f})',
+            f'[tilt]   가장 또렷한 기울기 {best:.2f} deg (보정 파일 {base:.2f} deg, 차이 '
+            f'{best - base:+.2f})',
             flush=True,
         )
 

@@ -1,13 +1,14 @@
 """src/pinky_wall_parking_maneuver/launch/slot_parallel_sim.launch.py - 시뮬 라인 평행 칸 주차 실행
 
 실행 구성:
-  1. 시뮬 (pinky_wall_parking_sim/scene_sim.launch.py): scene (기본 scene_line_parallel.yaml = 170 mm 칸,
-     scene_line_parallel_230.yaml = 230 mm 칸. 칸 3 개, 앞뒤 칸에 핑키)
+  1. 시뮬 (pinky_wall_parking_sim/scene_sim.launch.py): scene (기본 scene_line_parallel.yaml
+     = 170 mm 칸, scene_line_parallel_230.yaml = 230 mm 칸. 칸 3 개, 앞뒤 칸에 핑키)
   2. slot_parallel_node: 정지 관측 (라이다 퍼크 -> 이웃 OBB) -> 칸 경로 계획 -> 차량식 추종 -> 마무리 정렬
   3. (search:=true) slot_search_node: 칸 위치 모름 -> 차선 따라 직진, 카메라 칸 선 + 라이다 앞뒤 차로 칸 확정
-     -> slot_parallel/goal -> 2 가 바로 주차. 카메라 켬 (camera true, physics_config 비우면 mujoco_real_camera.yaml).
-     2 의 slot_x / slot_y 는 이때 평가 (eval) 의 정답 칸으로만 쓰임
-- 모두 use_sim_time (시뮬 /clock). 칸 위치 = 장면의 가운데 칸 (장면 좌표 (slot_x, slot_y), 0 deg, 차선 = 칸 왼쪽)
+     -> slot_parallel/goal -> 2 가 바로 주차. 카메라 켬 (camera true, physics_config 비우면
+     mujoco_real_camera.yaml). 2 의 slot_x / slot_y 는 이때 평가 (eval) 의 정답 칸으로만 쓰임
+- 모두 use_sim_time (시뮬 /clock). 칸 위치 = 장면의 가운데 칸 (장면 좌표 (slot_x, slot_y), 0 deg, 차선 = 칸
+  왼쪽)
 - 칸 밖 계획 범위 = 주차 노드가 칸 기준으로 정함 (slot_parallel.plan_area, 판 크기 안 씀)
 - start_y: 로봇 출발 y (장면 좌표, 비우면 0 = 장면 YAML 의 start). 노드에는 출발 (odom 원점) 기준으로 바꿔
   slot_y - start_y 를 넘김 (두 라인 장면 모두 YAML start = 원점)

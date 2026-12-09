@@ -1,4 +1,6 @@
-"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/slot_goal.py - 탐색 노드 -> 주차 노드로 넘기는 칸 정보
+"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/slot_goal.py
+
+탐색 노드 -> 주차 노드로 넘기는 칸 정보
 
 역할: 탐색 노드 (slot_search_node) 가 찾은 칸을 주차 노드 (slot_parallel_node) 에 넘기는 토픽을 한곳에 모은다.
 - 토픽 (모두 odom, 같은 header 시각. goal 을 마지막에 보냄):
@@ -7,8 +9,8 @@
     slot_parallel/goal_occ  (PoseArray): 탐색 중 라이다로 본 물체 격자 중심 (모양 무관, 칸 둘레만). 없으면 빈 목록
     slot_parallel/goal      (PoseStamped): 칸 중심과 길이 방향
 방법: GoalSender.send 가 네 메시지를 같은 시각으로 보내고, GoalInbox 가 시각별로 크기·이웃 차를 기억했다가 goal 이 오면
-      on_goal (칸 자세, 시각) 을 부른다. 받는 쪽은 같은 시각의 sizes / cars / occ 로 그 칸의 크기·이웃을 찾는다 (최근 5 개 보관).
-      이웃 차를 함께 넘기므로 주차 노드는 멈춘 채 다시 관측하지 않고 바로 계획을 시작할 수 있다.
+      on_goal (칸 자세, 시각) 을 부른다. 받는 쪽은 같은 시각의 sizes / cars / occ 로 그 칸의 크기·이웃을 찾는다 (최근 5
+      개 보관). 이웃 차를 함께 넘기므로 주차 노드는 멈춘 채 다시 관측하지 않고 바로 계획을 시작할 수 있다.
 실행: 라이브러리 (slot_search_node, slot_parallel_node 에서 호출)
 """
 
@@ -45,7 +47,9 @@ def points_msg(header, pts):
 
 
 def pack(pose, size, cars, now, occ=()):
-    """Return (size, cars, occ, goal) messages: slot pose (x, y, yaw), size (length, width), cars, cells; time now."""
+    """Return (size, cars, occ, goal) messages: slot pose (x, y, yaw), size (length,
+    width), cars, cells; time now.
+    """
     goal = PoseStamped()
     goal.header.frame_id, goal.header.stamp = 'odom', now
     goal.pose.position.x, goal.pose.position.y = float(pose[0]), float(pose[1])
@@ -59,7 +63,9 @@ def pack(pose, size, cars, now, occ=()):
 
 
 class GoalSender:
-    """Publish a found slot (size, neighbor cars, occupied cells, then pose) with one header time."""
+    """Publish a found slot (size, neighbor cars, occupied cells, then pose) with one
+    header time.
+    """
 
     def __init__(self, node):
         self.pubs = [node.create_publisher(kind, name, 10) for kind, name in TOPICS]
@@ -70,7 +76,9 @@ class GoalSender:
 
 
 class GoalInbox:
-    """Keep sizes, cars and occupied cells by header time; call on_goal(pose (x, y, yaw), time) when a goal arrives."""
+    """Keep sizes, cars and occupied cells by header time; call on_goal(pose (x, y,
+    yaw), time) when a goal arrives.
+    """
 
     def __init__(self, node, on_goal):
         # 시각 -> (길이, 폭) / [(x, y), ...]

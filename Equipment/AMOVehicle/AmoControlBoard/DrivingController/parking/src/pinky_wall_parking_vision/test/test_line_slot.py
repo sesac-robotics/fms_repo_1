@@ -8,7 +8,8 @@
       - 세워 둔 차의 파란 바퀴 (차선 쪽 옆면, 높이 56 mm) 를 그리면 비스듬한 가짜 선이 생기고,
         그 차 상자 (boxes) 를 주면 가짜 선이 사라지고 차선 쪽 선은 그대로 찾음
       - 세워 둔 차 옆을 지날 때 상자를 줘도 차 옆 5 mm 의 차선 쪽 선은 지워지지 않음 (바닥면 여유 0)
-실행: cd ~/pinky_wall_parking && python3 -m pytest -q src/pinky_wall_parking_vision/test/test_line_slot.py
+실행: cd ~/pinky_wall_parking && python3 -m pytest -q
+        src/pinky_wall_parking_vision/test/test_line_slot.py
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
@@ -32,7 +33,9 @@ CAR = (0.370, -0.200, 0.0, 0.059, 0.055)  # 그 차 상자 (world, 차체 중심
 
 
 def render(pose, width=0.005, wheel=False, line=BLUE, floor=WHITE):
-    """Return a synthetic RGB image of the slot lines (and a wheel, yaw 0 poses) seen from robot pose."""
+    """Return a synthetic RGB image of the slot lines (and a wheel, yaw 0 poses) seen
+    from robot pose.
+    """
     v, u = np.mgrid[0 : 480 * SS, 0 : 640 * SS]
     uu, vv = (u.ravel() + 0.5) / SS - 0.5, (v.ravel() + 0.5) / SS - 0.5
     g, ok = CAM.ground(uu, vv)  # 부분 픽셀 -> 바닥

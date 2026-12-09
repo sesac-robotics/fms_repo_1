@@ -1,13 +1,16 @@
-"""src/pinky_wall_parking_maneuver/test/test_short_gear.py - 주행 경로 끝의 짧은 기어 추종 시험 (PathFollower 의 short)
+"""src/pinky_wall_parking_maneuver/test/test_short_gear.py
+
+주행 경로 끝의 짧은 기어 추종 시험 (PathFollower 의 short)
 
 역할: 긴 주차 경로 끝에 붙은 앞보기 거리 (30 mm) 보다 짧은 기어가 방향을 실제로 고치는지 확인한다.
-방법: 12-04 시뮬 후진 진입과 같은 칸 (길이 0.230, 앞뒤 핑키) 과 출발 (0.06, -0.061, 0) 으로 plan_slot_parallel 을 계획하고
-      단륜차 (dt 0.01 s, 명령 0.05 s 마다, 명령 지연 0 / 0.05 s) 로 추종
+방법: 12-04 시뮬 후진 진입과 같은 칸 (길이 0.230, 앞뒤 핑키) 과 출발 (0.06, -0.061, 0) 으로 plan_slot_parallel
+      을 계획하고 단륜차 (dt 0.01 s, 명령 0.05 s 마다, 명령 지연 0 / 0.05 s) 로 추종
       - short 를 안 주면 모든 기어가 p (기존 그대로, T 주차 등 다른 주행), 주면 앞보기보다 짧은 기어만 short
       - 후진 진입: 짧은 기어도 pure pursuit 면 주행 끝 방향이 0.5 deg 넘게 남음 (12-04 시뮬 -1.2 deg 와 같은 쪽),
         짧은 기어를 ALIGN 과 같은 방향 추종 (yaw_len 0.02, 끝 1 mm) 으로 따르면 0.5 deg 안
       - 전진 진입: 나빠지지 않음 (0.5 deg 안)
-실행: cd ~/pinky_wall_parking && python3 -m pytest -q src/pinky_wall_parking_maneuver/test/test_short_gear.py
+실행: cd ~/pinky_wall_parking && python3 -m pytest -q
+        src/pinky_wall_parking_maneuver/test/test_short_gear.py
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------

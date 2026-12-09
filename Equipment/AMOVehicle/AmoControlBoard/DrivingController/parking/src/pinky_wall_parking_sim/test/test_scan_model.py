@@ -2,7 +2,8 @@
 
 역할: 실물 라이다 특성 (근거리 오차, 6 cm 미만, 입사각별 점 빠짐, 잡음, 장착 yaw, 몸 점) 이 하나씩 맞게 들어가는지 확인한다.
 방법: 정면 벽 (x = d) 을 1° 간격 광선으로 잰 이상적인 스캔을 만들어 넣음 (ROS 불필요).
-실행: cd ~/pinky_wall_parking/src/pinky_wall_parking_sim && python3 -m pytest -q test/test_scan_model.py
+실행: cd ~/pinky_wall_parking/src/pinky_wall_parking_sim && python3 -m pytest -q
+        test/test_scan_model.py
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------

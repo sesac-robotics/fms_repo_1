@@ -1,4 +1,6 @@
-"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/grid_heuristic.py - 장애물을 반영한 2D 거리 (Hybrid A* 휴리스틱)
+"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/grid_heuristic.py
+
+장애물을 반영한 2D 거리 (Hybrid A* 휴리스틱)
 
 역할: 목표까지 차체 중심이 갈 수 있는 최단 거리 (방향 무시) 를 격자에서 미리 구한다. ROS 미사용.
 방법: Hybrid A* (Dolgov 2008) 의 두 번째 휴리스틱. 격자 20 mm, 8 방향 다익스트라.

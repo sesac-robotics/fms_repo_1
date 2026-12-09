@@ -1,18 +1,22 @@
-"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/lane_keep.py - 탐색 주행을 차선 쪽 선에 맞추기 (선 기준 주행)
+"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/lane_keep.py
+
+탐색 주행을 차선 쪽 선에 맞추기 (선 기준 주행)
 
 역할: 칸 탐색 중 카메라 선 지도의 차선 쪽 선과 나란히, 선에서 정한 옆 거리로 달리게 하는 회전 속도를 낸다. ROS 미사용.
 방법: (차선 유지 주행: 선 검출 -> 선과의 옆 오차·방향 오차로 조향)
-      - 선: slot_fusion.frame (칸을 찾을 때와 같은 차선 쪽 선. 진행 방향과 lane_deg 안, min_lane 이상, 가장 가까운 선).
-        영상마다 (선 지도가 바뀔 때) 다시 고름. 못 고르면 마지막 선을 그대로 씀
-      - 목표 옆 거리 offset = 차체 반폭 + 회전 때 모서리가 밖으로 나가는 양 + 장애물 여유 (ObsParams, CarParams, 로봇 값).
-        모서리 = 최소 회전 반경 R 로 칸 반대쪽으로 꺾을 때 차체 앞·뒤 끝 모서리 (주차 첫 움직임이 그렇게 꺾음, 12-04 시뮬:
+      - 선: slot_fusion.frame (칸을 찾을 때와 같은 차선 쪽 선. 진행 방향과 lane_deg 안, min_lane 이상, 가장 가까운
+        선). 영상마다 (선 지도가 바뀔 때) 다시 고름. 못 고르면 마지막 선을 그대로 씀
+      - 목표 옆 거리 offset = 차체 반폭 + 회전 때 모서리가 밖으로 나가는 양 + 장애물 여유 (ObsParams, CarParams, 로봇
+        값). 모서리 = 최소 회전 반경 R 로 칸 반대쪽으로 꺾을 때 차체 앞·뒤 끝 모서리 (주차 첫 움직임이 그렇게 꺾음, 12-04 시뮬:
         65 mm 에서 뒷모서리가 칸 줄 띠에 들어감). 선에 가까울수록 앞 카메라가 칸 앞부분을 일찍 봄
-      - 조향: 목표 방향 = 선 방향 + 옆 오차를 줄이는 각 atan (옆 오차 / R), 그 각은 lane_deg 의 절반 안 (lane_deg 를 넘어
-        돌면 frame 이 그 선을 차선 쪽 선으로 안 고름. 한도 = lane_deg 이면 약 15 deg 까지 돌아 여유가 없고, 선 각도·자세
-        오차가 더해져 선을 잃음, 12-04 시뮬 50 mm/s BC_A_r -> 절반 = 오차 여유). w = v x (방향 오차 / lookahead), |w| <= v / R
-      - 선을 보기 전: 출발 방향 유지 (w = -k_yaw x 출발 기준 방향, 기존 탐색과 같음). side, approach_deg 를 주면 (탐색 노드):
-        a) 라이다 이웃 줄 (set_row: 칸 쪽 옆 row_lat 안의 이웃 중심 2 개 이상, 방향 row_deg 안) 이 있으면 그 줄을 차선 대신
-           씀 (차선 = 이웃 줄에서 로봇 쪽으로 칸 반폭, 목표 = 거기서 offset). 선과 같은 조향
+      - 조향: 목표 방향 = 선 방향 + 옆 오차를 줄이는 각 atan (옆 오차 / R), 그 각은 lane_deg 의 절반 안 (lane_deg 를
+        넘어 돌면 frame 이 그 선을 차선 쪽 선으로 안 고름. 한도 = lane_deg 이면 약 15 deg 까지 돌아 여유가 없고, 선
+        각도·자세 오차가 더해져 선을 잃음, 12-04 시뮬 50 mm/s BC_A_r -> 절반 = 오차 여유). w = v x (방향 오차 /
+        lookahead), |w| <= v / R
+      - 선을 보기 전: 출발 방향 유지 (w = -k_yaw x 출발 기준 방향, 기존 탐색과 같음). side, approach_deg 를 주면
+        (탐색 노드):
+        a) 라이다 이웃 줄 (set_row: 칸 쪽 옆 row_lat 안의 이웃 중심 2 개 이상, 방향 row_deg 안) 이 있으면 그 줄을 차선
+           대신 씀 (차선 = 이웃 줄에서 로봇 쪽으로 칸 반폭, 목표 = 거기서 offset). 선과 같은 조향
         b) 없으면 칸 쪽으로 approach_deg 기운 방향 유지 (출발 기준). 출발이 선에서 멀거나 바깥으로 벌어져 카메라가 차선을
            못 보고 칸을 지나치던 문제 (12-07 실물 B·C 이웃 -> A, 옆 약 0.2 m + 바깥 방향 출발)
       - limit (lane_avoid.side_limit, 탐색이 스캔마다 넣음): 칸 쪽에 주차된 물체가 가까우면 목표를 그 한도까지 비켜 감
@@ -34,7 +38,9 @@ from pinky_wall_parking_maneuver.obstacles import ObsParams  # 차체 반폭, �
 
 
 class LaneKeep:
-    """Turn rate for the search drive: parallel to the lane-side line at offset on the robot side."""
+    """Turn rate for the search drive: parallel to the lane-side line at offset on the
+    robot side.
+    """
 
     def __init__(
         self,
@@ -70,7 +76,9 @@ class LaneKeep:
         self.limit = None  # 옆 물체 피하기: 로봇 중심 한도 (lane_avoid)
 
     def set_row(self, cars):
-        """Set the target line from neighbor car centers (start frame) on the slot side; return True if set."""
+        """Set the target line from neighbor car centers (start frame) on the slot side;
+        return True if set.
+        """
         if not self.side:
             return False
         pts = np.array(
@@ -95,7 +103,9 @@ class LaneKeep:
         return True
 
     def update(self, lines, pose):
-        """Update the lane-side line from map lines seen with the robot at pose; return True on the first line."""
+        """Update the lane-side line from map lines seen with the robot at pose; return
+        True on the first line.
+        """
         fr = frame(lines, pose, self.fp)
         if fr is None:
             return False
@@ -139,6 +149,11 @@ class LaneKeep:
         )  # 차량 조건 |w| <= v / R
 
     def text(self, pose):
-        """Return a log text: first seen distance to the line (mm), line angle to the heading (deg), target (mm)."""
+        """Return a log text: first seen distance to the line (mm), line angle to the
+        heading (deg), target (mm).
+        """
         rel = math.degrees(math.remainder(self.line[0] - pose[2], 2 * math.pi))
-        return f'lane keep: line {self.seen * 1000:.1f} mm, {rel:+.1f} deg, target {self.offset * 1000:.0f} mm'
+        return (
+            f'lane keep: line {self.seen * 1000:.1f} mm, {rel:+.1f} deg, target '
+            f'{self.offset * 1000:.0f} mm'
+        )

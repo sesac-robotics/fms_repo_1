@@ -6,7 +6,8 @@
       주차 경로 (style multi) 의 마지막 움직임은 직진: 돌면서 끝나면 정지 위치 오차가 그대로 방향 오차가 됨.
       장면 wall: 찬 칸 하나 + 차로를 가로지른 벽 (1 cm 격자 상자 70 개, 12-09 실물). hits 는 검사할 자세들에서 먼 상자를
       먼저 빼는데, 자세 묶음이 칸 안 / 차로 / 벽 앞 / 벽 위 어디에 있든 스칼라 SAT (상자 전부 검사) 와 같아야 함.
-실행: cd ~/pinky_wall_parking/src/pinky_wall_parking_maneuver && python3 -m pytest -q test/test_slot_search.py
+실행: cd ~/pinky_wall_parking/src/pinky_wall_parking_maneuver && python3 -m pytest -q
+        test/test_slot_search.py
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------

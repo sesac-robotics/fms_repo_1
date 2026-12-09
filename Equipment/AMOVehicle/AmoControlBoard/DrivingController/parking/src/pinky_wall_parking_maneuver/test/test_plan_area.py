@@ -1,12 +1,15 @@
-"""src/pinky_wall_parking_maneuver/test/test_plan_area.py - slot_parallel.plan_area 단위 시험 (판·주차장 크기 없이 계획 범위)
+"""src/pinky_wall_parking_maneuver/test/test_plan_area.py
+
+slot_parallel.plan_area 단위 시험 (판·주차장 크기 없이 계획 범위)
 
 역할: 칸 밖 계획 범위가 찾은 칸과 출발 자세만으로 정해지는지 확인한다.
       - 범위가 칸 네 모서리와 출발 위치를 감쌈
       - odom 원점이 어디든 (실물 odom 은 누적, 1 호기 2026-12-01 출발점 x 0.822 m) 칸·출발과 함께 같은 만큼 옮겨짐
       - 칸이 크면 범위도 커짐 (칸 크기의 배수)
-      - 실물 1 호기 탐색 결과 (칸 240 x 126 mm, 출발 기준 (368, -147) mm, 0.5 deg) 를 odom 0 / 0.822 m 출발에서
-        모두 계획함 (이전: launch 의 판 범위가 odom 원점 기준이라 0.822 m 에서 outside not found)
-실행: cd ~/pinky_wall_parking && python3 -m pytest -q src/pinky_wall_parking_maneuver/test/test_plan_area.py
+      - 실물 1 호기 탐색 결과 (칸 240 x 126 mm, 출발 기준 (368, -147) mm, 0.5 deg) 를 odom 0 / 0.822 m
+        출발에서 모두 계획함 (이전: launch 의 판 범위가 odom 원점 기준이라 0.822 m 에서 outside not found)
+실행: cd ~/pinky_wall_parking && python3 -m pytest -q
+        src/pinky_wall_parking_maneuver/test/test_plan_area.py
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
@@ -34,7 +37,9 @@ SP = replace(
 
 
 def real_case(x0):
-    """Return (start, slot) of the 2026-12-01 real search result with the start at odom x x0."""
+    """Return (start, slot) of the 2026-12-01 real search result with the start at odom
+    x x0.
+    """
     return (x0, 0.0, 0.0), Slot(x0 + 0.368, -0.147, math.radians(0.5), 1)
 
 

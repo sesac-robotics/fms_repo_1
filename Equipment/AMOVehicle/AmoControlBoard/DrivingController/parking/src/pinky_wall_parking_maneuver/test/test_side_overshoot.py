@@ -1,8 +1,10 @@
 """src/pinky_wall_parking_maneuver/test/test_side_overshoot.py - 칸 폭 방향 선 넘침 시험
 
 역할: slot_parallel.side_overshoot 가 차체가 칸의 차선 쪽 / 연석 쪽 선을 넘은 깊이를 맞게 내는지 확인.
-      칸 가운데 = 0, 차선 쪽으로 40 mm = 35 mm (40 + 반폭 55 - 칸 반폭 60), 연석 쪽으로 10 mm = 5 mm, 앞뒤로 밀림 = 0.
-실행: cd ~/pinky_wall_parking/src/pinky_wall_parking_maneuver && python3 -m pytest -q test/test_side_overshoot.py
+      칸 가운데 = 0, 차선 쪽으로 40 mm = 35 mm (40 + 반폭 55 - 칸 반폭 60), 연석 쪽으로 10 mm = 5 mm, 앞뒤로
+      밀림 = 0.
+실행: cd ~/pinky_wall_parking/src/pinky_wall_parking_maneuver && python3 -m pytest -q
+        test/test_side_overshoot.py
 """
 
 # --- 이 패키지 ---------------------------------------------------------------------

@@ -1,8 +1,10 @@
-"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/obstacles.py - 라이다 장애물 (핑키 퍼크 -> OBB) 과 충돌 검사
+"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/obstacles.py
+
+라이다 장애물 (핑키 퍼크 -> OBB) 과 충돌 검사
 
 역할: 라이다 점에서 다른 핑키를 찾아 차체 크기의 장애물로 바꾸고, 내 로봇 자세가 장애물과 겹치는지 판정한다. ROS 미사용.
-방법: 라이다 높이 (약 97 mm) 에서 다른 핑키는 라이다 퍼크 (반지름 25 mm) 의 원호로만 보인다 (시뮬 scan_shape_check: 점 2~6 개).
-      퍼크 중심 = 차체 중심 (base_footprint x -17 mm). 그래서 점 묶음에 반지름 고정 원을 맞춰 중심을 구하고,
+방법: 라이다 높이 (약 97 mm) 에서 다른 핑키는 라이다 퍼크 (반지름 25 mm) 의 원호로만 보인다 (시뮬 scan_shape_check: 점 2~6
+      개). 퍼크 중심 = 차체 중심 (base_footprint x -17 mm). 그래서 점 묶음에 반지름 고정 원을 맞춰 중심을 구하고,
       방향을 알면 그 방향의 상자 (OBB), 모르면 상자가 어느 방향이든 들어가는 원 (반 대각선 80.7 mm + 여유) 으로 둔다.
       충돌: 상자-상자 = SAT (두 상자 축 4 개에 투영해 겹침), 상자-원 = 상자 안 최근접점 거리, 상자-점 = 상자 좌표로 범위 비교.
 실행: 라이브러리 (경로 계획, 단위 시험에서 호출).
@@ -81,7 +83,9 @@ def robot_obb(pose, p, extra=0.0):
 
 
 def pinky_obstacle(center, yaw, p):
-    """Return an Obb (yaw known) or a (center, radius) circle (yaw None) around a puck center."""
+    """Return an Obb (yaw known) or a (center, radius) circle (yaw None) around a puck
+    center.
+    """
     hl, hw, _ = body_half(p)  # 차체 치수
     if yaw is None:
         return (np.asarray(center, dtype=float), math.hypot(hl, hw) + p.margin)
@@ -127,7 +131,9 @@ class Obstacles:
 
 
 def pose_collides(pose, obs, p):
-    """Return True if a Pinky at pose (x, y, yaw) hits any obstacle (points get the margin)."""
+    """Return True if a Pinky at pose (x, y, yaw) hits any obstacle (points get the
+    margin).
+    """
     me = robot_obb(pose, p)  # 내 차체
     if any(obb_overlap(me, b) for b in obs.boxes) or any(
         obb_circle_overlap(me, c, r) for c, r in obs.circles
@@ -137,7 +143,9 @@ def pose_collides(pose, obs, p):
 
 
 def sat_hit(r, b):
-    """Return True if boxes r and b, each (cx, cy, cos, sin, hl, hw), overlap (scalar SAT)."""
+    """Return True if boxes r and b, each (cx, cy, cos, sin, hl, hw), overlap (scalar
+    SAT).
+    """
     dx, dy = b[0] - r[0], b[1] - r[1]  # 중심 차
     for c, s in ((r[2], r[3]), (-r[3], r[2]), (b[2], b[3]), (-b[3], b[2])):
         ra = r[4] * abs(c * r[2] + s * r[3]) + r[5] * abs(

@@ -1,7 +1,10 @@
-"""src/pinky_wall_parking_vision/pinky_wall_parking_vision/map_math.py - 선 지도 계산 (파라미터, 자세 곱, 선 좌표 바꾸기, 자세 보정)
+"""src/pinky_wall_parking_vision/pinky_wall_parking_vision/map_math.py
 
-역할: 선 지도 파라미터 (MapParams), 자세 곱 (compose), 로봇 좌표 선 -> 지도 좌표 (to_map), 선 방향 맞추기 (align), 이번 영상의 차선
-      고르기 (lane_of), 차선 관측으로 odom -> 지도 보정 갱신 (corrected) 을 계산한다. (line_map.py 에서 나눔, 파일 200 줄 규칙)
+선 지도 계산 (파라미터, 자세 곱, 선 좌표 바꾸기, 자세 보정)
+
+역할: 선 지도 파라미터 (MapParams), 자세 곱 (compose), 로봇 좌표 선 -> 지도 좌표 (to_map), 선 방향 맞추기 (align),
+      이번 영상의 차선 고르기 (lane_of), 차선 관측으로 odom -> 지도 보정 갱신 (corrected) 을 계산한다. (line_map.py
+      에서 나눔, 파일 200 줄 규칙)
 """
 
 import math  # 각도
@@ -36,7 +39,9 @@ def to_map(line, pose):
 
 
 def align(line, ref):
-    """Return (theta, d) flipped by pi if needed so that theta is within pi/2 of ref theta."""
+    """Return (theta, d) flipped by pi if needed so that theta is within pi/2 of ref
+    theta.
+    """
     th, d = line
     if abs(math.remainder(th - ref[0], 2 * math.pi)) > math.pi / 2:
         th, d = th + math.pi, -d
@@ -46,7 +51,9 @@ def align(line, ref):
 
 
 def corrected(corr, ref, obs, odom, mp):
-    """Return the new odom -> map correction (corr) after from a lane-line observation made at pose corr o odom."""
+    """Return the new odom -> map correction (corr) after from a lane-line observation
+    made at pose corr o odom.
+    """
     pose = compose(corr, odom)
     dth = math.remainder(ref[0] - obs[0], 2 * math.pi)
     a = mp.gain * max(-math.radians(mp.max_deg), min(math.radians(mp.max_deg), dth))
@@ -62,7 +69,9 @@ def corrected(corr, ref, obs, odom, mp):
 
 
 def lane_of(lines, pose, ref):
-    """Return the lane-side line (map frame) seen in this image, or None (longest fitted line near the ref)."""
+    """Return the lane-side line (map frame) seen in this image, or None (longest fitted
+    line near the ref).
+    """
     cands = [
         align(to_map(ln[:2], pose), ref or (to_map(ln[:2], pose)[0], 0))
         + (ln[3] - ln[2],)

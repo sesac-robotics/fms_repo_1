@@ -1,4 +1,6 @@
-"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/search_guard.py - 탐색 중 부딪힘 막기 (라이다)
+"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/search_guard.py
+
+탐색 중 부딪힘 막기 (라이다)
 
 역할: 칸 찾기 주행 (CRUISE) 중 라이다 점이 차체 앞이나 칸 쪽 옆에 gap 안으로 가까워지면 멈출 이유를 돌려준다. ROS 미사용.
 방법: 라이다 점 (출발 기준) 을 로봇 자세로 로봇 좌표 (x 앞, y 왼쪽) 로 옮김.
@@ -9,7 +11,8 @@
       - 차체 안쪽 점 (자기 몸) 은 안 셈. 잡음 한 점으로 멈추지 않게 같은 스캔에서 min_pts 개 이상일 때만
       12-07 실물 확인 시험 (A·C -> B) 에서 탐색 중 차선을 칸 안쪽 연석 선으로 잘못 잡아 칸 C 의 핑키와 부딪힘.
       탐색에는 멈추는 장치가 없었음 -> 무엇을 잘못 따라가도 부딪히기 전에 멈추고 FAIL
-      clearance: 앞 (차체 폭 안) / 칸 쪽 옆 (차체 길이 안) 가장 가까운 점까지 거리 (search_eval 이 주행 중 최소값을 표에 냄,
+      clearance: 앞 (차체 폭 안) / 칸 쪽 옆 (차체 길이 안) 가장 가까운 점까지 거리 (search_eval 이 주행 중 최소값을 표에
+                 냄,
       guard_gap 값을 실제 간격을 보고 정하기 위함)
 실행: 라이브러리 (slot_search_node 에서 호출, test_search_guard)
 """
@@ -22,9 +25,11 @@ import numpy as np  # 벡터
 
 
 def guard_hit(pts, pose, op, side, gap=0.03, min_pts=2, side_gap=None):
-    """Return a log text if lidar points (Nx2, start frame) come within gap of the body front or slot side.
+    """Return a log text if lidar points (Nx2, start frame) come within gap of the body
+    front or slot side.
 
-    side_gap: sideways distance that counts (default = gap): the slot-side zone and the width of the front zone.
+    side_gap: sideways distance that counts (default = gap): the slot-side zone and the
+              width of the front zone.
     """
     pts = np.asarray(pts, float).reshape(-1, 2)
     if len(pts) == 0:
@@ -55,7 +60,9 @@ def guard_hit(pts, pose, op, side, gap=0.03, min_pts=2, side_gap=None):
 
 
 def clearance(pts, pose, op, side):
-    """Return the smallest gap (m) from the body front / slot side to lidar points in those zones (inf if none)."""
+    """Return the smallest gap (m) from the body front / slot side to lidar points in
+    those zones (inf if none).
+    """
     pts = np.asarray(pts, float).reshape(-1, 2)
     if len(pts) == 0:
         return math.inf

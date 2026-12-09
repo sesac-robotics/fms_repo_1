@@ -1,4 +1,6 @@
-"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/slot_neighbors.py - 평행 주차 칸 둘레의 물체를 경로 계획용 상자로
+"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/slot_neighbors.py
+
+평행 주차 칸 둘레의 물체를 경로 계획용 상자로
 
 역할: 주차할 칸 둘레에서 라이다가 본 물체 격자 (occupancy.LidarView.occupied, 지도 좌표) 를 경로 계획용 상자 (Obb) 로
       만든다. 물체 종류 (핑키, 종이 블럭, 둥근 물체 ...) 를 묻지 않는 규칙 하나. ROS 미사용.
@@ -20,11 +22,15 @@ from pinky_wall_parking_maneuver.obstacles import Obb  # 상자
 
 
 def neighbor_boxes(occ, slot, sp, cell=0.01, min_cells=2, reach=None):
-    """Return (boxes, notes) for occupied lidar cells occ (world) around slot: occupied slots and loose cells.
+    """Return (boxes, notes) for occupied lidar cells occ (world) around slot: occupied
+    slots and loose cells.
 
-    boxes: one rectangle (slot yaw, line centers) per occupied slot position 1 or 2 slots before / after ours, then a
-    cell-size box for every other cell on the lane side of the curb line within reach (default 2 slot lengths + 50 mm).
-    notes: one text per front / rear neighbor slot (cells seen there), then the number of loose cells.
+    boxes: one rectangle (slot yaw, line centers) per occupied slot position 1 or 2
+           slots before / after ours, then a
+    cell-size box for every other cell on the lane side of the curb line within reach
+    (default 2 slot lengths + 50 mm).
+    notes: one text per front / rear neighbor slot (cells seen there), then the number
+           of loose cells.
     """
     reach, hw = (2.0 * sp.length + 0.05 if reach is None else reach), sp.width / 2
     pts = [slot.to_slot((x, y, 0.0))[:2] for x, y in occ]

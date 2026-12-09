@@ -36,7 +36,9 @@ MIN_PTS = 24  # 남겨야 하는 모서리 수
 
 
 def corners(gray, size=(8, 6)):
-    """Return the inner chessboard corners as pixel coords (N, 2), median over stretch scales, or None."""
+    """Return the inner chessboard corners as pixel coords (N, 2), median over stretch
+    scales, or None.
+    """
     found = []
     for s in SCALES:
         big = cv2.resize(gray, None, fx=1.0, fy=float(s), interpolation=cv2.INTER_CUBIC)
@@ -58,7 +60,9 @@ def corners(gray, size=(8, 6)):
 
 
 def pose(pix, k, dist, square=0.030, size=(8, 6)):
-    """Return (height m, tilt deg, roll deg, reprojection px, used corners) of the camera over the board plane."""
+    """Return (height m, tilt deg, roll deg, reprojection px, used corners) of the
+    camera over the board plane.
+    """
     obj = np.array(
         [[i * square, j * square, 0.0] for j in range(size[1]) for i in range(size[0])]
     )
@@ -83,7 +87,9 @@ def pose(pix, k, dist, square=0.030, size=(8, 6)):
 
 
 def draw(gray, pix, path):
-    """Save the image with the found corners marked (first corner red) for a visual check."""
+    """Save the image with the found corners marked (first corner red) for a visual
+    check.
+    """
     img = cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR)
     for i, (u, v) in enumerate(pix):
         cv2.circle(
@@ -129,7 +135,8 @@ def main():
         h, t, r, e, n = pose(pix, k, dist, a.square / 1000, (a.cols, a.rows))
         out.append((h * 1000 + a.thick, t, r, e))
         print(
-            f'[ext]   {i + 1:2d} 번째: 높이 {out[-1][0]:5.1f} mm  기울기 {t:5.2f}  옆 기울기 {r:+5.2f}  '
+            f'[ext]   {i + 1:2d} 번째: 높이 {out[-1][0]:5.1f} mm  기울기 {t:5.2f}  옆 기울기 '
+            f'{r:+5.2f}  '
             f'어긋남 {e:.2f} px  모서리 {n}',
             flush=True,
         )
@@ -141,16 +148,19 @@ def main():
         )
     m, s = np.median(out, axis=0), np.std(out, axis=0)
     print(
-        f'[ext] 중앙값 ({len(out)} 장): 높이 {m[0]:.1f} mm (흩어짐 {s[0]:.1f})  기울기 {m[1]:.2f} deg ({s[1]:.2f})  '
+        f'[ext] 중앙값 ({len(out)} 장): 높이 {m[0]:.1f} mm (흩어짐 {s[0]:.1f})  기울기 '
+        f'{m[1]:.2f} deg ({s[1]:.2f})  '
         f'옆 기울기 {m[2]:+.2f} deg ({s[2]:.2f})  어긋남 {m[3]:.2f} px'
     )
     print(
-        f'[ext] 보정 파일: 높이 {float(c["cam_z"]) * 1000:.1f} mm  기울기 {float(c["tilt_deg"]):.2f} deg  '
+        f'[ext] 보정 파일: 높이 {float(c["cam_z"]) * 1000:.1f} mm  기울기 '
+        f'{float(c["tilt_deg"]):.2f} deg  '
         f'옆 기울기 {float(c.get("roll_deg", 0.0)):+.2f} deg'
     )
     print(
         f'[ext] 차이 (잰 값 - 파일): 높이 {m[0] - float(c["cam_z"]) * 1000:+.1f} mm  '
-        f'기울기 {m[1] - float(c["tilt_deg"]):+.2f} deg  옆 기울기 {m[2] - float(c.get("roll_deg", 0.0)):+.2f} deg'
+        f'기울기 {m[1] - float(c["tilt_deg"]):+.2f} deg  옆 기울기 '
+        f'{m[2] - float(c.get("roll_deg", 0.0)):+.2f} deg'
     )
     print(f'[ext] 찾은 모서리 그림: {os.path.join(bag, "ext_corners.png")}')
 

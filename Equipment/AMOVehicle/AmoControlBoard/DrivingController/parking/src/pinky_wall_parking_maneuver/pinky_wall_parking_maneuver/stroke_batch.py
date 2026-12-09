@@ -1,4 +1,6 @@
-"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/stroke_batch.py - 칸 안 움직임을 여러 노드 묶어 계산
+"""src/pinky_wall_parking_maneuver/pinky_wall_parking_maneuver/stroke_batch.py
+
+칸 안 움직임을 여러 노드 묶어 계산
 
 역할: slot_search.InSlot 의 한 번 움직임 (조향별, ds 마다 충돌 직전까지) 을 여러 탐색 노드 몫을 한 번에 만든다. ROS 미사용.
 배경: 칸 안 계획 시간의 87 % 가 충돌 검사 (12-04 클라우드, 후진 진입 9.2 s). 노드마다 numpy 를 부르고,
@@ -12,7 +14,8 @@
          보다 먼 상자는 어느 자세와도 겹칠 수 없으므로 뺌 (뺀 상자는 원래도 "안 닿음" 이라 결과가 같음).
          12-09 실물: 벽이 1 cm 격자 상자 67 개로 들어와 자세마다 상자 73 개를 검사, 계획 38 s (벽 없을 때의 7 배).
          같은 입력에서 검사하는 상자가 평균 4.5 개로 줄고 경로는 같음 (12 기어, 노드 21,497)
-      검사: test_stroke_batch (기존 방식과 경로 전체 비교), test_slot_search (스칼라 계산과 비교, 먼 상자가 많을 때 포함)
+      검사: test_stroke_batch (기존 방식과 경로 전체 비교), test_slot_search (스칼라 계산과 비교, 먼 상자가 많을 때
+            포함)
 실행: 라이브러리 (slot_search.InSlot 에서 호출)
 """
 
@@ -23,7 +26,9 @@ CHUNKS = (8, 24, 64, 128)  # 충돌 검사를 늘려 가는 점 수 (끝 = 움�
 
 
 class Poses:
-    """Lazy list of poses (x, y, yaw) from rows of arrays: same values as list(zip(x.tolist(), ...))."""
+    """Lazy list of poses (x, y, yaw) from rows of arrays: same values as
+    list(zip(x.tolist(), ...)).
+    """
 
     __slots__ = ('x', 'y', 't', 'a', 'b')
 
@@ -62,7 +67,9 @@ class Poses:
 
 
 def batch_strokes(ins, reqs):
-    """Return [[(Poses, first out index or None), ...] per request] for reqs [(pose, gear, curvatures)]."""
+    """Return [[(Poses, first out index or None), ...] per request] for reqs [(pose,
+    gear, curvatures)].
+    """
     ds, n, nk = ins.sp.ds, ins.n, len(reqs[0][2])  # 간격, 움직임 점 수, 조향 수
     p = np.repeat(
         np.array([r[0] for r in reqs], dtype=float), nk, axis=0

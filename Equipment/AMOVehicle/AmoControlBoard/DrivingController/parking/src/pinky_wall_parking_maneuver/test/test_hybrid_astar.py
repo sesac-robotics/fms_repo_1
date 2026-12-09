@@ -1,8 +1,11 @@
 """src/pinky_wall_parking_maneuver/test/test_hybrid_astar.py - hybrid_astar 단위 시험
 
-역할: 빈 공간 = Reeds-Shepp, 벽 돌아가기, 곡률 한도 (제자리 회전 없음), 두 핑키 사이 평행 주차 자세 (정방향 / 반대 방향 출발), 막힌 목표 (None) 를 확인한다.
-방법: 평행 주차 = scene_parallel_two 배치 (주차 핑키 base 0.30 / 0.75 m, 차체 중심 -17 mm, 방향 앎 = 상자), 출발 (-0.30, 0.25, 0).
-실행: cd ~/pinky_wall_parking && python3 -m pytest -q src/pinky_wall_parking_maneuver/test/test_hybrid_astar.py
+역할: 빈 공간 = Reeds-Shepp, 벽 돌아가기, 곡률 한도 (제자리 회전 없음), 두 핑키 사이 평행 주차 자세 (정방향 / 반대 방향 출발), 막힌
+      목표 (None) 를 확인한다.
+방법: 평행 주차 = scene_parallel_two 배치 (주차 핑키 base 0.30 / 0.75 m, 차체 중심 -17 mm, 방향 앎 = 상자),
+      출발 (-0.30, 0.25, 0).
+실행: cd ~/pinky_wall_parking && python3 -m pytest -q
+        src/pinky_wall_parking_maneuver/test/test_hybrid_astar.py
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------

@@ -1,7 +1,7 @@
 """src/pinky_wall_parking_maneuver/test/slot_parallel_helpers.py - 평행 칸 시험 도우미
 
-역할: slot_parallel 시험들이 같이 쓰는 기본 파라미터, 이웃·연석 장면 (scene), 연석 간격 (curb_gap), 경로 점 검사 (check_inside).
-      (test_slot_parallel.py 에서 나눔, 파일 200 줄 규칙)
+역할: slot_parallel 시험들이 같이 쓰는 기본 파라미터, 이웃·연석 장면 (scene), 연석 간격 (curb_gap), 경로 점 검사
+      (check_inside). (test_slot_parallel.py 에서 나눔, 파일 200 줄 규칙)
 """
 
 # --- 외부 라이브러리 ---------------------------------------------------------------
@@ -30,7 +30,9 @@ HW = 0.055  # 핑키 반폭
 
 
 def scene(slot, length, sp):
-    """Return (neighbors centered in their slots, Obstacles with margin and curb) for a slot."""
+    """Return (neighbors centered in their slots, Obstacles with margin and curb) for a
+    slot.
+    """
     nbs = []  # 이웃 (world)
     for sx in (-length, length):
         x, y, a = slot.to_world((sx, 0.0, 0.0))  # 이웃 칸 중심
@@ -43,7 +45,9 @@ def scene(slot, length, sp):
 
 
 def curb_gap(slot, sp, pose):
-    """Return the distance (m) from the body's lowest corner to the curb line (slot frame, + = inside)."""
+    """Return the distance (m) from the body's lowest corner to the curb line (slot
+    frame, + = inside).
+    """
     return (
         min(slot.to_slot((x, y, 0.0))[1] for x, y in robot_obb(pose, OP).corners())
         + sp.width / 2
@@ -51,7 +55,9 @@ def curb_gap(slot, sp, pose):
 
 
 def check_inside(moves, slot, obs, sp):
-    """Assert collision free, |k| <= 1/R, |slot yaw| <= max_yaw, alternating gears, parked at the end."""
+    """Assert collision free, |k| <= 1/R, |slot yaw| <= max_yaw, alternating gears,
+    parked at the end.
+    """
     op = ObsParams(margin=0.0)  # 여유는 상자에 포함
     for (pts, d), nxt in zip(moves, moves[1:] + [None], strict=False):
         p = np.array(pts)  # 자세 배열

@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
-"""tools/real/search_eval.py - 저장된 실물 bag 으로 칸 찾기 두 방식 (표준 / 잰 값만) 을 같은 입력으로 비교 (매번 같은 결과)
+"""tools/real/search_eval.py
 
-역할: bag 마다 탐색 구간 (원래 CRUISE ~ 원래 STOP/FAIL) 의 라이다·카메라를 탐색 노드 (slot_search_node) 와 같은 계산으로
-      순서대로 처리해, 칸 크기 방식 standard (표준 칸 크기 FusionParams 기준) 와 measured (size_free, 잰 값 + 본 나눔 선 기억) 가
-      칸을 확정하는지, 어디서 (출발 뒤 몇 s, 로봇 몇 mm), 어떤 칸 (출발 기준 중심, 길이, 폭, 변 출처) 인지 표로 낸다.
+저장된 실물 bag 으로 칸 찾기 두 방식 (표준 / 잰 값만) 을 같은 입력으로 비교 (매번 같은 결과)
+
+역할: bag 마다 탐색 구간 (원래 CRUISE ~ 원래 STOP/FAIL) 의 라이다·카메라를 탐색 노드 (slot_search_node) 와 같은
+      계산으로 순서대로 처리해, 칸 크기 방식 standard (표준 칸 크기 FusionParams 기준) 와 measured (size_free, 잰
+      값 + 본 나눔 선 기억) 가 칸을 확정하는지, 어디서 (출발 뒤 몇 s, 로봇 몇 mm), 어떤 칸 (출발 기준 중심, 길이, 폭, 변 출처)
+      인지 표로 낸다.
 방법: docs/search_eval.md 참고.
 실행: cd ~/pinky_wall_parking && source install/setup.bash &&
-      PYTHONNOUSERSITE=1 python3 tools/real/search_eval.py ~/bags/20261207_1445_AC_B_r_1 ~/bags/20261207_1624_AC_B_r_2
+      PYTHONNOUSERSITE=1 python3 tools/real/search_eval.py ~/bags/20261207_1445_AC_B_r_1
+      ~/bags/20261207_1624_AC_B_r_2
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
@@ -137,7 +141,8 @@ def run(ev, tfs, cam, free, laser_yaw, over=None, trace=False, snap=None):
                 'slot_y_mm': round(np.mean([h.cy for h in hits]) * 1000),
                 'length_mm': round(np.mean([h.length for h in hits]) * 1000),
                 'width_mm': round(np.mean([h.width for h in hits]) * 1000),
-                'src': f'near {best.src["near"]} far {best.src["far"]} curb {best.src["curb"]}',
+                'src': f'near {best.src["near"]} far {best.src["far"]} curb '
+                f'{best.src["curb"]}',
             }
         if core.end or math.hypot(odom[0], odom[1]) > MAX_DIST:
             return {

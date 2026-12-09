@@ -1,7 +1,8 @@
 """tools/real/bag_text.py - bag 영상 글자 (한글 상태 이름, 글꼴, 글자 쓰기)
 
-역할: 탐색·주차 상태 이름 -> 한글 이름과 하는 일 (SEARCH_KO, PARK_KO, state_ko), 한글 글꼴 찾기 (find_font, fc-match), 글자 모아
-      쓰기 (Writer: 한글은 PIL, 없으면 OpenCV 영어). (bag_draw.py 에서 나눔, 파일 200 줄 규칙)
+역할: 탐색·주차 상태 이름 -> 한글 이름과 하는 일 (SEARCH_KO, PARK_KO, state_ko), 한글 글꼴 찾기 (find_font,
+      fc-match), 글자 모아 쓰기 (Writer: 한글은 PIL, 없으면 OpenCV 영어). (bag_draw.py 에서 나눔, 파일 200 줄
+      규칙)
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
@@ -33,7 +34,9 @@ PARK_KO = {
 
 
 def state_ko(table, state):
-    """Return (Korean name with original, description) for a state string such as 'FAIL align limit'."""
+    """Return (Korean name with original, description) for a state string such as 'FAIL
+    align limit'.
+    """
     if not state:
         return '-', ''
     key, _, rest = state.partition(' ')
@@ -65,7 +68,9 @@ def find_font():
 
 
 class Writer:
-    """Draw text lines on a BGR frame: Hangul through PIL + a Korean font, else OpenCV (English only)."""
+    """Draw text lines on a BGR frame: Hangul through PIL + a Korean font, else OpenCV
+    (English only).
+    """
 
     def __init__(self):
         self.font, self.ko = {}, False

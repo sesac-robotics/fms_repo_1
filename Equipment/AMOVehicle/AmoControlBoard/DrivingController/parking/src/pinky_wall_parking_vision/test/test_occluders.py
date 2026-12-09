@@ -1,12 +1,16 @@
-"""src/pinky_wall_parking_vision/test/test_occluders.py - 높이 있는 가림 상자 시험 (세워 둔 물체 뒤를 선에서 빼기)
+"""src/pinky_wall_parking_vision/test/test_occluders.py
+
+높이 있는 가림 상자 시험 (세워 둔 물체 뒤를 선에서 빼기)
 
 역할: line_slot.occluder_mask 가 상자의 높이 (6 번째 값) 를 쓰는지, 그 가림으로 실물 영상의 가짜 선이 사라지는지 확인한다.
       - 0.6 m 앞 격자: 높이를 준 상자 (1 m) 는 그 자리 바닥부터 화면 맨 위 줄까지 가리고, 높이 없는 상자
         (이웃 차 0.15 m) 는 맨 위까지 가지 않음
       - 실물 영상 (1호기, 12-03 검은 판 + 흰 선 10 mm, 3 번 칸에 종이블럭 2 단): 가림 없이는 블럭 옆면 무늬가 바닥으로
-        늘어져 진행 방향에서 10~40 deg 비스듬한 긴 선 (0.1 m 이상) 이 생김. 라이다가 본 자리 (data/r1_block_w10_boxes.txt,
-        로봇 기준 1 cm 격자) 를 높이 1 m 상자로 주면 그런 선이 없고, 차선 쪽 선 (3 deg 안, 0.3 m 이상) 은 남음
-실행: cd ~/pinky_wall_parking && python3 -m pytest -q src/pinky_wall_parking_vision/test/test_occluders.py
+        늘어져 진행 방향에서 10~40 deg 비스듬한 긴 선 (0.1 m 이상) 이 생김. 라이다가 본 자리
+        (data/r1_block_w10_boxes.txt, 로봇 기준 1 cm 격자) 를 높이 1 m 상자로 주면 그런 선이 없고, 차선 쪽 선 (3
+        deg 안, 0.3 m 이상) 은 남음
+실행: cd ~/pinky_wall_parking && python3 -m pytest -q
+        src/pinky_wall_parking_vision/test/test_occluders.py
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
@@ -32,7 +36,9 @@ HALF, TALL = 0.005, 1.0  # 격자 반크기, 모르는 높이 (m)
 
 
 def lines(rgb, boxes):
-    """Return [(angle from the heading in deg, length m)] of the lines found in one image."""
+    """Return [(angle from the heading in deg, length m)] of the lines found in one
+    image.
+    """
     top = line_top(rgb, occluder_mask(boxes, MAP.cam, MAP.lp), MAP.cam, MAP.lp, MAP.xp)
     return [
         (abs(math.degrees(math.remainder(th, math.pi))), s1 - s0)

@@ -1,10 +1,13 @@
-"""src/pinky_wall_parking_maneuver/test/test_lane_ref_occ.py - 차선 기준 (LaneRef) 을 라이다 물체 점으로 확인·되돌리기 시험
+"""src/pinky_wall_parking_maneuver/test/test_lane_ref_occ.py
+
+차선 기준 (LaneRef) 을 라이다 물체 점으로 확인·되돌리기 시험
 
 역할: 선 옆 라이다 물체 점 (모양 무관: 핑키 라이다 원통, 종이 블럭) 의 과반이 선보다 로봇 쪽이면 그 선은 차선이 아님.
       - 처음 기준은 물체 밑의 선을 건너뜀, 연석·반사 조각에 잡힌 기준은 버리거나 진짜 차선으로 옮김
       - 안쪽 선은 여러 장 연속이고 기준 쪽 선보다 길 때만 기준을 옮김 (한 장, 짧은 선, 물체 밑 선은 안 옮김)
       - 차선을 못 본 거리 (unseen), 고른 차선이 융합·주행·줄 끝·기록 모두에 전달되는지, 보통 주행에서는 기준이 그대로인지
-실행: cd ~/pinky_wall_parking/src/pinky_wall_parking_maneuver && python3 -m pytest -q test/test_lane_ref_occ.py
+실행: cd ~/pinky_wall_parking/src/pinky_wall_parking_maneuver && python3 -m pytest -q
+        test/test_lane_ref_occ.py
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
@@ -99,7 +102,9 @@ def test_unseen_distance():
 
 
 def test_ref_reaches_every_user_of_the_lines():
-    """The node hands the cleaned lines to fuse, LaneKeep, row_end and the record: all must use the kept lane."""
+    """The node hands the cleaned lines to fuse, LaneKeep, row_end and the record: all
+    must use the kept lane.
+    """
     from pinky_wall_parking_maneuver.lane_keep import LaneKeep
     from pinky_wall_parking_maneuver.search_record import lane_ends
     from pinky_wall_parking_maneuver.slot_fusion import fuse
@@ -117,7 +122,9 @@ def test_ref_reaches_every_user_of_the_lines():
 
 
 def test_normal_drive_past_row_keeps_ref_quiet():
-    """Lane seen further each image with 2 mm / 0.5 deg noise and Pinky neighbors: reference set once, never changed."""
+    """Lane seen further each image with 2 mm / 0.5 deg noise and Pinky neighbors:
+    reference set once, never changed.
+    """
     ref, notes, x = LaneRef(FP), [], 0.2
     for k in range(120):  # 0.72 m, 30 mm/s, 0.2 s
         dy = 0.002 * math.sin(k * 1.3)  # 지도 선 잡음
@@ -138,7 +145,9 @@ def test_normal_drive_past_row_keeps_ref_quiet():
 
 
 def test_far_object_is_not_judged_with_an_extended_line():
-    """Real bag BC_A_f_2 (12-08): a short lane line 12 deg off must not be extended to a neighbor 0.35 m ahead."""
+    """Real bag BC_A_f_2 (12-08): a short lane line 12 deg off must not be extended to a
+    neighbor 0.35 m ahead.
+    """
     short = seg(
         (0.34, -0.100), (0.60, -0.100 - 0.26 * math.tan(math.radians(12)))
     )  # 늘리면 이웃이 로봇 쪽 36 mm

@@ -1,7 +1,9 @@
-"""src/pinky_wall_parking_maneuver/test/test_slot_parallel_follow.py - slot_parallel 정렬·추종·칸 선 시험
+"""src/pinky_wall_parking_maneuver/test/test_slot_parallel_follow.py
 
-역할: 마무리 정렬이 허용 범위로 돌아오는지, 단륜차 모델로 따라가 칸 안에서 끝나는지, 칸 선 침범 깊이, 230 칸 전진 진입이 칸 선을 넘지 않는지, 이웃 상자.
-      (test_slot_parallel.py 에서 나눔, 파일 200 줄 규칙)
+slot_parallel 정렬·추종·칸 선 시험
+
+역할: 마무리 정렬이 허용 범위로 돌아오는지, 단륜차 모델로 따라가 칸 안에서 끝나는지, 칸 선 침범 깊이, 230 칸 전진 진입이 칸 선을 넘지 않는지,
+      이웃 상자. (test_slot_parallel.py 에서 나눔, 파일 200 줄 규칙)
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------

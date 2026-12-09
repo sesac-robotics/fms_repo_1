@@ -8,7 +8,8 @@
       - 격자 원점에서 먼 선 (1.5 m 지도) 도 같은 정확도 (거리 기준이 원점에 묶이지 않음)
       - 테이프 폭이 달라도 (4 ~ 20 mm) 같은 정확도 (폭 10 mm 에 맞춘 처리가 아님. 폭은 잰 값)
       - 가운데가 가려져 두 토막으로 보이는 선 (가림 50 ~ 300 mm) = 선 하나, 구간은 양 끝까지
-실행: cd ~/pinky_wall_parking/src/pinky_wall_parking_vision && python3 -m pytest -q test/test_line_fit.py
+실행: cd ~/pinky_wall_parking/src/pinky_wall_parking_vision && python3 -m pytest -q
+        test/test_line_fit.py
 """
 
 # --- 표준 라이브러리 ---------------------------------------------------------------
@@ -30,7 +31,9 @@ SS = 8  # 그림 초표본 배수
 
 
 def draw(tapes, width=TAPE):
-    """Return the top-view mask with tapes [((x0, y0), (x1, y1)), ...] (base frame, m) drawn width wide."""
+    """Return the top-view mask with tapes [((x0, y0), (x1, y1)), ...] (base frame, m)
+    drawn width wide.
+    """
     nx, ny = int(LP.far / LP.res) + 1, int(2 * LP.side / LP.res) + 1
     big = np.zeros((ny * SS, nx * SS), np.uint8)
     for a, b in tapes:
@@ -49,13 +52,17 @@ def draw(tapes, width=TAPE):
 
 
 def lane(deg, x0=0.3, y0=-0.15, length=0.6):
-    """Return the two end points of a lane tape starting at (x0, y0) with direction deg."""
+    """Return the two end points of a lane tape starting at (x0, y0) with direction
+    deg.
+    """
     c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
     return (x0, y0), (x0 + length * c, y0 + length * s)
 
 
 def dividers(deg, a, n=4, pitch=0.24, length=0.12):
-    """Return n divider tapes joined to the lane tape from the slot side only (toward -y), pitch apart."""
+    """Return n divider tapes joined to the lane tape from the slot side only (toward
+    -y), pitch apart.
+    """
     c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
     out = []
     for i in range(n):
@@ -65,7 +72,9 @@ def dividers(deg, a, n=4, pitch=0.24, length=0.12):
 
 
 def near(lines, deg, point):
-    """Return (direction error deg, offset of point from the line mm) of the fitted lines within 3 deg of deg."""
+    """Return (direction error deg, offset of point from the line mm) of the fitted
+    lines within 3 deg of deg.
+    """
     out = []
     for th, d, _, _ in lines:
         err = math.degrees(math.remainder(th - math.radians(deg), math.pi))

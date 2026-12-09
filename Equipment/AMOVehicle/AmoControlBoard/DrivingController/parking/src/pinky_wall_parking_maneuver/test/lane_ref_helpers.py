@@ -1,7 +1,9 @@
-"""src/pinky_wall_parking_maneuver/test/lane_ref_helpers.py - LaneRef 시험 공용 장면 (test_lane_ref, test_lane_ref_occ)
+"""src/pinky_wall_parking_maneuver/test/lane_ref_helpers.py
 
-역할: 지도 선 (차선, 연석, 반사 조각, 나눔 선, 기운 조각) 과 로봇 자세, 같은 선을 여러 장 넣기 (feed), 차선을 고른 LaneRef (ready),
-      라이다 물체 점 (핑키 라이다 원통 puck, 종이 블럭 면 block, 이웃 핑키 2 대 CARS).
+LaneRef 시험 공용 장면 (test_lane_ref, test_lane_ref_occ)
+
+역할: 지도 선 (차선, 연석, 반사 조각, 나눔 선, 기운 조각) 과 로봇 자세, 같은 선을 여러 장 넣기 (feed), 차선을 고른 LaneRef
+      (ready), 라이다 물체 점 (핑키 라이다 원통 puck, 종이 블럭 면 block, 이웃 핑키 2 대 CARS).
 실행: 라이브러리 (시험에서 import).
 """
 
@@ -35,7 +37,9 @@ TILTED = seg((0.335, -0.105), (0.812, -0.067))  # 실물 20.2 s 처럼 4.5 deg �
 
 
 def feed(ref, lines, occ=None, n=None):
-    """Give the same lines n times (default = the images needed to fix a first reference); return the last result."""
+    """Give the same lines n times (default = the images needed to fix a first
+    reference); return the last result.
+    """
     for _ in range(n or FP.ref_bad):
         out = ref.clean(lines, ROBOT, occ)
     return out
@@ -49,13 +53,17 @@ def ready():
 
 
 def puck(cx, cy):
-    """Return lidar points on the robot-facing arc of a Pinky lidar unit, radius 25 mm."""
+    """Return lidar points on the robot-facing arc of a Pinky lidar unit, radius 25
+    mm.
+    """
     arc = [math.radians(a) for a in range(30, 151, 20)]
     return [(cx + 0.025 * math.cos(a), cy + 0.025 * math.sin(a)) for a in arc]
 
 
 def block(x0, x1, y):
-    """Return lidar points on the robot-facing face (y) of a paper block from x0 to x1."""
+    """Return lidar points on the robot-facing face (y) of a paper block from x0 to
+    x1.
+    """
     return [(x0 + 0.01 * k, y) for k in range(int(round((x1 - x0) / 0.01)) + 1)]
 
 

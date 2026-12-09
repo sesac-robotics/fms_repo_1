@@ -1,6 +1,8 @@
 """Start the FMS desktop app: sign in, then the main window.
 
 uv run amo-admin            # AMO_FMS_HOST / AMO_FMS_PORT set the defaults
+AMO_MAP_FILE=map.json uv run amo-admin   # draw a map file instead of the
+                                         # installed amode-map package
 """
 
 from __future__ import annotations
@@ -12,19 +14,10 @@ from PyQt6.QtWidgets import QApplication, QDialog
 
 from amo_admin.api import FmsApi
 from amo_admin.net.client import Server
+from amo_admin.road_map import load
 from amo_admin.ui.login import LoginDialog
 from amo_admin.ui.style import SHEET
 from amo_admin.ui.window import MainWindow
-
-# v0.2 schematic places (same as the Main Control simulation). The depot
-# position is a placeholder until the map team fixes it (maps/README.md).
-PLACES = {
-    'S1': (0.516, 0.913),
-    'S2': (1.843, 0.913),
-    'S3': (0.653, 0.427),
-    'S4': (2.085, 0.255),
-    'DEPOT': (0.2, 0.2),
-}
 
 
 def default_server() -> Server:
@@ -42,7 +35,7 @@ def main() -> int:
     # (main window closed, or sign-in cancelled).
     app.setQuitOnLastWindowClosed(False)
     api = FmsApi()
-    window = MainWindow(api, PLACES)
+    window = MainWindow(api, load(os.environ.get('AMO_MAP_FILE')))
 
     def sign_in() -> bool:
         dialog = LoginDialog(api, api.server if api.token else default_server())

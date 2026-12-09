@@ -7,6 +7,7 @@ name = "amo-admin"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "amode-map" },
     { name = "pyqt6" },
 ]
 
@@ -18,7 +19,10 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "pyqt6", specifier = "==6.12.1" }]
+requires-dist = [
+    { name = "amode-map", editable = "../../../maps" },
+    { name = "pyqt6", specifier = "==6.12.1" },
+]
 
 [package.metadata.requires-dev]
 dev = [
@@ -26,6 +30,11 @@ dev = [
     { name = "pytest-qt", specifier = "==4.5.0" },
     { name = "ruff", specifier = "==0.14.4" },
 ]
+
+[[package]]
+name = "amode-map"
+version = "0.1.0"
+source = { editable = "../../../maps" }
 
 [[package]]
 name = "colorama"

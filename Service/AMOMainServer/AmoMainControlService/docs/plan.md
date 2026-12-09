@@ -79,9 +79,9 @@ cd ../../.. && uv run python tests/repository/check_tree.py
   - Snapshot: `tests/http/test_operations.py`; the PyQt parser at `f73221a` also read it.
   - Restart: `tests/db/test_restart.py`, including a process killed in mid-ride.
 - Still open:
-  - The Amo DB owner has not imported the migrations. The tests apply V1–V25 (without
-    `demo/`) from `f73221a` and add `vehicle_commands.params jsonb` themselves. Main
-    Control refuses a database without that column.
+  - Resolved 2026-12-09 (PR #12): AmoDB holds V1–V25 and V26 (`vehicle_commands.params`).
+    The tests now apply the AmoDB migrations (without `demo/`) as they are. Main
+    Control still refuses a database without V26.
   - `main.py` serves the snapshot but does not start the FMS: there is no vehicle link
     until Stage 5 (mock) or 6 (ROS 2). Whoever adds it must also call `Fms.tick()`
     about once a second. (Stage 5: the simulation does; Stage 6 must too.)

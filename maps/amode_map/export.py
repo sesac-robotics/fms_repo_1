@@ -79,6 +79,8 @@ def to_dict() -> dict:
                 'head': pt(head),
                 'pole': pt(pole or head),
                 'distance_at_stop_line_m': round(dist[i][0] / 1000, 3),
+                'green_phase': feat.HEAD_PHASES[i][0],
+                'yellow_phase': feat.HEAD_PHASES[i][1],
                 'hardware': None,
             }
             for i, approach, line, head, pole in feat.SIGNALS

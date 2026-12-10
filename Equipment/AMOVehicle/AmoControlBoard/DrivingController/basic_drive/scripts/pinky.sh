@@ -12,7 +12,8 @@ VEHICLE=${2:-1}
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 export PYTHONPATH="$HERE${PYTHONPATH:+:$PYTHONPATH}"
 source /opt/ros/jazzy/setup.bash
-echo "ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-unset} -> laptop $HOST"
+export ROS_DOMAIN_ID=${AMODE_DOMAIN:-30}  # Team domain; the Pinky bringup must use it too.
+echo "ROS_DOMAIN_ID=$ROS_DOMAIN_ID -> laptop $HOST"
 
 python3 -m amode_drive.ros.pinky_guard &
 GUARD=$!

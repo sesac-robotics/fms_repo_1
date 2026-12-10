@@ -93,9 +93,11 @@ class LaneChanger:
         Before a planned change without a gap, wait_at is where to stop.
         """
         plan, d = mission.plan, mission.d
-        if plan.change_at(d):
+        started = plan.change_at(d)
+        if started and (self.wait_at is None or d > started.start + 0.01):
             self.blocked_since = None
-            return None
+            self.wait_at = None
+            return None  # Already crossing: finish the change.
         nxt = plan.next_change(d)
         self.wait_at = None
         if nxt and nxt.start - d <= self.config.check_before_m:

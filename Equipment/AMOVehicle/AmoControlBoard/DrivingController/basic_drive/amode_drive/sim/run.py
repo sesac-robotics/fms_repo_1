@@ -14,10 +14,10 @@ from dataclasses import dataclass, field
 from amode_map.export import to_dict
 
 from amode_drive.brain import Brain, BrainConfig
-from amode_drive.plan import DriveMap
 from amode_drive.scenarios import SCENARIOS, Scenario
 from amode_drive.signals import RED
 from amode_drive.sim.world import World
+from amode_drive.testroads import prepare
 
 HALF_LENGTH = 0.073
 
@@ -80,14 +80,14 @@ def _monitor(world: World, ego, res: Result, acc: dict) -> None:
 
 
 def run(sc: Scenario, seed: int = 1, plot: str | None = None) -> Result:
-    dmap = DriveMap(to_dict())
+    dmap, stops, actor_stops = prepare(sc, to_dict())
     gate_mode = 'stop_and_go' if sc.signals == 'none' else 'signal'
     world = World(dmap, seed, 'sim' if sc.signals != 'none' else 'none')
     world.phase_offset = sc.phase_offset
     ego = world.add_brain('ego', Brain(dmap, BrainConfig(gate_mode=gate_mode)),
-                          list(sc.stops))  # fmt: skip
-    for a in sc.actors:
-        world.add_scripted(a.name, list(a.stops), a.speed)
+                          stops)  # fmt: skip
+    for a, a_stops in zip(sc.actors, actor_stops, strict=True):
+        world.add_scripted(a.name, a_stops, a.speed)
     res = Result(sc.key)
     acc = {'sq': 0.0, 'n': 0, 'vision': 0, 'cmds': 0}
     turns = [m.kind for m in ego.brain.mission.plan.route.maneuvers

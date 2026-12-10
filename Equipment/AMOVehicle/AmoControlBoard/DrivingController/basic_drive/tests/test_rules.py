@@ -81,3 +81,25 @@ class PlanTest(unittest.TestCase):
             self.assertTrue(f4.map_only((c.start + c.end) / 2))
             # Radius 0.13 m or more; a change right after a corner adds its bend.
             self.assertLess(f4.path.curvature(c.start, c.end), 7.7)
+
+
+class TestRoadTest(unittest.TestCase):
+    def test_roads_cut_the_board_and_keep_their_runs(self) -> None:
+        from amode_drive.testroads import ROADS, clip, cut, prepare
+
+        doc = to_dict()
+        got = clip([(0, 0), (0.75, 0), (2, 0)], (0.5, -1, 1.0, 1))
+        self.assertEqual([round(x, 6) for x, _ in got], [0.5, 0.75, 1.0])
+        for key, road in ROADS.items():
+            part = cut(doc, road)
+            self.assertTrue(part['lanelets'], key)
+            x0, y0, x1, y1 = road.rect
+            for lane in part['lanelets']:
+                for x, y in lane['points']:
+                    self.assertTrue(
+                        x0 - 1e-6 <= x <= x1 + 1e-6 and y0 - 1e-6 <= y <= y1 + 1e-6
+                    )
+        for sc in SCENARIOS.values():
+            if sc.road:
+                dmap, stops, _ = prepare(sc, doc)
+                Mission(dmap, stops, sc.key)  # Every test run plans on its road.

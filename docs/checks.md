@@ -8,6 +8,7 @@ uv run --locked ruff format --check .
 uv run --locked ruff check .
 uv run --locked python -m unittest discover -s tests/repository
 uv run --locked python -m unittest discover -s maps/tests -t maps
+uv run --locked python -m unittest discover -s Equipment/AMOVehicle/AmoControlBoard/DrivingController/basic_drive/tests -t Equipment/AMOVehicle/AmoControlBoard/DrivingController/basic_drive
 uv run --locked python tests/repository/check_tree.py
 uv run --locked python tests/repository/check_commits.py origin/dev HEAD
 ```

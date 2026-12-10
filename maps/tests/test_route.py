@@ -5,7 +5,14 @@ import unittest
 
 from amode_map.export import to_dict
 from amode_map.graph import RoadGraph
-from amode_map.route import NoRoute, crossings, plan, position
+from amode_map.route import (
+    NoRoute,
+    change_now,
+    crossings,
+    plan,
+    plan_via,
+    position,
+)
 
 STOPS = ('S1', 'S2', 'S3', 'S4', 'DEPOT')
 
@@ -58,6 +65,28 @@ class RouteTest(unittest.TestCase):
         self.assertEqual(lane, 'w_wb_b')
         lane, _, _ = self.graph.locate((0.8, 0.8275), heading=0.0)
         self.assertEqual(lane, 'w_eb')
+
+    def test_held_start_changes_lane_later(self) -> None:
+        start, goal = ('left_in_b', 0.1), ('left_out_c', 0.35)
+        held = plan(self.graph, start, goal, change_at_start=False)
+        self.assertEqual(held.maneuvers[0].kind, 'change_left')
+        self.assertGreater(held.maneuvers[0].at_m, 0.5)
+
+    def test_via_points_are_visited_in_order(self) -> None:
+        stops = [('top_in_a', 0.05), ('x_n_w', 0.2), ('top_in_a', 0.3), ('e_eb', 0.2)]
+        r = plan_via(self.graph, stops)
+        kinds = [m.kind for m in r.maneuvers]
+        self.assertLess(kinds.index('right'), kinds.index('left'))
+        self.assertEqual([x for _, x in crossings(r, self.graph)], ['SL-N'])
+        gaps = [math.dist(p, q) for p, q in zip(r.points, r.points[1:], strict=False)]
+        self.assertLess(max(gaps), 0.4)
+
+    def test_change_now_starts_with_the_change(self) -> None:
+        r = change_now(self.graph, ('top_out_b', 0.1), 'right', ('top_in_c', 0.1))
+        self.assertEqual(r.maneuvers[0].kind, 'change_right')
+        self.assertAlmostEqual(r.maneuvers[0].at_m, 0.0)
+        with self.assertRaises(NoRoute):
+            change_now(self.graph, ('top_out_b', 0.1), 'left', ('top_in_c', 0.1))
 
 
 if __name__ == '__main__':

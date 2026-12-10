@@ -59,6 +59,7 @@ uv run --locked python -m unittest discover -s maps/tests -t maps
 - 신호등의 `hardware`는 SIG 보드 매핑이 정해질 때까지 `null`입니다.
 - 신호등마다 `green_phase`, `yellow_phase`로 2단계 신호 제어기(`signal_latest`의 단계)와 연결합니다. 북쪽 신호등은 NORTH 단계, 서·동쪽 신호등은 EAST 단계를 따릅니다. 서쪽 진입 좌회전은 동쪽에서 오는 직진과 같은 단계라 비보호 좌회전(양보)입니다.
 - 경로는 차로를 따라가고, 2차로 구간에서는 차로 하나당 한 번 0.3 m에 걸쳐 옆 차로로 바꿀 수 있습니다. 통제한 차로는 쓰지 않습니다.
+- `plan_via`는 여러 경유지를 차례로 지나는 경로, `change_now`는 지금 위치에서 바로 옆 차로로 바꾸는 경로, `join`은 이어지는 경로 합치기입니다. `plan(..., change_at_start=False)`는 출발 지점에서 차선을 바꾸지 않습니다(옆 차로가 막혀 변경을 미룰 때).
 - S1~S4 정류장 위치는 잠정입니다. 차고 앞마당·주차칸·카고 상차장은 차로 그래프 밖의 자유 공간 기동 구역이라 `lanelet`이 `null`입니다.
 
 ## 알려진 문제

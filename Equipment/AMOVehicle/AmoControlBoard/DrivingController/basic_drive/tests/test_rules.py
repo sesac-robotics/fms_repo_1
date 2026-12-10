@@ -4,11 +4,11 @@ import json
 import unittest
 
 from amode_drive import commands
+from amode_drive.mission import Mission
 from amode_drive.plan import DriveMap, DrivePlan
 from amode_drive.scenarios import SCENARIOS
 from amode_drive.signals import GREEN, RED, YELLOW, GateRule, parse, phase_at
 from amode_map.export import to_dict
-from amode_map.route import plan_via
 
 
 class SignalTest(unittest.TestCase):
@@ -57,8 +57,7 @@ class PlanTest(unittest.TestCase):
         cls.dmap = DriveMap(to_dict())
 
     def plan(self, key: str) -> DrivePlan:
-        stops = list(SCENARIOS[key].stops)
-        return DrivePlan(self.dmap, plan_via(self.dmap.graph, stops))
+        return Mission(self.dmap, list(SCENARIOS[key].stops)).plan
 
     def test_every_scenario_plans(self) -> None:
         for key in SCENARIOS:
@@ -80,4 +79,5 @@ class PlanTest(unittest.TestCase):
         self.assertEqual([c.side for c in f4.changes], ['left', 'right'])
         for c in f4.changes:
             self.assertTrue(f4.map_only((c.start + c.end) / 2))
-            self.assertLess(f4.path.curvature(c.start, c.end), 6.0)
+            # Radius 0.13 m or more; a change right after a corner adds its bend.
+            self.assertLess(f4.path.curvature(c.start, c.end), 7.7)

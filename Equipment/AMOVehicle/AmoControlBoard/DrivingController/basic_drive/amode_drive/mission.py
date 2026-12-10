@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from itertools import pairwise
 
-from amode_map.route import NoRoute, Route, change_now, join, plan, plan_via
+from amode_map.route import NoRoute, Route, change_now, join, plan
 
 from amode_drive.geometry import Pose, compose, inverse
 from amode_drive.plan import PRE_M, DriveMap, DrivePlan
@@ -27,7 +27,10 @@ class Mission:
         self.d = 0.0
         self.offset = 0.0  # Sideways distance from the path (left positive).
         self.replans = 0
-        self._use(plan_via(dmap.graph, self.stops, self.closed), self.stops[1:])
+        g = dmap.graph
+        first = plan(g, self.stops[0], self.stops[1], change_at_start=False)
+        rest = [plan(g, a, b) for a, b in pairwise(self.stops[1:])]
+        self._use(join(g, [first, *rest]), self.stops[1:])  # No change at the start.
 
     @property
     def start_pose(self) -> Pose:

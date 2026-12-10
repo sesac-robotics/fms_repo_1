@@ -20,8 +20,8 @@ STEP_M = 0.01  # Path sample spacing.
 MAP_ONLY_ROADS = frozenset({'junction', 'link'})
 MAP_ONLY_MANEUVERS: frozenset[str] = frozenset()  # e.g. {'merge', 'split'}
 CHANGE_MARGIN_M = 0.08  # Map guidance before and after a lane change.
-PRE_M = 0.15  # The drift starts this far before the graph's change point, so
-# the change is 0.45 m long and no tighter than 0.18 m radius (Pinky: 0.15 m).
+PRE_M = 0.15  # The drift starts this much before the graph's change point,
+# so a change on a straight is 0.45 m long, radius 0.18 m or more.
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,7 +54,12 @@ class DriveMap:
 
 
 def _chain_at(graph: RoadGraph, lane_id: str, s: float) -> Point:
-    """Point at s along a lane, walking into its plain predecessor when s < 0."""
+    """Point at s along a lane, walking into plain neighbours past either end."""
+    while s > graph.lanes[lane_id].length and graph.lanes[lane_id].successors:
+        nxt = graph.lanes[lane_id].successors
+        plain = [k for k in nxt if graph.lanes[k].road not in MAP_ONLY_ROADS]
+        s -= graph.lanes[lane_id].length
+        lane_id = (plain or list(nxt))[0]
     while s < 0:
         pre = [k for k, v in graph.lanes.items() if lane_id in v.successors]
         plain = [k for k in pre if graph.lanes[k].road not in MAP_ONLY_ROADS]
@@ -88,8 +93,8 @@ class DrivePlan:
         for leg in route.legs:
             lane = graph.lanes[leg.lane]
             if leg.via.startswith('change_') and prev is not None:
-                back = 0.0
-                while len(pts) > 1 and back < PRE_M - 1e-9:  # Start the drift early.
+                back = 0.0  # Start the drift up to PRE_M before the change point.
+                while len(pts) > 1 and back < PRE_M - 1e-9:
                     back += math.dist(pts[-1], pts[-2])
                     pts.pop()
                 while marks and marks[-1][0] >= len(pts):

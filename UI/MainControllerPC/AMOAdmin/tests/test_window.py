@@ -8,8 +8,10 @@ from PyQt6.QtCore import QObject, pyqtSignal
 from samples import SNAPSHOT
 
 from amo_admin import model
-from amo_admin.__main__ import PLACES
+from amo_admin.road_map import load
 from amo_admin.ui.window import MainWindow
+
+ROAD = load()
 
 
 class FakeApi(QObject):
@@ -32,7 +34,7 @@ class FakeApi(QObject):
 @pytest.fixture
 def window(qtbot):
     api = FakeApi()
-    win = MainWindow(api, PLACES)
+    win = MainWindow(api, ROAD)
     qtbot.addWidget(win)
     win.show()
     document, now = copy.deepcopy(SNAPSHOT), datetime.now(UTC)
@@ -113,3 +115,18 @@ def test_refusal_is_explained(window) -> None:
     assert '승객이 타고 있어' in win.notice.text()
     api.link.emit(False)
     assert '서버 응답 없음' in win.link_label.text()
+
+
+def test_layer_boxes_toggle_the_map(window) -> None:
+    win, _ = window
+    win.layer_boxes['lanes'].setChecked(False)
+    assert not win.map.layers['lanes'].isVisible()
+    win.layer_boxes['lanes'].setChecked(True)
+    assert win.map.layers['lanes'].isVisible()
+
+
+def test_vehicles_are_redrawn_without_touching_the_map(window) -> None:
+    win, api = window
+    before = len(win.map.scene().items())
+    api.snapshot.emit(win.snapshot)
+    assert len(win.map.scene().items()) == before

@@ -1,5 +1,7 @@
 """Main window: alerts on the left, the fleet map, vehicles and history.
 
+Above the map a row of check boxes shows or hides the road map layers.
+
 The window only draws snapshots and forwards button presses to the API; it
 keeps no fleet state of its own except which vehicle is selected.
 """
@@ -11,6 +13,7 @@ from datetime import UTC, datetime
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QApplication,
+    QCheckBox,
     QHBoxLayout,
     QLabel,
     QMainWindow,
@@ -22,15 +25,17 @@ from PyQt6.QtWidgets import (
 
 from amo_admin.api import FmsApi
 from amo_admin.model import Snapshot
+from amo_admin.road_map import RoadMap
 from amo_admin.ui import labels
 from amo_admin.ui.alerts import AlertPanel
 from amo_admin.ui.fleet_map import FleetMap
+from amo_admin.ui.map_layers import LAYERS
 from amo_admin.ui.tables import HistoryTabs
 from amo_admin.ui.vehicles import VehiclePanel
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, api: FmsApi, places: dict[str, tuple[float, float]]) -> None:
+    def __init__(self, api: FmsApi, road: RoadMap) -> None:
         super().__init__()
         self.api = api
         self.snapshot = Snapshot()
@@ -38,7 +43,8 @@ class MainWindow(QMainWindow):
         self.setWindowTitle('AMoDE 관제')
         self.resize(1400, 860)
         self.alerts = AlertPanel()
-        self.map = FleetMap(places)
+        self.map = FleetMap(road)
+        self.layer_boxes: dict[str, QCheckBox] = {}
         self.vehicles = VehiclePanel()
         self.history = HistoryTabs()
         self.title = QLabel('AMoDE 관제')
@@ -73,7 +79,7 @@ class MainWindow(QMainWindow):
         right.addWidget(self.history)
         middle = QSplitter(Qt.Orientation.Horizontal)
         middle.addWidget(self.alerts)
-        middle.addWidget(self.map)
+        middle.addWidget(self._map_box())
         middle.addWidget(right)
         middle.setSizes([280, 640, 480])
         root = QWidget()
@@ -82,6 +88,23 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.notice)
         layout.addWidget(middle, 1)
         return root
+
+    def _map_box(self) -> QWidget:
+        row = QHBoxLayout()
+        row.addWidget(QLabel(f'{self.map.road.map_id} v{self.map.road.version}'))
+        for key, (label, _) in LAYERS.items():
+            box = QCheckBox(label)
+            box.setChecked(True)
+            box.toggled.connect(lambda on, key=key: self.map.set_layer(key, on))
+            self.layer_boxes[key] = box
+            row.addWidget(box)
+        row.addStretch(1)
+        box = QWidget()
+        layout = QVBoxLayout(box)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addLayout(row)
+        layout.addWidget(self.map, 1)
+        return box
 
     def closeEvent(self, event) -> None:  # noqa: N802 - Qt name
         super().closeEvent(event)

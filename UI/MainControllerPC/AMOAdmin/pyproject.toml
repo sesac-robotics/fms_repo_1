@@ -4,8 +4,12 @@ version = "0.1.0"
 description = "AMoDE FMS and admin desktop app (PyQt6)"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "amode-map",
     "PyQt6==6.12.1",
 ]
+
+[tool.uv.sources]
+amode-map = { path = "../../../maps", editable = true }
 
 [project.scripts]
 amo-admin = "amo_admin.__main__:main"

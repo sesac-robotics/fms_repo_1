@@ -2,9 +2,11 @@
 
 Only for running the FMS screen without robots (AMO_SIMULATION=1). Nothing here
 moves a real vehicle; results from it are simulated, never physical.
-Each `step(dt)` moves the cars along straight lines at `speed_mps`, plays the
-passenger (boarding / alighting confirmed after `board_s`), charges at the
-depot, sends status, creates a ride every `ride_every_s` and runs `Fms.tick()`.
+Each `step(dt)` moves the cars along the F-17 lane graph (amode-map) at
+`speed_mps` or the zone limit, holds them at a stop line while their signal is
+not green, plays the passenger (boarding / alighting confirmed after
+`board_s`), charges at the depot, sends status, creates a ride every
+`ride_every_s` and runs `Fms.tick()`.
 """
 
 from __future__ import annotations
@@ -18,6 +20,14 @@ from dataclasses import dataclass
 
 from amo_main_control.adapters.mock.car import MockCar
 from amo_main_control.adapters.mock.mock_vehicle import MockVehicleLink
+from amo_main_control.adapters.mock.signals import MockSignalController
+from amo_main_control.adapters.mock.trips import (
+    Trip,
+    load_graph,
+    place_points,
+    plan_trip,
+    where,
+)
 from amo_main_control.application.fms import Fms
 from amo_main_control.application.ride_service import RideError
 from amo_main_control.domain.enums import CheckKind, CheckResult, TargetKind
@@ -25,14 +35,11 @@ from amo_main_control.domain.enums import VehicleState as S
 
 _log = logging.getLogger(__name__)
 
-# v0.2 schematic coordinates of S1-S4 (demo seed); DEPOT is a placeholder.
-SIM_PLACES = {
-    'S1': (0.516, 0.913),
-    'S2': (1.843, 0.913),
-    'S3': (0.653, 0.427),
-    'S4': (2.085, 0.255),
-    'DEPOT': (0.2, 0.2),
-}
+GRAPH = load_graph()  # The shared F-17 map; stops S1-S4 are provisional.
+SIM_PLACES = place_points(GRAPH)
+HEADS = {k: (v['green_phase'], v['yellow_phase']) for k, v in GRAPH.signals.items()}
+STOP_GAP_M = 0.03  # A car waiting at a red light stops this far before the line.
+YELLOW_GO_M = 0.05  # Closer than this to the line on yellow: keep going.
 STOPS = ('S1', 'S2', 'S3', 'S4')
 SIM_VEHICLES = ('PINKY-01', 'PINKY-02', 'PINKY-03', 'PINKY-04')
 _FULL_V, _EMPTY_V = 7.6, 6.8  # Pinky battery curve: 100 % and 0 %.
@@ -62,16 +69,19 @@ class Simulator:
         self._next_ride = self.settings.ride_every_s
         self._clock = 0.0
         self._since: dict[int, tuple[S, float]] = {}  # Car id -> (state, since).
+        self._trips: dict[int, tuple[object, Trip]] = {}  # Car id -> (command, trip).
+        self.signals = MockSignalController(HEADS)
 
     def start(self, vehicle_nos: tuple[str, ...] = SIM_VEHICLES) -> None:
         for bay, vehicle_no in enumerate(vehicle_nos):
             if self.fms.store.vehicle_by_no(vehicle_no) is None:
                 self.fms.add_vehicle(vehicle_no)
             car = self.link.connect(vehicle_no, 'DEPOT')
-            car.x_m += 0.12 * bay  # Side by side in the charging bays.
+            car.x_m += 0.08 * bay  # Side by side in the depot forecourt.
 
     def step(self, dt: float) -> None:
         self._clock += dt
+        self.signals.step(dt, self.fms.ctx.now())
         self.link.pump()
         for car in list(self.link.cars.values()):
             self._drive(car, dt)
@@ -90,20 +100,54 @@ class Simulator:
                 _log.exception('Simulation step failed')
 
     def _drive(self, car: MockCar, dt: float) -> None:
+        car.speed_mps = 0.0
         if car.drive is None or car.halted:
             return
-        tx, ty = SIM_PLACES[car.drive.target_place_key]
-        distance = math.dist((car.x_m, car.y_m), (tx, ty))
-        travel = self.settings.speed_mps * dt
-        car.battery_v = max(_EMPTY_V, car.battery_v - self.settings.drain_v_per_s * dt)
-        if distance > travel:
-            car.x_m += (tx - car.x_m) * travel / distance
-            car.y_m += (ty - car.y_m) * travel / distance
+        trip = self._trip(car)
+        if trip is None:
             return
+        lane = where(trip)[3]
+        limit = GRAPH.speed_limit(lane) if lane else None
+        travel = min(self.settings.speed_mps, limit or math.inf) * dt
+        travel = min(travel, self._signal_room(trip))
+        car.battery_v = max(_EMPTY_V, car.battery_v - self.settings.drain_v_per_s * dt)
+        trip.travelled = min(trip.length, trip.travelled + travel)
+        car.x_m, car.y_m, yaw, _ = where(trip)
+        if travel > 0:
+            car.yaw_rad, car.speed_mps = yaw, travel / dt
+        if trip.travelled < trip.length:
+            return
+        del self._trips[car.vehicle_id]
         home = car.drive.target_kind == TargetKind.DEPOT
         self.link.arrive(car.vehicle_id)
         if home:
             self.link.dock(car.vehicle_id)
+
+    def _trip(self, car: MockCar) -> Trip | None:
+        """The trip for the car's current drive command, planned when it changes."""
+        command, trip = self._trips.get(car.vehicle_id, (None, None))
+        if command is car.drive and trip is not None:
+            return trip
+        pose = (car.x_m, car.y_m, car.yaw_rad)
+        try:
+            trip = plan_trip(GRAPH, pose, car.drive.target_place_key)
+        except (LookupError, ValueError) as error:
+            _log.warning('No simulated route for %s: %s', car.vehicle_no, error)
+            return None
+        self._trips[car.vehicle_id] = (car.drive, trip)
+        return trip
+
+    def _signal_room(self, trip: Trip) -> float:
+        """How far the car may go before the next stop line it must wait at."""
+        for at, head in trip.stops:
+            gap = at - trip.travelled
+            if gap <= 0:
+                continue
+            light = self.signals.head_state(head)
+            if light == 'GREEN' or (light == 'YELLOW' and gap < YELLOW_GO_M):
+                return math.inf
+            return max(0.0, gap - STOP_GAP_M)
+        return math.inf
 
     def _wait(self, car: MockCar, dt: float) -> None:
         state, since = self._since.get(car.vehicle_id, (None, self._clock))

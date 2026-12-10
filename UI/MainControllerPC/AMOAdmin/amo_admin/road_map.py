@@ -36,6 +36,7 @@ class Feature:
     shape: tuple[Point, ...] = ()
     radius_m: float | None = None
     ref: str | None = None  # Stop line for a signal, lanelet for a place.
+    phases: tuple[str, ...] = ()  # Signal: controller phases for green, yellow.
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,6 +54,9 @@ class RoadMap:
     props: tuple[Feature, ...]
     walls: tuple[tuple[Point, ...], ...]
     known_issues: tuple[str, ...] = field(default=())
+
+    def head_phases(self) -> dict[str, tuple[str, ...]]:
+        return {s.id: s.phases for s in self.signals}
 
     def place_points(self) -> dict[str, Point]:
         return {p.id: p.point for p in self.places if p.point is not None}
@@ -102,7 +106,8 @@ def parse(doc: dict) -> RoadMap:
             _pt(s['head']),
             (_pt(s['pole']),),
             ref=s['stop_line'],
-        )  # fmt: skip
+            phases=(s.get('green_phase', ''), s.get('yellow_phase', '')),
+        )
         for s in doc.get('signals', ())
     )
     return RoadMap(

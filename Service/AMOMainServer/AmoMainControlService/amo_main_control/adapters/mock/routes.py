@@ -1,7 +1,7 @@
-"""Straight-line route estimates between named places (stand-in for the graph).
+"""Straight-line route estimates between named places, for unit tests.
 
-The real estimator will use the driving team's lane graph (lane_graph.py,
-Dijkstra on the GeoJSON) so the FMS and the vehicle see the same path.
+The simulation uses lane-graph estimates on the shared map (trips.LaneRoutes),
+so the FMS and the vehicle see the same path.
 """
 
 from __future__ import annotations

@@ -50,6 +50,15 @@ SIGNALS = (
     ('TL-E', 'east', 'SL-E', (1132.0, 1052.0), (1102.0, 1022.0)),
 )
 
+# The two-phase signal controller (signal_latest phases) drives the heads:
+# the north road on its NORTH phases, the west-east road on its EAST phases.
+# The west approach's left turn is permissive: it yields to eastern traffic.
+HEAD_PHASES = {
+    'TL-N': ('NORTH_GREEN', 'NORTH_YELLOW'),
+    'TL-W': ('EAST_GREEN', 'EAST_YELLOW'),
+    'TL-E': ('EAST_GREEN', 'EAST_YELLOW'),
+}
+
 CROSSWALKS = (
     ('CW-W', rect(1085, 1105, 1175, 1495)),
     ('CW-E', rect(1585, 1105, 1675, 1495)),

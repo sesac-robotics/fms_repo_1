@@ -7,6 +7,7 @@ database the PostgreSQL reader is used, so the snapshot shows what was committed
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from typing import Any
 
 from amo_main_control.application.records import Event, Vehicle
@@ -21,9 +22,16 @@ from amo_main_control.domain import dispatch_policy as policy
 
 
 class MemoryOperations:
-    def __init__(self, store: Store, energy: policy.EnergyRule | None = None) -> None:
+    def __init__(
+        self,
+        store: Store,
+        energy: policy.EnergyRule | None = None,
+        signals: Callable[[], list[dict[str, Any]]] | None = None,
+    ) -> None:
+        """`signals`: latest signal controller states (simulation), if any."""
         self._store = store
         self._energy = energy or policy.EnergyRule()
+        self._signals = signals or list
 
     def __call__(self) -> dict[str, Any]:
         with self._store.transaction() as store:
@@ -63,7 +71,7 @@ class MemoryOperations:
                     )  # fmt: skip
                     for c in commands[:COMMAND_LIMIT]
                 ],
-                'signals': [],  # Signals reach Main Control in Stage 8.
+                'signals': self._signals(),
             }
 
     def _vehicle(self, store: Store, v: Vehicle) -> dict[str, Any]:

@@ -92,6 +92,8 @@ Admin 및 Web Service와 Main Control 사이의 요청과 응답 형식을 관�
 | `commands[]` | `id`, `vehicle`, `type`, `target`, `status`, `outcome`, `issuedAt`, `settledAt` (최근 20건) |
 | `signals[]` | `receivedAt`, `state{...}` |
 
+- `signals[]`: 신호 제어기마다 한 건. `state`는 `signalId`, `seq`, `phase`(`NORTH_GREEN`, `NORTH_YELLOW`, `ALL_RED`, `EAST_GREEN`, `EAST_YELLOW`),
+  `mode`, `holdTarget`, `remainingMs`, `uptimeMs`, `plan{...}`, `planPending`, `lastCommand`, `commandResult`. DB 모드는 `signal_latest`, 시뮬레이션은 모의 제어기 `SIG-SIM`에서 온다.
 - `lastReportAt`: 차량에서 마지막으로 보고가 온 시각. 화면은 위치가 얼마나 오래됐는지 보여 줄 때 쓴다.
 - `unavailableReason`: 지금 새 호출을 받을 수 없는 이유. `DISPATCH_DISABLED`, `NOT_CONNECTED`, `PAUSED`(정지 또는 승인 대기),
   `STATE_<상태>`, `BATTERY_UNKNOWN`, `BATTERY_LOW`, `NOT_REGISTERED`. 받을 수 있거나 운행 중이면 `null`.

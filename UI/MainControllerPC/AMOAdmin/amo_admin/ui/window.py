@@ -26,10 +26,12 @@ from PyQt6.QtWidgets import (
 from amo_admin.api import FmsApi
 from amo_admin.model import Snapshot
 from amo_admin.road_map import RoadMap
+from amo_admin.signal_state import head_lights
 from amo_admin.ui import labels
 from amo_admin.ui.alerts import AlertPanel
 from amo_admin.ui.fleet_map import FleetMap
 from amo_admin.ui.map_layers import LAYERS
+from amo_admin.ui.signals import SIGNAL_STALE_S, SignalPanel
 from amo_admin.ui.tables import HistoryTabs
 from amo_admin.ui.vehicles import VehiclePanel
 
@@ -45,6 +47,7 @@ class MainWindow(QMainWindow):
         self.alerts = AlertPanel()
         self.map = FleetMap(road)
         self.layer_boxes: dict[str, QCheckBox] = {}
+        self.signals = SignalPanel({h.id: h.kind for h in road.signals})
         self.vehicles = VehiclePanel()
         self.history = HistoryTabs()
         self.title = QLabel('AMoDE 관제')
@@ -104,6 +107,7 @@ class MainWindow(QMainWindow):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addLayout(row)
         layout.addWidget(self.map, 1)
+        layout.addWidget(self.signals)
         return box
 
     def closeEvent(self, event) -> None:  # noqa: N802 - Qt name
@@ -124,6 +128,10 @@ class MainWindow(QMainWindow):
         now = datetime.now(UTC)
         self.alerts.show_snapshot(snapshot, now)
         self.map.show_snapshot(snapshot, self.selected, now)
+        heads = self.map.road.head_phases()
+        lights = head_lights(heads, snapshot.signals, now, SIGNAL_STALE_S)
+        self.map.show_lights(lights)
+        self.signals.show_lights(snapshot.signals, lights, now)
         self.vehicles.show_snapshot(snapshot, self.selected, now)
         self.history.show_snapshot(snapshot)
 

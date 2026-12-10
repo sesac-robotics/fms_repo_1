@@ -25,12 +25,13 @@ from amo_main_control.adapters.db.store import PgStore
 from amo_main_control.adapters.http.staff_routes import StaffApi
 from amo_main_control.adapters.mock.accounts import MemoryAccounts
 from amo_main_control.adapters.mock.mock_vehicle import MockVehicleLink
-from amo_main_control.adapters.mock.routes import StraightLineRoutes
 from amo_main_control.adapters.mock.simulator import (
+    GRAPH,
     SIM_PLACES,
     SimSettings,
     Simulator,
 )
+from amo_main_control.adapters.mock.trips import LaneRoutes
 from amo_main_control.application.auth import AuthService
 from amo_main_control.application.fms import Fms
 from amo_main_control.application.snapshot import MemoryOperations
@@ -70,7 +71,7 @@ def build(settings: Settings, stack: ExitStack) -> Runtime:
         return Runtime(StaffApi(auth, operations))
     fms, simulator = _simulation(settings, stack)
     if operations is None:
-        operations = MemoryOperations(fms.store)
+        operations = MemoryOperations(fms.store, signals=simulator.signals.snapshot)
     return Runtime(StaffApi(auth, operations, fms.operator), simulator)
 
 
@@ -92,7 +93,7 @@ def _simulation(settings: Settings, stack: ExitStack) -> tuple[Fms, Simulator]:
         stack.callback(store.close)
     link = MockVehicleLink(SIM_PLACES)
     sim_settings = SimSettings(ride_every_s=settings.sim_ride_every_s)
-    routes = StraightLineRoutes(SIM_PLACES, speed_mps=sim_settings.speed_mps)
+    routes = LaneRoutes(GRAPH, speed_mps=sim_settings.speed_mps)
     fms = Fms(link, routes, lambda: datetime.now(UTC), store=store)
     link.attach(fms.reports, fms.links)
     simulator = Simulator(fms, link, sim_settings)

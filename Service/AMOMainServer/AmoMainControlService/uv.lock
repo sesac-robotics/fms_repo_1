@@ -7,6 +7,7 @@ name = "amo-main-control"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "amode-map" },
     { name = "bcrypt" },
     { name = "fastapi" },
     { name = "psycopg", extra = ["binary", "pool"] },
@@ -23,6 +24,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "amode-map", editable = "../../../maps" },
     { name = "bcrypt", specifier = "==5.1.0" },
     { name = "fastapi", specifier = "==0.165.2" },
     { name = "psycopg", extras = ["binary", "pool"], specifier = "==3.3.9" },
@@ -36,6 +38,11 @@ dev = [
     { name = "pytest", specifier = "==9.2.0" },
     { name = "ruff", specifier = "==0.14.4" },
 ]
+
+[[package]]
+name = "amode-map"
+version = "0.1.0"
+source = { editable = "../../../maps" }
 
 [[package]]
 name = "annotated-doc"

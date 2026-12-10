@@ -148,6 +148,21 @@ SCENARIOS = {
             distance=5.0,
         ),
         Scenario(
+            'LK5S',
+            1,
+            'Lane keeping as LK5, ending at the first stop line seen',
+            (
+                ('left_out_b', 0.1),
+                ('top_out_b', 0.3),
+                ('right_out_b', 0.3),
+                ('left_out_b', 0.05),
+            ),
+            signals='none',
+            road='vision',
+            distance=5.0,
+            stop_line=True,
+        ),
+        Scenario(
             'F6',
             0,
             'Cargo: right outer lane into the unloading yard, stop at the unloader',

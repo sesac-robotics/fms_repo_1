@@ -51,6 +51,14 @@ def chain(pts: list[Point], gap: float = 0.06) -> list[Point]:
     return max(best, run, key=len)
 
 
+def fit(line: list[Point], deg: int = 2) -> list[Point]:
+    """One smooth curve through the line (x and y over arc length)."""
+    p = np.asarray(line)
+    s = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))])
+    out = [np.polyval(np.polyfit(s, p[:, i], deg), s) for i in (0, 1)]
+    return [(float(x), float(y)) for x, y in zip(*out, strict=True)]
+
+
 def centre_guess(
     img: np.ndarray,
     ground: Ground,
@@ -68,6 +76,7 @@ def centre_guess(
         return None  # Nearest in the middle: a line across the way, not an edge.
     if ends[1] < ends[0]:
         line.reverse()
+    line = fit(line)  # Per-point normals of a jagged line make a wavy path.
     (ax, ay), (bx, by) = line[0], line[min(3, len(line) - 1)]
     robot_left = (bx - ax) * (0.0 - ay) - (by - ay) * (0.0 - ax) > 0
     return line, offset(line, shift if robot_left else -shift)

@@ -6,7 +6,10 @@ the road. The edge line guess (outer line seen above dark road, shifted half
 a lane) holds through the corner. Rule: follow the vision stack; when it has
 nothing, switch to the edge line, and stay on it until the two agree for a
 few frames (or the edge line is gone for a while). On a straight the edge
-line may lead into a side road, so it never overrides an agreeing stack.
+line may lead into a side road, so it never overrides an agreeing stack; and
+while on the edge line, a guess that starts away from the last one (another
+line, say at a junction) is not taken. (Checking it against the stack's last
+centre too would trust the stack's wrong pairs.)
 Units: metres and seconds; points in odom.
 """
 
@@ -24,14 +27,37 @@ class LaneChoice:
     apart_m: float = 0.05  # Centres closer than this agree.
     agree_frames: int = 3  # Back to the vision stack after this many agreements.
     edge_gone_s: float = 1.0  # Edge line unseen this long: back to the stack.
+    jump_m: float = 0.05  # A guess starting further off the last path is another line.
+    memory_s: float = 1.5  # How long the last edge guess counts.
     on_edge: bool = False
     agree: int = 0
     edge_seen: float = -math.inf
+    last: list[Point] | None = None
+    last_t: float = -math.inf
 
     def reset(self) -> None:
         self.on_edge, self.agree, self.edge_seen = False, 0, -math.inf
+        self.last, self.last_t = None, -math.inf
 
     def pick(
+        self, t, lane, lane_t, edge, edge_t
+    ) -> tuple[list[Point] | None, float, str]:
+        """(centre, its time, source) to follow now; source vision, edge or none."""
+        if (
+            edge is not None
+            and len(edge) >= 3
+            and self.on_edge
+            and self.last
+            and t - self.last_t <= self.memory_s
+        ):
+            if abs(Polyline(self.last).project(edge[0])[1]) > self.jump_m:
+                edge = None  # Starts off the path just followed: another line.
+        got = self._pick(t, lane, lane_t, edge, edge_t)
+        if got[2] == 'edge':
+            self.last, self.last_t = got[0], t
+        return got
+
+    def _pick(
         self,
         t: float,
         lane: list[Point] | None,
@@ -39,7 +65,6 @@ class LaneChoice:
         edge: list[Point] | None,
         edge_t: float,
     ) -> tuple[list[Point] | None, float, str]:
-        """(centre, its time, source) to follow now; source vision or edge."""
         lane_ok = lane is not None and len(lane) >= 3 and t - lane_t <= self.age_s
         edge_ok = edge is not None and len(edge) >= 3 and t - edge_t <= self.age_s
         if not edge_ok:

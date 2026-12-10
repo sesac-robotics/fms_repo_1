@@ -4,13 +4,7 @@
 
 ## Docker 이미지 준비
 
-최초 한 번, 받은 이미지 백업 파일을 Docker에 불러온다. 파일을 프로젝트에 복사할 필요는 없다.
-
-```bash
-docker load -i /home/sesac/Desktop/amode-lane-v4_jazzy-cpu_linux-amd64.tar.gz
-```
-
-이 폴더를 포함하는 UDP 또는 ROS 2 실행 폴더에서 기존 `bash run.sh ...` 명령을 사용하면 Compose가 Vision 1의 HTTP 서버 이미지를 빌드한다. Vision 2와 3은 기존 수신 확인 서비스를 사용한다.
+최초 한 번 UDP 실행 폴더에서 `bash setup-models.sh`를 실행한다. 이미 Release 파일을 받은 경우 파일이 들어 있는 폴더를 인자로 전달할 수 있다. [팀원 실행 방법](../../README.md)
 
 ## 카메라 보정
 

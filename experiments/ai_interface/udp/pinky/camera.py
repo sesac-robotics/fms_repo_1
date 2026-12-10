@@ -1,30 +1,29 @@
 """Send continuous Pinky camera frames as UDP JPEGs and print Vision receipts."""
 
 import argparse
-from contextlib import contextmanager, nullcontext
-from dataclasses import dataclass, field
-from itertools import islice
-import json
 import math
-from pathlib import Path
-from select import select
 import signal
 import socket
-import subprocess
+from contextlib import nullcontext
+from dataclasses import dataclass, field
+from itertools import islice
+from pathlib import Path
+from select import select
 from time import monotonic, monotonic_ns, time_ns
 from uuid import UUID, uuid4
 
 from common.protocol import (
-    ALL_VISIONS, MAGIC, MAX_IMAGE_BYTES, MAX_VISION_REPLY_BYTES, PREVIEW_ONLY, SERVICES,
-    digest, parse_datagram, validate_robot_id,
+    ALL_VISIONS,
+    PREVIEW_ONLY,
+    digest,
 )
-from pinky.send_image import MAX_ATTEMPTS, send_chunks
+from pinky.capture import CAMERA_FPS, camera_id, jpeg_frames, open_camera
 from pinky.latency import UDPLatency
-
+from pinky.receipts import report_replies
+from pinky.send_image import MAX_ATTEMPTS, send_chunks
 
 REPLY_SECONDS = 8
 RETRY_SECONDS = 0.65
-CAMERA_FPS = 5
 
 
 @dataclass
@@ -38,83 +37,6 @@ class PendingFrame:
     reply_parts: dict[int, bytes] = field(default_factory=dict)
 
 
-def jpeg_frames(stream):
-    start_marker = b"\xff\xd8\xff"
-    end_marker = b"\xff\xd9"
-    buffer = bytearray()
-    while chunk := stream.read1(65536):
-        buffer.extend(chunk)
-        while buffer:
-            start = buffer.find(start_marker)
-            if start < 0:
-                del buffer[:-2]
-                break
-            del buffer[:start]
-            end = buffer.find(end_marker, len(start_marker))
-            if end < 0:
-                if len(buffer) > MAX_IMAGE_BYTES:
-                    raise ValueError("Camera JPEG exceeds the UDP image size limit")
-                break
-            end += len(end_marker)
-            yield bytes(buffer[:end])
-            del buffer[:end]
-
-
-def assemble_reply(packet, pending):
-    if not packet.startswith(MAGIC):
-        return packet
-    chunk = parse_datagram(packet)
-    frame = pending.get(chunk.frame_id.hex())
-    if frame is None or chunk.vision_id != 1 or chunk.total_bytes > MAX_VISION_REPLY_BYTES:
-        return None
-    if frame.reply_bytes not in (0, chunk.total_bytes):
-        return None
-    frame.reply_bytes = chunk.total_bytes
-    if frame.reply_parts.setdefault(chunk.index, chunk.payload) != chunk.payload:
-        return None
-    if len(frame.reply_parts) == chunk.count:
-        return b"".join(frame.reply_parts[index] for index in range(chunk.count))
-    return None
-
-
-def report_replies(sock, pending, measurement, lane_robot=None):
-    while select([sock], [], [], 0)[0]:
-        packet = sock.recv(4096)
-        if measurement is not None and measurement.handle_reply(packet):
-            continue
-        try:
-            packet = assemble_reply(packet, pending)
-            if packet is None:
-                continue
-            reply = json.loads(packet)
-            frame_id = reply["frame_id"]
-        except (KeyError, TypeError, ValueError):
-            continue
-        expected = pending.pop(frame_id, None)
-        if expected is None:
-            continue
-        if error := reply.get("error"):
-            label = "UDP 재조립 실패" if error == "incomplete_image" else "Vision 응답 실패"
-            print(f"{label} frame={frame_id} {error}", flush=True)
-            continue
-        results = reply.get("results", {})
-        statuses = []
-        for vision_id, service in SERVICES.items():
-            result = results.get(str(vision_id), {})
-            verified = (
-                result.get("ok") is True
-                and result.get("frame_id") == frame_id
-                and result.get("bytes_received") == len(expected.image)
-                and result.get("sha256") == expected.checksum
-            )
-            if vision_id == 1 and verified and lane_robot is not None and result.get("robot_id") == lane_robot:
-                lane = result.get("lane")
-                if isinstance(lane, dict):
-                    output = {"robot_id": lane_robot, "frame_id": frame_id, "lane": lane}
-                    print(f"Pinky 차선 결과 {json.dumps(output, ensure_ascii=False)}", flush=True)
-            statuses.append(f"{vision_id}({service})={'OK' if verified else 'FAIL'}")
-        print(f"HTTP 수신 확인 frame={frame_id} {' '.join(statuses)}", flush=True)
-
 def update_pending(sock, pending, measurement, retransmit):
     now = monotonic()
     for frame_id, frame in tuple(pending.items()):
@@ -127,10 +49,15 @@ def update_pending(sock, pending, measurement, retransmit):
                 measurement.mark_retry(frame_id)
             send_chunks(sock, UUID(hex=frame_id), ALL_VISIONS, frame.image)
             frame.retry_at = monotonic() + RETRY_SECONDS
-            print(f"UDP 재전송 frame={frame_id} attempt={frame.attempts}/{MAX_ATTEMPTS}", flush=True)
+            print(
+                f"UDP 재전송 frame={frame_id} attempt={frame.attempts}/{MAX_ATTEMPTS}",
+                flush=True,
+            )
 
 
-def stream_frames(camera, sock, interval, measurement, frame_limit, robot_id, show_lane=False):
+def stream_frames(
+    camera, sock, interval, measurement, frame_limit, robot_id, show_lane=False
+):
     lane_robot = robot_id if show_lane else None
     snapshot = Path("live.jpg")
     temporary_snapshot = snapshot.with_suffix(".jpg.tmp")
@@ -148,8 +75,12 @@ def stream_frames(camera, sock, interval, measurement, frame_limit, robot_id, sh
             next_vision = now + interval
             temporary_snapshot.write_bytes(image)
             temporary_snapshot.replace(snapshot)
-            pending[frame_id.hex] = PendingFrame(image, digest(image), now + REPLY_SECONDS, now + RETRY_SECONDS)
-            print(f"UDP Vision 전송 frame={frame_id.hex} bytes={len(image)}", flush=True)
+            pending[frame_id.hex] = PendingFrame(
+                image, digest(image), now + REPLY_SECONDS, now + RETRY_SECONDS
+            )
+            print(
+                f"UDP Vision 전송 frame={frame_id.hex} bytes={len(image)}", flush=True
+            )
             route = ALL_VISIONS
         else:
             route = PREVIEW_ONLY
@@ -165,7 +96,11 @@ def stream_frames(camera, sock, interval, measurement, frame_limit, robot_id, sh
     if frame_limit is not None:
         # A small grace window receives timing replies for the final preview frames.
         timing_deadline = monotonic() + (3.5 if show_lane else 0.35)
-        while pending or (measurement is not None and measurement.frames and monotonic() < timing_deadline):
+        while pending or (
+            measurement is not None
+            and measurement.frames
+            and monotonic() < timing_deadline
+        ):
             if robot_id is not None and monotonic() >= timing_deadline:
                 break
             select([sock], [], [], 0.05)
@@ -174,40 +109,8 @@ def stream_frames(camera, sock, interval, measurement, frame_limit, robot_id, sh
     return sent_count
 
 
-@contextmanager
-def open_camera():
-    camera = subprocess.Popen([
-        "rpicam-vid", "--nopreview", "--timeout", "0",
-        "--width", "640", "--height", "480", "--rotation", "180",
-        "--framerate", str(CAMERA_FPS), "--codec", "mjpeg", "--flush", "--output", "-",
-    ], stdout=subprocess.PIPE)
-    try:
-        yield camera
-    finally:
-        camera.stdout.close()
-        if camera.poll() is None:
-            camera.terminate()
-            try:
-                camera.wait(timeout=3)
-            except subprocess.TimeoutExpired:
-                camera.kill()
-                camera.wait()
-
-
 def stop_on_signal(signum, frame):
     raise KeyboardInterrupt
-
-
-def camera_id(explicit_id):
-    if explicit_id is not None:
-        return validate_robot_id(explicit_id)
-    try:
-        for line in Path("/etc/hostapd/hostapd.conf").read_text().splitlines():
-            if line.startswith("ssid=pinky_"):
-                return validate_robot_id(line.removeprefix("ssid="))
-    except OSError:
-        pass
-    raise ValueError("Set --robot-id to this Pinky's unique ID")
 
 
 def main():
@@ -216,11 +119,24 @@ def main():
     parser.add_argument("--port", type=int, default=5000)
     parser.add_argument("--vision-interval", type=float, default=1.0)
     parser.add_argument("--measure-udp", action="store_true")
-    parser.add_argument("--lane-results", action="store_true", help="Print the lane result returned to this Pinky")
+    parser.add_argument(
+        "--lane-results",
+        action="store_true",
+        help="Print the lane result returned to this Pinky",
+    )
     mode_options = parser.add_mutually_exclusive_group()
-    mode_options.add_argument("--robot-id", help="Unique Pinky ID (defaults to its configured hotspot name)")
-    mode_options.add_argument("--legacy-retry", action="store_true", help="Use the previous UDP diagnostic replay mode")
-    parser.add_argument("--frames", type=int, help="Stop after sending this many camera frames")
+    mode_options.add_argument(
+        "--robot-id", help="Unique Pinky ID (defaults to its configured hotspot name)"
+    )
+    mode_options.add_argument(
+        "--legacy-retry",
+        action="store_true",
+        help="Use the previous UDP diagnostic replay mode",
+    )
+    parser.add_argument("--fps", type=int, default=CAMERA_FPS)
+    parser.add_argument(
+        "--frames", type=int, help="Stop after sending this many camera frames"
+    )
     args = parser.parse_args()
     if not math.isfinite(args.vision_interval) or args.vision_interval < 0:
         parser.error("Choose a nonnegative Vision interval")
@@ -228,6 +144,8 @@ def main():
         parser.error("Choose a positive frame count")
     if args.lane_results and args.legacy_retry:
         parser.error("--lane-results requires the live Pinky camera protocol")
+    if args.fps < 1:
+        parser.error("Choose a positive camera FPS")
     if not 1 <= args.port <= 65535:
         parser.error("Port must be 1–65535")
 
@@ -239,14 +157,26 @@ def main():
             sock.connect((args.host, args.port))
             mode = UDPLatency(sock.getpeername()) if args.measure_udp else nullcontext()
             with mode as measurement:
-                with open_camera() as camera:
-                    print(f"UDP 미리보기 {CAMERA_FPS} FPS, Vision 전송 간격 {args.vision_interval:g}초", flush=True)
+                with open_camera(args.fps) as camera:
+                    print(
+                        f"UDP 미리보기 {args.fps} FPS, Vision 전송 간격 {args.vision_interval:g}초",
+                        flush=True,
+                    )
                     print(f"UDP 모드 {robot_id or 'legacy-retry'}", flush=True)
-                    sent_count = stream_frames(camera, sock, args.vision_interval, measurement,
-                                               args.frames, robot_id, show_lane=args.lane_results)
+                    sent_count = stream_frames(
+                        camera,
+                        sock,
+                        args.vision_interval,
+                        measurement,
+                        args.frames,
+                        robot_id,
+                        show_lane=args.lane_results,
+                    )
                     if args.frames is not None:
                         if sent_count != args.frames:
-                            raise ValueError(f"Camera ended after {sent_count}/{args.frames} frames")
+                            raise ValueError(
+                                f"Camera ended after {sent_count}/{args.frames} frames"
+                            )
                         print(f"UDP 프레임 전송 완료: {sent_count}장", flush=True)
                         return 0
                     print("카메라 스트림이 종료됐습니다.", flush=True)

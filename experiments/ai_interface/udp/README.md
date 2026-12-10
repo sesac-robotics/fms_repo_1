@@ -1,8 +1,82 @@
-# AMO AI Interface — 직접 UDP
+# AMO AI Interface — Pinky 영상과 주행 PC 결과 수신
 
-Pinky가 보낸 JPEG 조각을 AI Interface가 재조립하고, 같은 JPEG를 Vision 3곳에 HTTP로 전달한다. 실시간 실행에서는 미완성 사진을 기한이 지나거나 더 새 사진이 시작되면 버리며, 자동 재전송 없이 다음 사진을 계속 받는다.
+Pinky의 JPEG를 UDP로 AI Interface PC에 보내고, 같은 프레임을 차선 V4·신호등·표지판 Docker에서 처리한다. AI Interface는 판정 JSON을 주행 PC의 HTTP `POST /vision/results`로 전송한다. 주행 PC 수신기는 결과를 출력한다.
 
-처음 실행하기 전에 [Vision 1 이미지와 카메라 보정 준비](vision/driving_perception/README.md)를 확인한다.
+## 1. 양쪽 PC에서 저장소 받기
+
+```bash
+git clone --branch feature/amode-ai-interface https://github.com/sesac-robotics/fms_repo_1.git
+cd fms_repo_1/experiments/ai_interface/udp
+```
+
+배포 시점의 코드로 고정하려면 Release가 올라온 뒤 `pinky-ai-interface-udp-v1.0.0` 태그로 클론할 수 있다. 아래 IP와 차량 ID는 실험 예시다. 두 PC와 Pinky가 서로 접근할 수 있는 네트워크에서 실제 주소로 바꾼다. AI Interface PC에서는 UDP `5002`, 주행 PC에서는 TCP `8080`을 사용한다.
+
+| 장비 | 실험 주소 | 요구 사항 |
+| --- | --- | --- |
+| Pinky | `192.168.15.23`, ID `pinky_e086` | Python 3, SSH 접속, `rpicam-vid` |
+| AI Interface PC | `192.168.15.129` | Linux amd64, Docker Engine, Compose 2.24.4 이상, SSH 클라이언트, `unzip`, `curl` |
+| 주행 PC | `192.168.15.132` | Python 3.12 |
+
+## 2. 주행 PC에서 수신기 실행
+
+```bash
+python3 -B drive_receiver.py --bind 192.168.15.132 --port 8080 --source-ip 192.168.15.129
+```
+
+`--bind`는 주행 PC 주소, `--source-ip`는 판정 결과를 보내는 AI Interface PC 주소다. 연결되면 프레임별 JSON이 한 줄씩 출력된다. 주행 PC에는 모델이나 Docker를 설치할 필요가 없다.
+
+## 3. AI Interface PC에서 모델과 Docker 실행
+
+GitHub CLI로 팀 저장소에 접근 가능한 계정으로 로그인한다. 모델 준비는 AI Interface PC에서 버전별로 한 번 수행한다.
+
+```bash
+gh auth login
+bash setup-models.sh
+```
+
+이 스크립트는 [`pinky-ai-interface-udp-v1.0.0` Release](https://github.com/sesac-robotics/fms_repo_1/releases/tag/pinky-ai-interface-udp-v1.0.0)에서 세 모델 파일을 확인한다. 파일별 고정 SHA-256을 검증하고 차선 V4 이미지를 Docker에 등록한다. 브라우저에서 Release 파일 세 개를 이미 받았다면 `bash setup-models.sh ~/Downloads`를 실행할 수 있다.
+
+| 판정 | 배포 파일 |
+| --- | --- |
+| 차선 V4 | `amode-lane-v4_jazzy-cpu_linux-amd64.zip` |
+| 신호등 | `v2-best-epoch-010.pt`와 저장소의 `models/signal_thresholds.json` |
+| 30·50 표지판 | `yolov8s-best.pt` ([원본 모델](https://github.com/HanzlaAslam/road-sign-detection-yolo)) |
+
+차선 좌표가 필요하면 실측한 차량별 YAML을 `vision/driving_perception/calibration/<차량 ID>.yaml`에 놓는다. 송신 카메라 해상도는 640×480이다. 보정 파일이 없는 경우에도 결과 JSON은 수신되며, 차선에는 `CALIBRATION_REQUIRED`가 표시된다. [카메라 보정 형식](vision/driving_perception/README.md#카메라-보정)
+
+```bash
+export AMO_UDP_BIND=192.168.15.129
+export AMO_UDP_PORT=5002
+export AMO_DRIVING_HTTP_URL=http://192.168.15.132:8080/vision/results
+
+curl -fsS http://192.168.15.132:8080/health
+docker compose -f compose.yaml -f compose.traffic.yaml up -d --build --wait
+bash run.sh "$AMO_UDP_BIND" --sender-only \
+  --pinky-host pinky@192.168.15.23 --robot-id pinky_e086 --fps 10
+```
+
+`run.sh`는 카메라 코드와 통신 모듈을 SSH로 Pinky에 복사하고 카메라 송신을 시작한다. 카메라에서 나오는 실제 영상 전송은 UDP를 사용한다. 카메라를 쓰는 기존 프로세스가 있다면 종료한 뒤 시작한다. 위 Compose에는 AI Interface 1개와 판정 서비스 3개가 들어 있다.
+
+## 4. 영상과 JSON 확인
+
+- AI Interface PC의 브라우저에서 [원본 영상과 최근 수신된 JSON](http://127.0.0.1:18082/)을 확인한다. [JSON 원본](http://127.0.0.1:18082/results/latest.json)도 열 수 있다.
+- 주행 PC 터미널에서 `results.lane`, `results.traffic_lights`, `results.speed_signs`를 확인한다. 같은 `frame_id`로 묶인다. [결과 형식](driving-http-contract.md)
+- 송신 확인은 아래 로그에서 `Driving HTTP acknowledged`를 찾는다. 주행 PC가 HTTP 204로 응답했다는 뜻이다.
+- 표지판 결과에는 제한속도, 신뢰도와 영상 좌표가 있다. 거리 필드는 후속 작업이다.
+
+```bash
+docker compose -f compose.yaml -f compose.traffic.yaml logs -f --tail=20 ai-interface
+```
+
+송신기와 수신기는 각각 `Ctrl+C`로 종료한다. AI Interface PC에서 서버를 시작한 터미널의 환경변수를 유지한 상태로 아래 명령을 실행한다.
+
+```bash
+docker compose -f compose.yaml -f compose.traffic.yaml down
+```
+
+## 기본 Compose를 이용한 UDP 진단
+
+아래는 기본 포트 5000과 진단 서비스를 사용하는 기존 테스트 절차다. 차선 V4 이미지는 위 모델 준비 방법으로 Docker에 불러온다.
 
 ## Pinky 1대 실행
 

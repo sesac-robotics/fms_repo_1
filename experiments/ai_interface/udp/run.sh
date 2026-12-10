@@ -3,12 +3,12 @@ set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 
 if [[ ${1:-} == -h || ${1:-} == --help ]]; then
-  printf '%s\n' 'Usage: bash run.sh LAPTOP_IP [--frames COUNT] [--robot-id ID]' \
+  printf '%s\n' 'Usage: bash run.sh LAPTOP_IP [--frames COUNT] [--fps FPS] [--robot-id ID]' \
     '       [--pinky-host USER@IP] [--no-preview] [--sender-only] [--measure-udp] [--lane-results]'
   exit 0
 fi
 
-laptop_ip=${1:?Usage: bash run.sh LAPTOP_IP [--frames COUNT] [--robot-id ID] [--pinky-host USER@IP] [--no-preview] [--sender-only] [--measure-udp] [VISION_INTERVAL_SECONDS]}
+laptop_ip=${1:?Usage: bash run.sh LAPTOP_IP [--frames COUNT] [--fps FPS] [--robot-id ID] [--pinky-host USER@IP] [--no-preview] [--sender-only] [--measure-udp] [VISION_INTERVAL_SECONDS]}
 shift
 robot_id=${AMO_ROBOT_ID:-}
 pinky_host=${AMO_PINKY_SSH_HOST:-pinky@192.168.4.1}
@@ -28,6 +28,15 @@ while (( $# )); do
         exit 2
       fi
       sender_args+=(--frames "$count")
+      shift 2
+      ;;
+    --fps)
+      fps=${2:?Specify the camera FPS after --fps}
+      if [[ ! $fps =~ ^[1-9][0-9]*$ ]]; then
+        printf 'Enter a positive camera FPS.\n' >&2
+        exit 2
+      fi
+      sender_args+=(--fps "$fps")
       shift 2
       ;;
     --robot-id)

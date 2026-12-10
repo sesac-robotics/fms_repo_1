@@ -60,7 +60,9 @@ class PlanTest(unittest.TestCase):
         return Mission(self.dmap, list(SCENARIOS[key].stops)).plan
 
     def test_every_scenario_plans(self) -> None:
-        for key in SCENARIOS:
+        for key, sc in SCENARIOS.items():
+            if sc.road:
+                continue  # Tape roads have their own maps (TestRoadTest).
             p = self.plan(key)
             gaps = [b - a for a, b in zip(p.path.cum, p.path.cum[1:], strict=False)]
             self.assertLess(max(gaps), 0.03, key)
@@ -84,22 +86,19 @@ class PlanTest(unittest.TestCase):
 
 
 class TestRoadTest(unittest.TestCase):
-    def test_roads_cut_the_board_and_keep_their_runs(self) -> None:
-        from amode_drive.testroads import ROADS, clip, cut, prepare
+    def test_every_tape_road_plans_its_runs(self) -> None:
+        from amode_drive.testroads import BUILD, prepare, tape
 
-        doc = to_dict()
-        got = clip([(0, 0), (0.75, 0), (2, 0)], (0.5, -1, 1.0, 1))
-        self.assertEqual([round(x, 6) for x, _ in got], [0.5, 0.75, 1.0])
-        for key, road in ROADS.items():
-            part = cut(doc, road)
-            self.assertTrue(part['lanelets'], key)
-            x0, y0, x1, y1 = road.rect
-            for lane in part['lanelets']:
-                for x, y in lane['points']:
-                    self.assertTrue(
-                        x0 - 1e-6 <= x <= x1 + 1e-6 and y0 - 1e-6 <= y <= y1 + 1e-6
-                    )
-        for sc in SCENARIOS.values():
-            if sc.road:
-                dmap, stops, _ = prepare(sc, doc)
-                Mission(dmap, stops, sc.key)  # Every test run plans on its road.
+        for key in BUILD:
+            self.assertTrue(tape(key), key)
+        runs = [sc for sc in SCENARIOS.values() if sc.road]
+        self.assertEqual({sc.function for sc in runs}, {1, 2, 3, 4, 5})
+        for sc in runs:
+            dmap, stops, _ = prepare(sc)
+            self.assertGreater(Mission(dmap, stops, sc.key).plan.length, 0.5, sc.key)
+
+    def test_stopped_at_a_red_line_stays_stopped(self) -> None:
+        rule = GateRule('signal')
+        for room in (0.03, 0.01, 0.0):  # Bumper creeping up to the line.
+            self.assertFalse(rule.go(3.0, RED, room, False, 0.0, 0.25, 0.0))
+            self.assertFalse(rule.go(3.0, YELLOW, room, False, 0.01, 0.25, 0.0))

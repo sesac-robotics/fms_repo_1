@@ -39,34 +39,27 @@ def _test(key, fn, title, road, stops, **kw) -> Scenario:
     return Scenario(key, fn, title, stops, road=road, seconds=90.0, **kw)
 
 
-# Runs on the test roads; stops are given on the full board's lanelets.
+# Runs on the simple tape roads (amode_drive.testroads); stops on their lanes.
 TEST_RUNS = (
-    _test('R1a', 1, 'Outer lane through the 442 mm corner', 'R1',
-          (('left_out_b', 0.45), ('top_out_a', 0.4)), signals='none'),
-    _test('R1b', 1, 'Inner lane through the 248 mm corner', 'R1',
-          (('left_in_b', 0.45), ('top_in_a', 0.4)), signals='none'),
-    _test('R2a', 2, 'Stop line, then right turn to the west road', 'R2',
-          (('n_sb', 0.05), ('w_wb_b', 0.2)), phase_offset=17.0,
+    _test('T1', 1, 'Lane keeping through a 0.4 m bend', 'T1',
+          (('a', 0.05), ('c', 0.55)), signals='none'),
+    _test('T2R', 2, 'Stop at the line, then turn right', 'T2',
+          (('in', 0.05), ('r_out', 0.25)), phase_offset=17.0,
           expect={'turns': ('right',)}),
-    _test('R2b', 2, 'Stop line, then left turn to the east road', 'R2',
-          (('n_sb', 0.05), ('e_eb', 0.2)), phase_offset=17.0,
+    _test('T2L', 2, 'Stop at the line, then turn left', 'T2',
+          (('in', 0.05), ('l_out', 0.25)), phase_offset=17.0,
           expect={'turns': ('left',)}),
-    _test('R3', 3, 'Signal: wait on red, cross on green', 'R3',
-          (('w_eb', 0.05), ('e_eb', 0.2)), phase_offset=0.0),
-    _test('R4', 3, 'Signs: slow to 30 in the school zone, back to 50', 'R4',
-          (('bottom_a', 0.02), ('bottom_d', 0.12)), signals='none',
+    _test('T3', 3, 'Slow to 30 in the zone, back to 50, stop on red', 'T3',
+          (('a', 0.05), ('x', 0.25)), phase_offset=15.0,
           expect={'school_max': 0.062}),
-    _test('R5a', 4, 'Lane change right', 'R5',
-          (('top_out_a', 0.05), ('top_in_b', 0.6)), signals='none',
-          expect={'changes': 1}),
-    _test('R5b', 4, 'Lane change left', 'R5',
-          (('top_in_a', 0.05), ('top_out_b', 0.6)), signals='none',
-          expect={'changes': 1}),
-    _test('R5c', 5, 'Lane change past a parked car, after a car in the other lane',
-          'R5', (('top_out_a', 0.05), ('top_in_b', 0.45)), signals='none',
-          actors=(Actor('parked', (('top_out_b', 0.35), ('top_out_b', 0.36)), 0.0),
-                  Actor('passing', (('top_in_a', 0.0), ('tr_in', 0.1)), 0.04)),
-          expect={'changes': 1}),
+    _test('T4R', 4, 'Lane change right', 'T4',
+          (('l1', 0.05), ('r2', 0.8)), signals='none', expect={'changes': 1}),
+    _test('T4L', 4, 'Lane change left', 'T4',
+          (('r1', 0.05), ('l2', 0.8)), signals='none', expect={'changes': 1}),
+    _test('T5', 5, 'Lane change past a parked box after a passing car', 'T4',
+          (('l1', 0.05), ('r2', 0.5)), signals='none', expect={'changes': 1},
+          actors=(Actor('parked', (('l2', 0.35), ('l2', 0.36)), 0.0),
+                  Actor('passing', (('r1', 0.0), ('r2', 0.98)), 0.04))),
 )  # fmt: skip
 
 SCENARIOS = {

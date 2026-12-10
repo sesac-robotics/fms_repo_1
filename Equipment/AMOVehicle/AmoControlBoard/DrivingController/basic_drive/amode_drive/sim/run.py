@@ -90,8 +90,9 @@ def run(sc: Scenario, seed: int = 1, plot: str | None = None) -> Result:
         world.add_scripted(a.name, a_stops, a.speed)
     res = Result(sc.key)
     acc = {'sq': 0.0, 'n': 0, 'vision': 0, 'cmds': 0}
+    g = ego.brain.mission.dmap.graph
     turns = [m.kind for m in ego.brain.mission.plan.route.maneuvers
-             if m.lane.startswith('x_') and m.kind in ('left', 'right')]  # fmt: skip
+             if g.lanes[m.lane].road == 'junction' and m.kind in ('left', 'right')]  # fmt: skip
     while world.t < sc.seconds:
         world.step()
         if round(world.t / 0.01) % 5 == 0:

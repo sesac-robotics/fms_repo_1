@@ -1,12 +1,11 @@
 """Lane keeping by vision alone: drive along the lane the camera sees.
 
-No map, so it works on any taped or painted road whose length and bends are
-unknown (basic function 1 on a real track). Steering and limits are the
-brain's; the curvature comes from the seen lane instead of the map. The lane
-starts about 0.2 m ahead of this low camera, so recent sightings are kept in
-the odom frame and give the path from the robot up to what is seen now.
-Stops after `distance` metres of odometry. When the lane drops out (a tight
-corner), it drives on along the remembered path, slower, for up to 0.1 m.
+No map: any taped or painted road (basic function 1 on a real track), with
+the brain's steering and the curvature of the seen lane. The low camera sees
+from 0.2 m ahead, so recent sightings are kept in odom to reach the robot.
+Stops after `distance` metres. A short dropout is bridged on memory (0.1 m);
+a longer one stops the robot until the lane is steady again (on the board the
+vision finds a corner again while standing). Tight corners are driven slowly.
 """
 
 from __future__ import annotations
@@ -16,6 +15,7 @@ from collections import deque
 from dataclasses import dataclass, field
 
 from amode_drive.brain import Command, Sense
+from amode_drive.curves import circle, curve_cap, smooth
 from amode_drive.follow import Limits, ramp, stop_cap, track
 from amode_drive.geometry import Point, Polyline, Pose, apply, apply_all, inverse
 
@@ -32,32 +32,10 @@ class KeepConfig:
     stop_at_line: bool = False  # Stop at the first stop line seen, then end.
     line_reach: float = 0.65  # Seen stop lines further than this are ignored.
     line_wait_s: float = 1.0  # Standing at the line before the run ends.
-
-
-def _smooth(pts: list[Point]) -> list[Point]:
-    """Three point moving average of the inner points (camera noise)."""
-    return [
-        tuple((a[i] + b[i] + c[i]) / 3 for i in (0, 1))
-        for a, b, c in zip(pts, pts[1:], pts[2:], strict=False)
-    ]
-
-
-def _circle(path: Polyline, s: float, half: float = 0.1) -> float:
-    """Signed curvature (left positive) of the circle through three path
-    points 2 * half apart; positions ride over camera noise better than
-    headings do."""
-    a, b, c = (path.at(s + k * half)[:2] for k in (-1, 0, 1))
-    cross = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])
-    den = math.dist(a, b) * math.dist(b, c) * math.dist(a, c)
-    return 0.0 if den < 1e-9 else 2 * cross / den
-
-
-def _curve_cap(lim: Limits, path: Polyline, s0: float, v: float) -> float:
-    reach, k, s = 0.12 + v * v / (2 * lim.brake), 0.0, s0
-    while s <= s0 + reach:
-        k = max(k, abs(_circle(path, s + 0.1)))
-        s += 0.04
-    return lim.v_max if k < 1e-6 else math.sqrt(lim.lateral / k)
+    resume_frames: int = 3  # After a stop, a lane steady over this many frames ...
+    resume_jump: float = 0.03  # ... moving less than this between them (m).
+    tight_bend: float = 3.0  # 1/m: a tight corner (radius 0.33 m or less) ...
+    tight_speed: float = 0.04  # ... is driven this slowly, to keep the lines in view.
 
 
 class LaneKeeper:
@@ -76,6 +54,9 @@ class LaneKeeper:
         self.seen_d = 0.0  # Distance travelled at the newest sighting.
         self.memory: deque[tuple[float, Point]] = deque()
         self.line: Point | None = None  # Stop line, odom frame.
+        self.bend_seen = 0.0  # Curvature of the lane last followed.
+        self.waiting = False  # Stopped for a lost lane; resume on a steady one.
+        self.steady, self.prev_y = 0, None
         self.at_line_t: float | None = None
         self.events: list[tuple[float, str]] = []
 
@@ -83,6 +64,7 @@ class LaneKeeper:
         self.travelled, self.last, self.v = 0.0, odom, 0.0
         self.memory.clear()
         self.line, self.at_line_t = None, None
+        self.bend_seen, self.waiting, self.steady, self.prev_y = 0.0, False, 0, None
         self.events.append((self.t or 0.0, f'start {name}'))
 
     def hold(self, on: bool) -> None:
@@ -97,6 +79,9 @@ class LaneKeeper:
         fresh = s.lane is not None and s.t - s.lane_t <= cfg.vision_age_s
         if fresh and len(s.lane) >= 3 and s.lane_t > self.seen_t:
             self.seen_t, self.seen_d = s.lane_t, self.travelled
+            y = apply(inverse(s.odom), s.lane[0])[1]  # Where the new lane starts.
+            near = self.prev_y is not None and abs(y - self.prev_y) < cfg.resume_jump
+            self.steady, self.prev_y = (self.steady + 1 if near else 1), y
             self.memory.extend((s.lane_t, p) for p in s.lane)
         while self.memory and s.t - self.memory[0][0] > cfg.memory_s:
             self.memory.popleft()
@@ -108,7 +93,7 @@ class LaneKeeper:
         raw = [apply(base_from_odom, p) for t, p in self.memory if t == self.seen_t]
         if len(raw) < 3:
             return []
-        newest = [raw[0], *_smooth(raw), raw[-1]]
+        newest = [raw[0], *smooth(raw), raw[-1]]
         first = newest[0][0]
         bins: dict[int, list[Point]] = {}  # 2 cm bins along x, averaged.
         for t, p in self.memory:
@@ -166,25 +151,34 @@ class LaneKeeper:
         lost = s.t - self.seen_t
         blind = self.travelled - self.seen_d  # Driven on memory alone.
         if len(pts) < 3 or lost > cfg.lost_s or blind > cfg.blind_m:
-            self.v = 0.0
+            if not self.waiting:  # Count steady frames from here on.
+                self.steady, self.prev_y = 0, None
+            self.waiting, self.v = True, 0.0
+        if self.waiting and (
+            lost > cfg.vision_age_s / 2 or self.steady < cfg.resume_frames
+        ):
             return Command(0.0, 0.0, 'no_lane', 'vision', [], self.held, {})
+        self.waiting = False
         path = Polyline(pts)
         s0, e = path.project((0.0, 0.0), -0.3, 0.4)
         caps = {
             'cruise': lim.v_max,
-            'curve': _curve_cap(lim, path, s0, self.v),
+            'curve': curve_cap(lim, path, s0, self.v),
             'goal': stop_cap(lim, left),
         }
         if lost > cfg.vision_age_s / 2:
             caps['no_lane'] = lim.v_max * cfg.lost_share
+        if abs(self.bend_seen) >= cfg.tight_bend:
+            caps['tight'] = cfg.tight_speed
         if self.held:
             caps['hold'] = 0.0
         if room is not None:
             caps['line'] = stop_cap(lim, room)
         state = min(caps, key=caps.get)
         self.v = ramp(lim, self.v, caps[state], dt)
-        bend = _circle(path, s0 + lim.preview_s * self.v, 0.06)
+        bend = circle(path, s0 + lim.preview_s * self.v, 0.06)
         v, w = track(lim, path, self.v, bend)
+        self.bend_seen += 0.3 * (bend - self.bend_seen)  # A curve, not one frame.
         route = apply_all(s.odom, pts)
         info = {'d': round(self.travelled, 3), 'left': round(left, 3),
                 'offset': round(e, 3), 'bend': round(bend, 2),

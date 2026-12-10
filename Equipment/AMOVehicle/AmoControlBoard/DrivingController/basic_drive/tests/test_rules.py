@@ -119,3 +119,30 @@ class LaneKeepTest(unittest.TestCase):
             out = keeper.step(Sense(i * 0.05, pose, lane, i * 0.05))
         self.assertEqual(out.state, 'cruise')
         self.assertLess(keeper.travelled, 0.01)
+
+    def test_after_a_lost_lane_it_waits_for_a_steady_one(self) -> None:
+        from amode_drive.brain import Sense
+        from amode_drive.lanekeep import LaneKeeper
+
+        keeper = LaneKeeper(3.0)
+        keeper.start((), (0.0, 0.0, 0.0))
+
+        def lane(y):
+            return [(0.2 + 0.02 * i, y) for i in range(12)]
+
+        t, x = 0.0, 0.0
+        for _ in range(40):  # Driving, lane seen.
+            t, x = t + 0.05, x + 0.004
+            out = keeper.step(Sense(t, (x, 0.0, 0.0), lane(0.0), t))
+        for _ in range(40):  # Lane lost: bridged a little, then stopped.
+            t, x = t + 0.05, x + 0.004 * (out.v > 0)
+            out = keeper.step(Sense(t, (x, 0.0, 0.0), None, -1.0))
+        self.assertEqual(out.state, 'no_lane')
+        for i in range(10):  # Line pairs jumping 10 cm: keep standing.
+            t += 0.07
+            out = keeper.step(Sense(t, (x, 0.0, 0.0), lane(0.1 * (i % 2)), t))
+            self.assertEqual(out.v, 0.0)
+        for _ in range(5):  # A steady lane: drive on.
+            t += 0.07
+            out = keeper.step(Sense(t, (x, 0.0, 0.0), lane(0.0), t))
+        self.assertGreater(out.v, 0.0)

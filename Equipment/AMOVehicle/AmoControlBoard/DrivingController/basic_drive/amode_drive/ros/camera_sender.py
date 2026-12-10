@@ -97,7 +97,12 @@ class CameraSender(Node):
         )
 
     def report(self) -> None:
-        self.get_logger().info(f'{self.sent} frames sent to {self.addr}')
+        note = ''
+        if self.proc and self.proc.poll() is not None:
+            note = f' (rpicam-vid exited with code {self.proc.returncode})'
+        elif self.proc and not self.sent:
+            note = ' (no JPEG from rpicam-vid yet; see its messages above)'
+        self.get_logger().info(f'{self.sent} frames sent to {self.addr}{note}')
 
     def close(self) -> None:
         if self.proc and self.proc.poll() is None:

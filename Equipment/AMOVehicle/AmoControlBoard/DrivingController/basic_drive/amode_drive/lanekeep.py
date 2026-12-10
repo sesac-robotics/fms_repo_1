@@ -132,9 +132,9 @@ class LaneKeeper:
             return None
         if s.stop is not None and s.t - s.stop_t <= cfg.vision_age_s:
             ahead = apply(inverse(s.odom), s.stop)[0]
-            near = self.line is None or math.dist(s.stop, self.line) < 0.06
-            if 0.0 < ahead <= cfg.line_reach and near:
-                self.line = s.stop  # Refine the first line; odometry holds it.
+            same = self.line is None or math.dist(s.stop, self.line) < 0.3
+            if 0.0 < ahead <= cfg.line_reach and same:
+                self.line = s.stop  # Newest is nearest, so most exact.
         if self.line is None:
             return None
         ahead = apply(inverse(s.odom), self.line)[0]

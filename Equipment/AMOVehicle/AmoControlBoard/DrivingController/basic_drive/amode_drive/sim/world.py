@@ -100,8 +100,10 @@ class World:
         m = car.brain.mission
         d, _ = m.plan.path.project(car.pose[:2], m.d - 0.3, m.d + 0.6)
         for g in m.plan.gates:
-            if 0.155 <= g.at - d <= 0.6:
-                x, y, yaw = m.plan.path.at(g.at + self.rng.gauss(0.0, 0.01))
+            ahead = g.at - d
+            if 0.155 <= ahead <= 0.6:  # Far lines read short, like the real camera.
+                err = self.rng.gauss(0.0, 0.01) - 0.5 * max(ahead - 0.25, 0.0)
+                x, y, yaw = m.plan.path.at(g.at + err)
                 return apply(compose(car.odom, inverse(car.pose)), (x, y))
         return None
 

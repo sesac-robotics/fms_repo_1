@@ -117,6 +117,23 @@ ros2 topic pub --once /amode/mission std_msgs/msg/String '{data: "{\"cmd\": \"re
 
 상태 확인: `ros2 topic echo /amode/drive_status`, `ros2 topic echo /amode/guard_status`.
 
+## 지도 없이 보이는 선으로 주행 (LK, LK5, LS)
+
+실제 보드는 지도와 치수가 조금씩 다릅니다. 지도 위치를 믿지 않고 카메라가 본 차선 중앙선을 바로 따라가는 모드입니다(`amode_drive/lanekeep.py`). 카메라가 로봇 앞 0.2 m부터 보므로, 최근 2초 동안 본 선을 odom 좌표에 기억해 로봇 바로 앞을 채웁니다. 굽은 정도도 본 선에서 구합니다.
+
+| 시나리오 | 동작 |
+|---|---|
+| LK | 1.5 m 차선 유지 후 정지 |
+| LK5 | 5 m 차선 유지 후 정지 |
+| LS | 차선 유지, 처음 보이는 정지선 앞(범퍼–정지선 30 mm)에서 정지 |
+
+선이 0.6 s 이상 안 보이면 멈춥니다(교차로 안 등). 정지선은 `stopline_node`가 카메라 영상에서 찾습니다(`amode_drive/stopline.py`). 차로를 가로지르는 넓은 흰 띠 가운데 바닥 두께 2~8 cm인 것만 정지선으로 보고, 보정 파일로 바닥 위 거리를 구해 `/amode/stop_line`(odom 좌표)으로 냅니다. 찾은 띠는 `/pinky_1/amode/stop_line_debug`로 볼 수 있습니다.
+
+```sh
+scripts/laptop.sh 30 ~/calib/pinky_de7b.yaml LK
+scripts/laptop.sh 30 ~/calib/pinky_de7b.yaml LS
+```
+
 ## 테스트 도로 (맵 인쇄 전 실차 시험)
 
 맵 인쇄 전에 기능마다 테이프로 간단한 도로를 만들어 시험합니다. 도로마다 작은 지도가 코드에 있습니다(`amode_drive/testroads.py`). 시나리오 이름(T1 등)으로 시작하면 그 도로의 지도를 씁니다. 차로 폭 195 mm, 실선 20 mm, 점선 15 mm(선 45 · 틈 40), 정지선 25 mm.

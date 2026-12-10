@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from amode_map.export import to_dict
 
 from amode_drive.brain import Brain, BrainConfig
-from amode_drive.lanekeep import LaneKeeper
+from amode_drive.lanekeep import KeepConfig, LaneKeeper
 from amode_drive.mission import Mission
 from amode_drive.scenarios import SCENARIOS, Scenario
 from amode_drive.signals import RED
@@ -88,7 +88,7 @@ def run(sc: Scenario, seed: int = 1, plot: str | None = None) -> Result:
     world.phase_offset = sc.phase_offset
     keep = sc.road.startswith('vision')  # Lane keeping without the map.
     brain = (
-        LaneKeeper(sc.distance)
+        LaneKeeper(sc.distance, KeepConfig(stop_at_line=sc.stop_line))
         if keep
         else Brain(dmap, BrainConfig(gate_mode=gate_mode))
     )

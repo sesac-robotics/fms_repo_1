@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 
 from amode_drive.brain import Brain, Command, Sense
 from amode_drive.follow import Limits, pursue
-from amode_drive.geometry import Polyline, Pose, apply_all, compose, inverse
+from amode_drive.geometry import Polyline, Pose, apply, apply_all, compose, inverse
 from amode_drive.mission import Mission
 from amode_drive.plan import DriveMap
 from amode_drive.signals import heads_for, phase_at
@@ -89,9 +89,21 @@ class World:
             heads=self.heads(),
             heads_t=self.t if self.signals == 'sim' else -math.inf,
         )
+        sense.stop, sense.stop_t = self._stop_view(car), self.t
         cmd = car.brain.step(sense)
         car.last = cmd
         car.queue.append((self.t + self.noise.cmd_delay_s, cmd.v, cmd.w))
+
+    def _stop_view(self, car: Car):
+        """Near edge of the next stop line on the route, odom frame, when the
+        camera would see it (0.155 to 0.6 m ahead), with 1 cm noise."""
+        m = car.brain.mission
+        d, _ = m.plan.path.project(car.pose[:2], m.d - 0.3, m.d + 0.6)
+        for g in m.plan.gates:
+            if 0.155 <= g.at - d <= 0.6:
+                x, y, yaw = m.plan.path.at(g.at + self.rng.gauss(0.0, 0.01))
+                return apply(compose(car.odom, inverse(car.pose)), (x, y))
+        return None
 
     def _script_step(self, car: Car) -> None:
         m = car.mission

@@ -21,13 +21,11 @@ from std_msgs.msg import Bool, String
 
 from amode_drive import commands
 from amode_drive.brain import Brain, BrainConfig, Sense
-from amode_drive.lanekeep import LaneKeeper
+from amode_drive.drivers import make_driver
 from amode_drive.lidar import scan_points
 from amode_drive.plan import DriveMap
 from amode_drive.ros.convert import OdomHistory, lane_points, path_msg, pose_of, stamp_s
-from amode_drive.scenarios import SCENARIOS
 from amode_drive.signals import heads_for, parse, phase_at
-from amode_drive.testroads import prepare
 
 PARAMS = {
     'vehicle': 'pinky_1',
@@ -59,6 +57,7 @@ class BrainNode(Node):
         self.odom = OdomHistory()
         self.lane, self.lane_t = None, -math.inf  # Vision stack's local path.
         self.seen, self.seen_t = None, -math.inf  # Seen centerline (LK runs).
+        self.stop, self.stop_t = None, -math.inf  # Seen stop line, odom frame.
         self.scan, self.heads, self.heads_t = None, {}, -math.inf
         self.t0 = self.now()
         v6 = f'/{p["vehicle"]}/v6'
@@ -74,6 +73,7 @@ class BrainNode(Node):
         self.create_subscription(LaserScan, p['scan_topic'], self.on_scan, sd)
         self.create_subscription(String, p['signals_topic'], self.on_signals, 10)
         self.create_subscription(String, '/amode/mission', self.on_mission, 10)
+        self.create_subscription(String, '/amode/stop_line', self.on_stop, 10)
         self._lane_sub(lane_topic, f'{v6}/vision/lane')
         self.create_timer(1.0 / p['rate_hz'], self.tick)
         self.create_timer(0.5, self.publish_route)
@@ -117,6 +117,10 @@ class BrainNode(Node):
         if (pts := self._points(msg)) is not None:
             self.seen, self.seen_t = pts, self.now()
 
+    def on_stop(self, msg: String) -> None:
+        doc = json.loads(msg.data)
+        self.stop, self.stop_t = (doc['x'], doc['y']), self.now()
+
     def on_signals(self, msg: String) -> None:
         if heads := parse(msg.data, self.dmap.phases):
             self.heads, self.heads_t = heads, self.now()
@@ -130,17 +134,11 @@ class BrainNode(Node):
     def _apply(self, odom) -> None:
         c, self.pending = self.pending, None
         if c.cmd == 'start':
-            sc = SCENARIOS.get(c.name)
-            self.dmap, stops = self.full, list(c.stops)
-            if sc is not None and sc.road.startswith('vision'):  # Follow the lines.
-                self.brain = LaneKeeper(sc.distance)
-                self.brain.start(stops, odom, c.name)
-                return self.get_logger().info(f'start {c.name}: {sc.distance} m')
-            if sc is not None and sc.road:  # A test road: drive on its cut map.
-                self.dmap, stops, _ = prepare(sc, self.doc)
-            self.brain = Brain(self.dmap, BrainConfig(gate_mode=self.gate))
+            self.brain, self.dmap, stops = make_driver(
+                c.name, list(c.stops), self.full, self.doc, self.gate
+            )
             self.brain.start(stops, odom, c.name)
-            self.get_logger().info(f'start {c.name}: robot must be at {stops[0]}')
+            self.get_logger().info(f'start {c.name}: from {stops[0]}')
         elif c.cmd in ('stop', 'resume'):
             self.brain.hold(c.cmd == 'stop')
         elif c.cmd == 'close' and isinstance(self.brain, Brain) and self.brain.mission:
@@ -161,9 +159,10 @@ class BrainNode(Node):
             heads = heads_for(phase_at(t - self.t0), self.dmap.phases)
             self.heads, self.heads_t = heads, t
         old = t - self.odom_seen > 0.3
-        keep = isinstance(self.brain, LaneKeeper)
+        keep = getattr(self.brain, 'uses_seen_lane', False)
         lane, lane_t = (self.seen, self.seen_t) if keep else (self.lane, self.lane_t)
-        sense = Sense(t, odom, lane, lane_t, self.scan, self.heads, self.heads_t)
+        sense = Sense(t, odom, lane, lane_t, self.scan, self.heads, self.heads_t,
+                      stop=self.stop, stop_t=self.stop_t)  # fmt: skip
         out = self.last = self.brain.step(sense)
         twist = Twist()
         if not old:  # Stale odometry: send zero, never extrapolate.

@@ -29,6 +29,8 @@ class Sense:
     heads: dict[str, str] = field(default_factory=dict)
     heads_t: float = -math.inf
     map_from_odom: Pose | None = None  # From AMCL, when used.
+    stop: Point | None = None  # Near edge of a seen stop line, odom frame.
+    stop_t: float = -math.inf
 
 
 @dataclass(slots=True)

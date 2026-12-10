@@ -36,6 +36,7 @@ class Scenario:
     # road 'vision[:<test road>]': no map, follow the seen lane for `distance`
     # metres (any real track); the road only places the simulated robot.
     distance: float = 0.0
+    stop_line: bool = False  # Lane keeping: stop at the first stop line seen.
 
 
 def _test(key, fn, title, road, stops, **kw) -> Scenario:
@@ -46,6 +47,9 @@ def _test(key, fn, title, road, stops, **kw) -> Scenario:
 TEST_RUNS = (
     _test('LK', 1, 'Lane keeping by the seen lines only (no map), 1.5 m', 'vision:T1',
           (('a', 0.05), ('c', 0.55)), signals='none', distance=1.5),
+    _test('LS', 2, 'Lane keeping to the first stop line seen (no map)', 'vision:T2',
+          (('in', 0.05), ('r_out', 0.25)), signals='none', distance=2.0,
+          stop_line=True),
     _test('T0', 1, 'First drive: 0.4 m of lane keeping on a straight', 'T1',
           (('a', 0.05), ('a', 0.45)), signals='none'),
     _test('T1', 1, 'Lane keeping through a 0.4 m bend', 'T1',

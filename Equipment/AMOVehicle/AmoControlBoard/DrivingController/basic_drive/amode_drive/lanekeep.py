@@ -28,6 +28,9 @@ class KeepConfig:
     lost_share: float = 0.6  # Speed share while briefly unseen.
     memory_s: float = 2.0  # Sightings kept to fill the gap below the camera.
     behind_m: float = 0.15  # Path kept behind the robot.
+    stop_at_line: bool = False  # Stop at the first stop line seen, then end.
+    line_reach: float = 0.65  # Seen stop lines further than this are ignored.
+    line_wait_s: float = 1.0  # Standing at the line before the run ends.
 
 
 def _smooth(pts: list[Point]) -> list[Point]:
@@ -57,6 +60,8 @@ def _curve_cap(lim: Limits, path: Polyline, s0: float, v: float) -> float:
 
 
 class LaneKeeper:
+    uses_seen_lane = True  # The ROS node feeds it the seen centreline.
+
     def __init__(self, distance: float, config: KeepConfig | None = None) -> None:
         self.distance = distance
         self.config = config or KeepConfig()
@@ -68,11 +73,14 @@ class LaneKeeper:
         self.last: Pose | None = None
         self.seen_t = -math.inf
         self.memory: deque[tuple[float, Point]] = deque()
+        self.line: Point | None = None  # Stop line, odom frame.
+        self.at_line_t: float | None = None
         self.events: list[tuple[float, str]] = []
 
     def start(self, stops, odom: Pose, name: str = 'LK') -> None:
         self.travelled, self.last, self.v = 0.0, odom, 0.0
         self.memory.clear()
+        self.line, self.at_line_t = None, None
         self.events.append((self.t or 0.0, f'start {name}'))
 
     def hold(self, on: bool) -> None:
@@ -117,6 +125,21 @@ class LaneKeeper:
             joined.insert(0, (ax - back * math.cos(yaw), ay - back * math.sin(yaw)))
         return joined
 
+    def _line_room(self, s: Sense) -> float | None:
+        """Metres from the front bumper (plus the stop gap) to the stop line."""
+        cfg, lim = self.config, self.config.limits
+        if not cfg.stop_at_line:
+            return None
+        if s.stop is not None and s.t - s.stop_t <= cfg.vision_age_s:
+            ahead = apply(inverse(s.odom), s.stop)[0]
+            near = self.line is None or math.dist(s.stop, self.line) < 0.06
+            if 0.0 < ahead <= cfg.line_reach and near:
+                self.line = s.stop  # Refine the first line; odometry holds it.
+        if self.line is None:
+            return None
+        ahead = apply(inverse(s.odom), self.line)[0]
+        return ahead - lim.half_length - lim.line_gap
+
     def step(self, s: Sense) -> Command:
         dt = 0.05 if self.t is None else min(max(s.t - self.t, 0.0), 0.2)
         self.t = s.t
@@ -130,6 +153,13 @@ class LaneKeeper:
         if left <= 0.005:
             return self._idle('arrived')
         self._remember(s)
+        room = self._line_room(s)
+        if room is not None and room <= 0.01 and self.v <= 2 * lim.creep:
+            self.at_line_t = self.at_line_t or s.t  # At the line: wait, then end.
+            if s.t - self.at_line_t >= cfg.line_wait_s:
+                return self._idle('arrived')
+            self.v = 0.0
+            return Command(0.0, 0.0, 'line', 'vision', [], self.held, {})
         pts = self._path(s)
         lost = s.t - self.seen_t
         if len(pts) < 3 or lost > cfg.lost_s:
@@ -146,6 +176,8 @@ class LaneKeeper:
             caps['no_lane'] = lim.v_max * cfg.lost_share
         if self.held:
             caps['hold'] = 0.0
+        if room is not None:
+            caps['line'] = stop_cap(lim, room)
         state = min(caps, key=caps.get)
         self.v = ramp(lim, self.v, caps[state], dt)
         bend = _circle(path, s0 + lim.preview_s * self.v, 0.06)

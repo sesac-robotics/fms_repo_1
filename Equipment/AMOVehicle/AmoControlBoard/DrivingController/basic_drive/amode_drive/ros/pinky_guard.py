@@ -24,6 +24,7 @@ from std_msgs.msg import Bool, String
 PARAMS = {
     'armed': False,
     'timeout_s': 0.5,
+    'disarm_after_s': 2.0,  # No commands this long (laptop restarted): disarm.
     'max_v': 0.12,
     'max_w': 0.8,
     'stop_m': 0.06,  # Front bumper to obstacle.
@@ -83,7 +84,11 @@ class PinkyGuard(Node):
         self.block = blocked(msg.ranges, msg.angle_min, msg.angle_increment, self.p)
 
     def tick(self) -> None:
-        fresh = self.now() - self.last_t <= self.p['timeout_s']
+        age = self.now() - self.last_t
+        if self.armed and age > self.p['disarm_after_s']:
+            self.armed = False  # Never drive off by itself when commands return.
+            self.get_logger().warn('no commands: disarmed')
+        fresh = age <= self.p['timeout_s']
         if not (self.armed and fresh and self.last_cmd):
             if self.zeros < 20:  # Say stop for a second, then stay quiet.
                 self.out.publish(Twist())

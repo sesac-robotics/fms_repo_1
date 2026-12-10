@@ -25,7 +25,9 @@ from amode_drive.brain import Brain, BrainConfig, Sense
 from amode_drive.lidar import scan_points
 from amode_drive.plan import DriveMap
 from amode_drive.ros.convert import OdomHistory, path_msg, pose_of, stamp_s, to_odom, xy
+from amode_drive.scenarios import SCENARIOS
 from amode_drive.signals import heads_for, parse, phase_at
+from amode_drive.testroads import prepare
 
 PARAMS = {
     'vehicle': 'pinky_1',
@@ -51,8 +53,8 @@ class BrainNode(Node):
         super().__init__('amode_drive_brain')
         p = {k: self.declare_parameter(k, v).value for k, v in PARAMS.items()}
         self.p = p
-        doc = json.load(open(p['map_json'])) if p['map_json'] else to_dict()
-        self.dmap = DriveMap(doc)
+        self.doc = json.load(open(p['map_json'])) if p['map_json'] else to_dict()
+        self.full = self.dmap = DriveMap(self.doc)
         mode = 'auto' if p['signals'] == 'sim' else p['signals']
         self.brain = Brain(self.dmap, BrainConfig(gate_mode=mode))
         self.odom = OdomHistory()
@@ -128,9 +130,13 @@ class BrainNode(Node):
     def _apply(self, odom) -> None:
         c, self.pending = self.pending, None
         if c.cmd == 'start':
+            sc = SCENARIOS.get(c.name)
+            self.dmap, stops = self.full, list(c.stops)
+            if sc is not None and sc.road:  # A test road: drive on its cut map.
+                self.dmap, stops, _ = prepare(sc, self.doc)
             self.brain = Brain(self.dmap, self.brain.config)
-            self.brain.start(list(c.stops), odom, c.name)
-            self.get_logger().info(f'start {c.name}: place the robot at {c.stops[0]}')
+            self.brain.start(stops, odom, c.name)
+            self.get_logger().info(f'start {c.name}: robot must be at {stops[0]}')
         elif c.cmd in ('stop', 'resume'):
             self.brain.hold(c.cmd == 'stop')
         elif c.cmd == 'close' and self.brain.mission:

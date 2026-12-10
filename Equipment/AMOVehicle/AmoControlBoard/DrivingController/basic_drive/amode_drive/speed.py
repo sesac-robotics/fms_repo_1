@@ -52,7 +52,8 @@ class Speeds:
             room = to_line - lim.half_length - lim.line_gap
             head = s.heads.get(g.signal or '', UNKNOWN) if fresh else UNKNOWN
             key = round(g.at + mission.replans * 1000, 2)
-            if not self.rule.go(key, head, room, False, v, lim.hard_brake, s.t):
+            bumper = to_line - lim.half_length
+            if not self.rule.go(key, head, bumper, False, v, lim.hard_brake, s.t):
                 caps['line'] = stop_cap(lim, room)
                 stop_d = g.at - lim.half_length - lim.line_gap
                 break

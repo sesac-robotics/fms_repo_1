@@ -85,18 +85,19 @@ class GateRule:
         hard_brake: float,
         now: float,
     ) -> bool:
-        """room: metres to the stopping point; over_line: bumper past the line."""
+        """room: front bumper to the stop line (m); over_line: bumper past it."""
         if key in self.committed or over_line:
             self.committed.add(key)
             return True
         if self.mode == 'stop_and_go':
-            if v < 0.005 and room < 0.03:
+            if v < 0.005 and room < 0.08:  # Stopped at the line.
                 since = self.stopped_at.setdefault(key, now)
                 if now - since >= self.wait_s:
                     self.committed.add(key)
                     return True
             return False
-        too_late = room < v * v / (2 * hard_brake) + 0.01
+        # Moving and already too close to stop before the line.
+        too_late = v > 0.02 and room < v * v / (2 * hard_brake) + 0.005
         if head == GREEN:
             if too_late:
                 self.committed.add(key)  # A later yellow must not stop us here.

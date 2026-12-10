@@ -60,7 +60,9 @@ class PlanTest(unittest.TestCase):
         return Mission(self.dmap, list(SCENARIOS[key].stops)).plan
 
     def test_every_scenario_plans(self) -> None:
-        for key in SCENARIOS:
+        for key, sc in SCENARIOS.items():
+            if sc.road:
+                continue  # Tape roads have their own maps (TestRoadTest).
             p = self.plan(key)
             gaps = [b - a for a, b in zip(p.path.cum, p.path.cum[1:], strict=False)]
             self.assertLess(max(gaps), 0.03, key)
@@ -81,3 +83,22 @@ class PlanTest(unittest.TestCase):
             self.assertTrue(f4.map_only((c.start + c.end) / 2))
             # Radius 0.13 m or more; a change right after a corner adds its bend.
             self.assertLess(f4.path.curvature(c.start, c.end), 7.7)
+
+
+class TestRoadTest(unittest.TestCase):
+    def test_every_tape_road_plans_its_runs(self) -> None:
+        from amode_drive.testroads import BUILD, prepare, tape
+
+        for key in BUILD:
+            self.assertTrue(tape(key), key)
+        runs = [sc for sc in SCENARIOS.values() if sc.road]
+        self.assertEqual({sc.function for sc in runs}, {1, 2, 3, 4, 5})
+        for sc in runs:
+            dmap, stops, _ = prepare(sc)
+            self.assertGreater(Mission(dmap, stops, sc.key).plan.length, 0.5, sc.key)
+
+    def test_stopped_at_a_red_line_stays_stopped(self) -> None:
+        rule = GateRule('signal')
+        for room in (0.03, 0.01, 0.0):  # Bumper creeping up to the line.
+            self.assertFalse(rule.go(3.0, RED, room, False, 0.0, 0.25, 0.0))
+            self.assertFalse(rule.go(3.0, YELLOW, room, False, 0.01, 0.25, 0.0))

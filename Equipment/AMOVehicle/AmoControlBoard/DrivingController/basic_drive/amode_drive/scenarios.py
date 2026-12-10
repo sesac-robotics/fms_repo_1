@@ -32,7 +32,35 @@ class Scenario:
     phase_offset: float = 0.0  # Seconds into the simulated signal cycle.
     seconds: float = 200.0
     expect: dict = field(default_factory=dict)
+    road: str = ''  # Test road (amode_drive.testroads) instead of the full board.
 
+
+def _test(key, fn, title, road, stops, **kw) -> Scenario:
+    return Scenario(key, fn, title, stops, road=road, seconds=90.0, **kw)
+
+
+# Runs on the simple tape roads (amode_drive.testroads); stops on their lanes.
+TEST_RUNS = (
+    _test('T1', 1, 'Lane keeping through a 0.4 m bend', 'T1',
+          (('a', 0.05), ('c', 0.55)), signals='none'),
+    _test('T2R', 2, 'Stop at the line, then turn right', 'T2',
+          (('in', 0.05), ('r_out', 0.25)), phase_offset=17.0,
+          expect={'turns': ('right',)}),
+    _test('T2L', 2, 'Stop at the line, then turn left', 'T2',
+          (('in', 0.05), ('l_out', 0.25)), phase_offset=17.0,
+          expect={'turns': ('left',)}),
+    _test('T3', 3, 'Slow to 30 in the zone, back to 50, stop on red', 'T3',
+          (('a', 0.05), ('x', 0.25)), phase_offset=15.0,
+          expect={'school_max': 0.062}),
+    _test('T4R', 4, 'Lane change right', 'T4',
+          (('l1', 0.05), ('r2', 0.8)), signals='none', expect={'changes': 1}),
+    _test('T4L', 4, 'Lane change left', 'T4',
+          (('r1', 0.05), ('l2', 0.8)), signals='none', expect={'changes': 1}),
+    _test('T5', 5, 'Lane change past a parked box after a passing car', 'T4',
+          (('l1', 0.05), ('r2', 0.5)), signals='none', expect={'changes': 1},
+          actors=(Actor('parked', (('l2', 0.35), ('l2', 0.36)), 0.0),
+                  Actor('passing', (('r1', 0.0), ('r2', 0.98)), 0.04))),
+)  # fmt: skip
 
 SCENARIOS = {
     s.key: s
@@ -93,6 +121,7 @@ SCENARIOS = {
             signals='none',
             expect={'overtakes': 1},
         ),
+        *TEST_RUNS,
         Scenario(
             'F6',
             0,

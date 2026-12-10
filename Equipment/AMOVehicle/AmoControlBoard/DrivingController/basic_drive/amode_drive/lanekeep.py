@@ -5,8 +5,8 @@ unknown (basic function 1 on a real track). Steering and limits are the
 brain's; the curvature comes from the seen lane instead of the map. The lane
 starts about 0.2 m ahead of this low camera, so recent sightings are kept in
 the odom frame and give the path from the robot up to what is seen now.
-Stops after `distance` metres of odometry, and brakes to a stop when the lane
-stays lost.
+Stops after `distance` metres of odometry. When the lane drops out (a tight
+corner), it drives on along the remembered path, slower, for up to 0.2 m.
 """
 
 from __future__ import annotations
@@ -24,9 +24,10 @@ from amode_drive.geometry import Point, Polyline, Pose, apply, apply_all, invers
 class KeepConfig:
     limits: Limits = field(default_factory=Limits)
     vision_age_s: float = 0.4
-    lost_s: float = 0.6  # Lane unseen this long: brake to a stop.
-    lost_share: float = 0.6  # Speed share while briefly unseen.
-    memory_s: float = 2.0  # Sightings kept to fill the gap below the camera.
+    lost_s: float = 4.0  # Lane unseen this long: stop.
+    blind_m: float = 0.2  # Or driven this far on the remembered path.
+    lost_share: float = 0.6  # Speed share while the lane is unseen.
+    memory_s: float = 4.0  # Sightings kept to fill the gap below the camera.
     behind_m: float = 0.15  # Path kept behind the robot.
     stop_at_line: bool = False  # Stop at the first stop line seen, then end.
     line_reach: float = 0.65  # Seen stop lines further than this are ignored.
@@ -72,6 +73,7 @@ class LaneKeeper:
         self.travelled = 0.0
         self.last: Pose | None = None
         self.seen_t = -math.inf
+        self.seen_d = 0.0  # Distance travelled at the newest sighting.
         self.memory: deque[tuple[float, Point]] = deque()
         self.line: Point | None = None  # Stop line, odom frame.
         self.at_line_t: float | None = None
@@ -94,7 +96,7 @@ class LaneKeeper:
         cfg = self.config
         fresh = s.lane is not None and s.t - s.lane_t <= cfg.vision_age_s
         if fresh and len(s.lane) >= 3 and s.lane_t > self.seen_t:
-            self.seen_t = s.lane_t
+            self.seen_t, self.seen_d = s.lane_t, self.travelled
             self.memory.extend((s.lane_t, p) for p in s.lane)
         while self.memory and s.t - self.memory[0][0] > cfg.memory_s:
             self.memory.popleft()
@@ -162,7 +164,8 @@ class LaneKeeper:
             return Command(0.0, 0.0, 'line', 'vision', [], self.held, {})
         pts = self._path(s)
         lost = s.t - self.seen_t
-        if len(pts) < 3 or lost > cfg.lost_s:
+        blind = self.travelled - self.seen_d  # Driven on memory alone.
+        if len(pts) < 3 or lost > cfg.lost_s or blind > cfg.blind_m:
             self.v = 0.0
             return Command(0.0, 0.0, 'no_lane', 'vision', [], self.held, {})
         path = Polyline(pts)

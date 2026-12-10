@@ -125,7 +125,7 @@ ros2 topic pub --once /amode/mission std_msgs/msg/String '{data: "{\"cmd\": \"re
 |---|---|
 | LK | 1.5 m 차선 유지 후 정지 |
 | LK5 | 5 m 차선 유지 후 정지 |
-| LS | 차선 유지, 처음 보이는 정지선 앞(범퍼–정지선 30 mm)에서 정지 |
+| LS | 차선 유지, 처음 보이는 정지선 앞(범퍼–정지선 10 mm)에서 정지 |
 
 선이 0.6 s 이상 안 보이면 멈춥니다(교차로 안 등). 정지선은 `stopline_node`가 카메라 영상에서 찾습니다(`amode_drive/stopline.py`). 차로를 가로지르는 넓은 흰 띠 가운데 바닥 두께 2~8 cm인 것만 정지선으로 보고, 보정 파일로 바닥 위 거리를 구해 `/amode/stop_line`(odom 좌표)으로 냅니다. 찾은 띠는 `/pinky_1/amode/stop_line_debug`로 볼 수 있습니다.
 

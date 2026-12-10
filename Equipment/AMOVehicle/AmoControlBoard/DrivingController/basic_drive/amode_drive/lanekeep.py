@@ -154,7 +154,7 @@ class LaneKeeper:
             return self._idle('arrived')
         self._remember(s)
         room = self._line_room(s)
-        if room is not None and room <= 0.01 and self.v <= 2 * lim.creep:
+        if room is not None and room <= 0.004 and self.v <= 2 * lim.creep:
             self.at_line_t = self.at_line_t or s.t  # At the line: wait, then end.
             if s.t - self.at_line_t >= cfg.line_wait_s:
                 return self._idle('arrived')

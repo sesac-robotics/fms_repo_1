@@ -1,0 +1,158 @@
+# 기본 주행 (basic_drive)
+
+강사님이 제안한 기본 자율주행 기능 5가지를 F-17 맵(0.3.0, 아래 섬 카고 하차 마당 작업 중안)에서 Pinky로 보여 주기 위한 주행 패키지입니다. 하차 마당 주행(F6)도 포함합니다. 비전 팀의 V6 스택이 찾은 차선 중심을 따라가고, 공유 지도(`maps/amode_map`)의 경로·정지선·속도 구역과 LiDAR를 함께 써서 판단합니다.
+
+**현재 상태: 시뮬레이션 검증만 했습니다.** 실제 Pinky 주행은 아직 하지 않았고, 아래 "실차 전에 확인할 것"을 먼저 확인해야 합니다. 구동은 기본 비활성입니다(Pinky 가드가 arm 전에는 모터 명령을 보내지 않음).
+
+## 기본 주행 5가지와 구현
+
+| # | 기능 | 어떻게 | 시나리오 |
+|---|---|---|---|
+| 1 | 차선 중앙 유지 | 비전 차선 중심을 곡률 피드포워드 + 횡오차·방향 오차 제어로 추종 | F1 바깥 차로 한 바퀴 |
+| 2 | 정지선, 우회전, 좌회전 | 지도 경로가 교차로 동작 lanelet을 지나고, 정지선 앞 범퍼 30 mm에서 정지 | F2 북쪽 진입 → 우회전, 한 바퀴 → 좌회전 |
+| 3 | 신호, 표지판 구분 | 신호: 신호 상태(관제·신호 제어기)를 정지선 규칙에 적용, 황색은 못 서면 통과. 표지판: 지도 속도 구역(어린이 보호구역 30 → 0.06 m/s, 50 → 0.10 m/s), 표지 전에 감속 | F3 보호구역 → 서쪽 신호 직진 |
+| 4 | 차선 변경 | 지도 경로의 차선 변경을 0.15 m 일찍 시작하는 0.45 m 부드러운 곡선으로(직선에서 반경 0.18 m 이상, 모퉁이 직후 0.13 m 이상), 옆 차로가 비었을 때만 | F4 서쪽 변 좌측, 위쪽 변 우측 변경 |
+| 5 | 앞뒤 차량이 있을 때 차선 변경 | 앞차가 느리면 0.28 m 떨어져 대기, LiDAR로 옆 차로 뒤 0.5 m ~ 앞 0.35 m가 빌 때 추월, 원래 차로로 복귀 | F5 정차 차량 추월, 옆 차로 차량 통과 후 |
+| – | 카고 하차 마당 | 오른쪽 바깥 차로에서 지도 곡선으로 들어가 상자 칸은 비전(상자 선)으로 따라가고 하차 구조물에서 정지. 마당 lanelet은 카고 전용이라 일반 경로에는 안 들어감 | F6 하차 마당 진입, 구조물 앞 정지 |
+
+### 하차 마당 유도선 세 버전과의 관계
+
+세 버전(전체, B 남김 + 선택, A 남김만)은 바닥에 칠하는 유도선만 다르고 차로 그래프는 같습니다. 주행 두뇌는 버전과 상관없이 동작합니다.
+
+| 유도선 | 빠지는 버전 | 주행 두뇌 |
+|---|---|---|
+| 순환로 ↔ 도로 회전 유도선 6곳 | A, B | 이 구간은 원래 지도 경로로 감(선 필요 없음) |
+| 교차로 안 직진선 2줄 | A, B | 교차로 안은 지도 경로로 감 |
+| 하차 마당 진입·진출 곡선 쌍 | A | 지도 경로로 감. B에서 선이 있어도 쓰지 않음 |
+| 좌회전 유도선, 모서리 차로 증감선, 도로 입구 가장자리선 | 없음 | 모서리는 비전으로 따라감 |
+
+시뮬레이션은 바닥 칠을 그리지 않으므로 세 버전의 결과가 같습니다. 버전 차이는 실제 차선 인식 모델(어떤 선을 보고 학습했는지)에서만 나타납니다.
+
+## 구조
+
+```
+Pinky (도메인 30~33)                       노트북 (같은 도메인, 비전 팀 이미지)
+ 카메라 노드 ─ /camera/image_raw/compressed
+  └ camera_sender ── UDP JPEG (재전송 없음) ──▶ camera_receiver ─▶ /pinky_N/camera/image_raw
+                                                 V6 lane_perception ─▶ local_path
+ /odom, /scan ───────────── DDS ───────────────▶ brain_node (차선 + 지도 + LiDAR + 신호)
+ pinky_guard ◀── /amode/cmd_vel ──────────────── brain_node
+  └▶ /cmd_vel (arm, 0.5 s 무명령 정지, 전방 근접 정지, 속도 제한)
+                                                 brain_node ─▶ /pinky_N/v6/planning/approved_odom_route
+ 관제 ──── /amode/mission, /amode/signals ─────▶ brain_node ─▶ /amode/drive_status
+```
+
+V6의 `path_controller`, `motor_guard`는 쓰지 않습니다(`start_path_controller:=false`). 주행 판단은 `brain_node`가 하고, 관제는 임무(경로, 정지·재개, 통제 차로)와 신호만 보냅니다.
+
+| 모듈 | 내용 |
+|---|---|
+| `geometry.py` | 2D 자세 연산, 폴리라인(부호 있는 투영, 곡률) |
+| `plan.py` | 경로 → 주행 경로: 차선 변경 곡선, 정지선 위치, 속도 구역, 지도 유도 구간 |
+| `mission.py` | 진행 거리, 재경로(지금 차선 변경, 변경 미루기, 통제 차로) |
+| `localize.py` | 지도↔odom 변환. 시작 위치 고정 후 비전 차선으로 횡·방향 보정, 굽은 곳에서 진행 방향 보정(지도 매칭) |
+| `speed.py` | 속도 상한: 구역·표지, 곡선, 정지선·신호, 앞차 |
+| `lanechange.py` | 차선 변경 시점과 옆 차로 확인, 추월 |
+| `follow.py` | 경로 추종 제어, 감속 곡선 |
+| `brain.py` | 위를 묶어 한 주기 입력 → 속도 명령 (ROS 없음) |
+| `frames.py` | UDP 카메라 프레임 형식, 재조립, 시계 차이 측정 |
+| `ros/` | `brain_node`, `camera_receiver`(노트북), `camera_sender`, `pinky_guard`(Pinky) |
+| `sim/` | 시뮬레이터, 5개 시나리오 검사, 그림 |
+
+어디서 비전 대신 지도를 따라가나: 교차로 안, 순환로 연결 회전, 차선 변경 앞뒤 0.08 m. 이 구간은 유도선이 겹쳐 차선 인식이 다른 선을 잡을 수 있어서입니다. 비전 차선이 0.4 s 넘게 끊기면 지도로 따라가며 속도를 60 %로 줄입니다.
+
+## 실행
+
+### 시뮬레이션 (이 PC, ROS 불필요)
+
+```sh
+cd Equipment/AMOVehicle/AmoControlBoard/DrivingController/basic_drive
+PYTHONPATH=.:../../../../../maps python3 -m amode_drive.sim.run            # 5개 요약
+PYTHONPATH=.:../../../../../maps python3 -m amode_drive.sim.run F5 --plot /tmp/f5.png
+```
+
+그림은 matplotlib이 필요합니다. 결과 그림은 저장소에 넣지 않습니다.
+
+### 실차 (시뮬레이션과 따로 기록)
+
+1. 두 기기 시계 맞추기: 노트북과 Pinky 모두 `chrony` (영상 시각을 odom과 맞추기 위해 필수).
+2. Pinky: 기본 bringup(카메라, LiDAR, EKF odom)을 켠 뒤
+
+   ```sh
+   scripts/pinky.sh <노트북 IP> 1
+   ```
+
+3. 노트북: 로봇별 640×480 보정 파일로
+
+   ```sh
+   scripts/laptop.sh 30 ~/calib/pinky_1.yaml F1
+   ```
+
+   시나리오를 비우면(`none`) 시작 명령을 기다립니다.
+4. 로봇을 시나리오 첫 지점(아래 표)에 차로 방향으로 놓고, 준비되면 arm:
+
+   ```sh
+   ros2 topic pub --once /amode/arm std_msgs/msg/Bool "{data: true}"
+   ```
+
+| 시나리오 | 시작 lanelet, 거리 | 비고 |
+|---|---|---|
+| F1 | `left_out_b` 0.10 m | 신호 없음 |
+| F2 | `top_in_a` 0.05 m | 신호 사용 |
+| F3 | `bottom_a` 0.05 m | 신호 사용 |
+| F4 | `left_in_b` 0.05 m | 신호 없음 |
+| F5 | `top_out_a` 0.05 m | 다른 차량 3대(정차, 옆 차로 통과, 뒤 따라옴) |
+| F6 | `right_out_a` 0.10 m | 하차 마당 `yard_dock` 0.20 m에서 정지 |
+
+임무 명령(관제 또는 사람):
+
+```sh
+ros2 topic pub --once /amode/mission std_msgs/msg/String '{data: "{\"cmd\": \"start\", \"scenario\": \"F2\"}"}'
+ros2 topic pub --once /amode/mission std_msgs/msg/String '{data: "{\"cmd\": \"stop\"}"}'
+ros2 topic pub --once /amode/mission std_msgs/msg/String '{data: "{\"cmd\": \"resume\"}"}'
+```
+
+`start`는 `"stops": [["lane", m], ...]`로 임의 경로도 받고, `close`는 통제 차로를 피해 다시 경로를 짭니다. `stop`은 정지하고 V6 비상 정지도 올립니다.
+
+신호 입력: `/amode/signals`(std_msgs/String)에 `{"phase": "EAST_GREEN"}`, `{"heads": {"TL-W": "RED"}}`, 또는 관제 `signal_latest` 기록을 넣습니다. 3 s 넘게 신호가 없으면(`signals:=auto`) 정지선에서 멈췄다 1.5 s 뒤 출발합니다. `signals:=sim`은 노트북 안의 가상 신호(북 12 s, 황 3 s, 전적 2 s, 동 12 s)를 씁니다.
+
+상태 확인: `ros2 topic echo /amode/drive_status`, `ros2 topic echo /amode/guard_status`.
+
+## 시뮬레이션 결과 (simulated, 2026-12-10, 지도 0.3.0)
+
+차선 인식 잡음(점 4 mm, 프레임 6 mm, 3 % 손실, 80 ms 지연), odom 3 % 길이 오차와 0.11 °/s 자이로 드리프트, 명령 지연 60 ms, 시작 위치 오차(8 mm, 1.5°)를 넣었습니다. 시드 8개 × 시나리오 5개 = 40회 모두 통과했습니다(F6은 시드 4개).
+
+| 시나리오 | 시간 | 비전 추종 비율 | 비전 구간 최대 횡오차 | 지도 구간 최대 | 확인한 것 |
+|---|---|---|---|---|---|
+| F1 | 103 s | 95 % | 12~16 mm | – | 한 바퀴, 보호구역 최고 0.060 m/s |
+| F2 | 99 s | 24 % | 22~27 mm | 24~31 mm | 정지선 앞 범퍼 32~44 mm, 우회전 → 좌회전 |
+| F3 | 60 s | 56 % | 11~14 mm | 9~18 mm | 적색 대기 후 출발, 신호 위반 0, 정지 30~37 mm, 보호구역 0.060 m/s |
+| F4 | 42 s | 26 % | 19~35 mm | 19~39 mm | 차선 변경 2회 |
+| F5 | 56 s | 53 % | 23~33 mm | 24~39 mm | 추월 1회, 다른 차량과 중심 거리 0.179 m 이상, 충돌 0 |
+
+| F6 | 31 s | 31 % | 27~31 mm | 31~35 mm | 마당 진입, 구조물 칸 안 횡오차 11 mm 이하, 방향 2° 이하, 정지 위치 26~33 mm 앞 |
+
+비전 추종 비율이 낮은 시나리오는 교차로·연결 회전·차선 변경(지도 유도 구간)이 길거나 정지선에서 오래 기다리기 때문입니다.
+
+판정 기준: 도착, 충돌 없음, 비전 구간 횡오차 40 mm 이하(차체 가장자리가 자기 차선 선 위), 지도 구간 50 mm 이하, 적색 통과 0, 정지 위치 0~60 mm, 보호구역 0.062 m/s 이하. 더 나쁜 조건(차선 20 % 손실, 지연 150 ms)도 통과했고, odom 오차 5 % 또는 차선 잡음 2배에서는 F5의 오른쪽 변 복귀 차선 변경이 43~49 mm로 기준을 넘었습니다(시드 2).
+
+## 실차 전에 확인할 것
+
+| 항목 | 내용 |
+|---|---|
+| V6 `local_path` 좌표계 | `header.frame_id`가 odom 또는 `base_footprint`라고 가정했습니다. 다르면 `brain_node`가 받지 못하고 지도만으로 갑니다(로그 확인). |
+| LiDAR 장착 방향 | 0°가 로봇 앞이 아니면 `scan_yaw:=3.1416`(노트북), 가드 `-p scan_yaw:=3.1416`(Pinky) |
+| DDS 전송 | 컨테이너를 `FASTDDS_BUILTIN_TRANSPORTS=DEFAULT`로 띄웁니다. 비전 팀 기본값 `LARGE_DATA`로 Pinky와 통신이 안 될 수 있어서입니다. |
+| 시작 위치 | 시작 지점에 놓은 위치가 지도 기준이 됩니다. 2 cm, 3° 안으로 놓으세요. |
+| 신호 | 카메라로 신호등을 읽지는 않습니다. 신호 상태는 신호 제어기(관제)에서 받습니다. |
+| 표지판 | 카메라로 표지를 읽지 않고, 지도의 속도 구역을 씁니다. |
+| 차량 폭 | 결합 모듈 포함 152 mm면 좌우 여유가 21 mm라 기준(40 mm)을 넘을 수 있습니다. 시뮬레이션 차체는 120 mm입니다. |
+| 하차 정지 위치 | 직선 상자 칸에서는 진행 방향 위치를 보정할 수 없어 3 cm 정도 일찍 섭니다. 상자 칸 가로선을 정지선처럼 인식하거나 구조물 스토퍼로 맞춰야 합니다. |
+| 마당 곡선과 안쪽 차로 | 마당 곡선이 오른쪽·왼쪽 안쪽 차로를 가로지릅니다. 그때 안쪽 차로 차량과 만나지 않게 관제가 순서를 정해야 합니다. |
+
+## 테스트
+
+```sh
+uv run --locked python -m unittest discover -s Equipment/AMOVehicle/AmoControlBoard/DrivingController/basic_drive/tests -t Equipment/AMOVehicle/AmoControlBoard/DrivingController/basic_drive
+```
+
+ROS 노드는 ROS가 있는 환경(비전 팀 이미지, Pinky)에서만 실행됩니다. 단위 시험은 ROS 없이 돕니다.

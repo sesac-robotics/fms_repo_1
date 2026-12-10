@@ -6,7 +6,7 @@ from amode_map.f17_loop import add_loop
 from amode_map.f17_roads import add_roads
 from amode_map.lanes import Registry
 
-MAP_ID, VERSION = 'amode-f17', '0.1.0'
+MAP_ID, VERSION = 'amode-f17', '0.3.0'  # 0.3: unloading yard (work in progress)
 
 
 def build() -> Registry:

@@ -18,7 +18,7 @@ class F17MapTest(unittest.TestCase):
     def test_map_has_no_problems(self) -> None:
         self.assertEqual(self.report.problems, [])
 
-    def test_known_issues_are_only_the_cargo_taper(self) -> None:
+    def test_known_issues_are_listed(self) -> None:
         for line in self.report.known:
             self.assertTrue(any(k in line for k in KNOWN_TIGHT), line)
 

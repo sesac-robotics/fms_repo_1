@@ -1,0 +1,83 @@
+"""Signals, stop lines, mission commands and the driving plan on F-17."""
+
+import json
+import unittest
+
+from amode_drive import commands
+from amode_drive.mission import Mission
+from amode_drive.plan import DriveMap, DrivePlan
+from amode_drive.scenarios import SCENARIOS
+from amode_drive.signals import GREEN, RED, YELLOW, GateRule, parse, phase_at
+from amode_map.export import to_dict
+
+
+class SignalTest(unittest.TestCase):
+    phases = {'TL-N': ('NORTH_GREEN', 'NORTH_YELLOW'), 'TL-W': ('EAST_GREEN', 'X')}
+
+    def test_parse_formats(self) -> None:
+        self.assertEqual(parse('{"heads": {"TL-N": "green"}}', self.phases),
+                         {'TL-N': GREEN})  # fmt: skip
+        both = parse('{"phase": "NORTH_YELLOW"}', self.phases)
+        self.assertEqual(both, {'TL-N': YELLOW, 'TL-W': RED})
+        latest = json.dumps([{'state': {'phase': 'EAST_GREEN'}}])
+        self.assertEqual(parse(latest, self.phases)['TL-W'], GREEN)
+        self.assertEqual(parse('nonsense', self.phases), {})
+        self.assertEqual(phase_at(0.0), 'NORTH_GREEN')
+        self.assertEqual(phase_at(13.0), 'NORTH_YELLOW')
+
+    def test_gate_rule(self) -> None:
+        rule = GateRule('signal')
+        self.assertFalse(rule.go(1.0, RED, 0.3, False, 0.1, 0.25, 0.0))
+        self.assertTrue(rule.go(1.0, GREEN, 0.3, False, 0.1, 0.25, 0.0))
+        self.assertFalse(rule.go(1.0, YELLOW, 0.3, False, 0.1, 0.25, 0.0))
+        self.assertTrue(rule.go(1.0, YELLOW, 0.005, False, 0.1, 0.25, 0.0))
+        self.assertTrue(rule.go(1.0, RED, 0.005, False, 0.0, 0.25, 0.0))  # Kept.
+        stop = GateRule('stop_and_go', wait_s=1.0)
+        self.assertFalse(stop.go(2.0, RED, 0.01, False, 0.0, 0.25, 5.0))
+        self.assertTrue(stop.go(2.0, RED, 0.01, False, 0.0, 0.25, 6.1))
+
+
+class CommandTest(unittest.TestCase):
+    def test_commands(self) -> None:
+        lanes = frozenset({'a', 'b'})
+        c = commands.parse('{"cmd": "start", "scenario": "F3"}', lanes)
+        self.assertEqual(c.stops, SCENARIOS['F3'].stops)
+        c = commands.parse('{"cmd": "start", "stops": [["a", 0.1], ["b", 1]]}', lanes)
+        self.assertEqual(c.stops, (('a', 0.1), ('b', 1.0)))
+        self.assertEqual(commands.parse('{"cmd": "stop"}').cmd, 'stop')
+        for bad in ('{', '{"cmd": "fly"}', '{"cmd": "start", "stops": [["z", 1]]}',
+                    '{"cmd": "close", "lanes": ["z"]}'):  # fmt: skip
+            with self.assertRaises(ValueError):
+                commands.parse(bad, lanes)
+
+
+class PlanTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.dmap = DriveMap(to_dict())
+
+    def plan(self, key: str) -> DrivePlan:
+        return Mission(self.dmap, list(SCENARIOS[key].stops)).plan
+
+    def test_every_scenario_plans(self) -> None:
+        for key in SCENARIOS:
+            p = self.plan(key)
+            gaps = [b - a for a, b in zip(p.path.cum, p.path.cum[1:], strict=False)]
+            self.assertLess(max(gaps), 0.03, key)
+
+    def test_stop_lines_turns_and_zones(self) -> None:
+        f2 = self.plan('F2')
+        self.assertEqual([g.line for g in f2.gates], ['SL-N', 'SL-N'])
+        self.assertTrue(f2.map_only(f2.gates[0].at + 0.05))
+        f3 = self.plan('F3')
+        self.assertEqual([g.signal for g in f3.gates], ['TL-W'])
+        limits = {round(f3.zone_limit(d / 10), 2) for d in range(30)}
+        self.assertEqual(limits, {0.06, 0.1})
+
+    def test_lane_change_is_smooth_and_map_guided(self) -> None:
+        f4 = self.plan('F4')
+        self.assertEqual([c.side for c in f4.changes], ['left', 'right'])
+        for c in f4.changes:
+            self.assertTrue(f4.map_only((c.start + c.end) / 2))
+            # Radius 0.13 m or more; a change right after a corner adds its bend.
+            self.assertLess(f4.path.curvature(c.start, c.end), 7.7)

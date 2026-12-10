@@ -67,20 +67,22 @@ CROSSWALKS = (
 )
 
 ZONES = (
-    # id, kind, red pavement outline
+    # id, kind, outline
     ('ZONE-SCHOOL', 'school_30', rect(560, 2000, 1880, 2175)),
+    ('ZONE-CARGO-ALIGN', 'cargo_align', rect(1266, 1645, 1666, 1840)),
+    ('ZONE-CARGO-EXIT', 'cargo_exit', rect(774, 1645, 924, 1840)),
 )
 
 PLACES = (
     # id, kind, point, lanelet the vehicle stops on (None: off the lane graph)
     ('S1', 'stop', (800.0, 1202.5), 'w_wb_b'),
-    ('S2', 'stop', (332.5, 820.0), 'left_in_c'),
+    ('S2', 'stop', (332.5, 820.0), 'left_in_d'),
     ('S3', 'stop', (1477.5, 760.0), 'n_nb_b'),
     ('S4', 'stop', (1760.0, 1397.5), 'e_eb'),
     ('DEPOT', 'depot', (780.0, 555.0), None),
     *((f'P{i + 1}', 'parking_bay', (530.0 + 120 * i, 795.0), None) for i in range(4)),
     ('CARGO_LOAD', 'cargo_load', (1835.0, 760.0), None),
-    ('CARGO_UNLOAD', 'cargo_unload', (1055.0, 1892.5), 'cargo_lane'),
+    ('CARGO_UNLOAD', 'cargo_unload', (1095.0, 1742.5), 'yard_dock'),
 )
 
 AREAS = {
@@ -88,7 +90,7 @@ AREAS = {
     'DEPOT': rect(430, 430, 1035, 680),
     **{f'P{i + 1}': rect(470 + 120 * i, 680, 590 + 120 * i, 910) for i in range(4)},
     'CARGO_LOAD': rect(1660, 662, 2010, 858),
-    'CARGO_UNLOAD': rect(930, 1813, 1180, 1972),
+    'CARGO_UNLOAD': rect(924, 1647.5, 1266, 1837.5),  # unloader 342 x 190
 }
 
 BUILDINGS = (
@@ -97,12 +99,10 @@ BUILDINGS = (
     ('B-SW', 'building', rect(10, H - 100, 100, H - 10)),
     ('B-SE', 'building', rect(W - 100, H - 100, W - 10, H - 10)),
     ('WAREHOUSE', 'warehouse', rect(1680, 500, 1900, 600)),
-    ('SHOPS', 'shops', rect(700, 1570, 1100, 1730)),
     ('SERVICE', 'charging_service', rect(600, 950, 900, 1050)),
 )
 
-TREES = ((530.0, 1620.0), (1875.0, 1590.0), (1800.0, 1830.0), (1820.0, 980.0))
-TREES += ((1065.0, 800.0),)
+TREES = ((1820.0, 980.0), (1065.0, 800.0))  # Island trees moved out for the yard.
 TREE_RADIUS = 32.0
 
 SIGNS = (

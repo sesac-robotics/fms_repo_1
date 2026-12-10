@@ -46,6 +46,7 @@ def to_dict() -> dict:
                 'road': lane.road,
                 'maneuver': lane.maneuver,
                 'speed_zone': lane.zone,
+                'access': lane.access,
                 'length_m': round(sum(map(math.dist, p, p[1:])) / 1000, 4),
                 'min_radius_m': None if math.isinf(radius) else round(radius / 1000, 3),
                 'successors': list(lane.successors),

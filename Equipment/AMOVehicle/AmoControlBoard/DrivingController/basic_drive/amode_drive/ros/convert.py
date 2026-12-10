@@ -79,10 +79,21 @@ def _centre(msg) -> list[Point] | None:
     if msg.centerline.valid and len(msg.centerline.points) >= 3:
         return [xy(q) for q in msg.centerline.points]
     half = (msg.lane_width_m or 0.19) / 2
-    for side, d in ((msg.left_boundary, -half), (msg.right_boundary, half)):
+    for side in (msg.left_boundary, msg.right_boundary):
         if side.valid and len(side.points) >= 3:
-            return offset([xy(q) for q in side.points], d)
+            # Its left/right label is unsure in a corner: of the two half-lane
+            # shifts keep the one passing nearest the robot, which is in lane.
+            line = [xy(q) for q in side.points]
+            return min((offset(line, d) for d in (half, -half)), key=_miss)
     return None
+
+
+def _miss(pts: list[Point]) -> float:
+    """Sideways miss of the robot (base origin) by a base frame path's start,
+    extended straight back."""
+    (ax, ay), (bx, by) = pts[0], pts[min(2, len(pts) - 1)]
+    dx = bx - ax
+    return abs(ay - (by - ay) / dx * ax) if abs(dx) > 1e-6 else abs(ay)
 
 
 def lane_points(msg, odom: OdomHistory, base_frame: str, odom_frame: str):

@@ -97,3 +97,13 @@ class SeenLaneTest(unittest.TestCase):
         got = _centre(self._msg(right=line))
         self.assertAlmostEqual(got[0][1], 0.0, places=6)
         self.assertIsNone(_centre(self._msg()))
+
+    def test_a_mislabelled_line_still_gives_the_centre(self) -> None:
+        from amode_drive.ros.convert import _centre
+
+        # The outer (left) line of a right-hand corner, labelled "right".
+        r = 0.4
+        line = [(r * math.sin(a), r * math.cos(a) - r + 0.09)
+                for a in (0.45 + 0.05 * i for i in range(6))]  # fmt: skip
+        got = _centre(self._msg(right=line))
+        self.assertLess(abs(got[0][1] - (line[0][1] - 0.09)), 0.02)

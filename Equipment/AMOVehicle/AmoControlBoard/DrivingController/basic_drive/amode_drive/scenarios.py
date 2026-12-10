@@ -41,6 +41,8 @@ def _test(key, fn, title, road, stops, **kw) -> Scenario:
 
 # Runs on the simple tape roads (amode_drive.testroads); stops on their lanes.
 TEST_RUNS = (
+    _test('T0', 1, 'First drive: 0.4 m of lane keeping on a straight', 'T1',
+          (('a', 0.05), ('a', 0.45)), signals='none'),
     _test('T1', 1, 'Lane keeping through a 0.4 m bend', 'T1',
           (('a', 0.05), ('c', 0.55)), signals='none'),
     _test('T2R', 2, 'Stop at the line, then turn right', 'T2',

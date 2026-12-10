@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import math
 
-from amode_drive.geometry import Point
+from amode_drive.geometry import Point, offset
 from amode_drive.plan import DriveMap
 
 HALF = 0.0975  # Half lane width.
@@ -35,16 +35,6 @@ def _arc(c: Point, r: float, a0: float, a1: float) -> list[Point]:
     return [(c[0] + r * math.cos(t), c[1] + r * math.sin(t)) for t in angles]
 
 
-def _offset(pts: list[Point], d: float) -> list[Point]:
-    """Polyline shifted d to the left of its direction."""
-    out = []
-    for i, p in enumerate(pts):
-        a, b = pts[max(i - 1, 0)], pts[min(i + 1, len(pts) - 1)]
-        n = math.dist(a, b) or 1.0
-        out.append((p[0] - (b[1] - a[1]) / n * d, p[1] + (b[0] - a[0]) / n * d))
-    return out
-
-
 def _lane(lane_id, pts, nxt=(), road='test', move='lane', zone='city_50', **change):
     return {'id': lane_id, 'road': road, 'maneuver': move, 'speed_zone': zone,
             'access': 'all', 'successors': list(nxt),
@@ -60,7 +50,7 @@ def _doc(key, lanes, lines=(), signals=(), signs=()):
 
 
 def _edges(pts):
-    return [('solid', _offset(pts, HALF)), ('solid', _offset(pts, -HALF))]
+    return [('solid', offset(pts, HALF)), ('solid', offset(pts, -HALF))]
 
 
 def _stop(x, y, lanes):
@@ -92,7 +82,7 @@ def t2():
     sig = {'id': 'TL', 'stop_line': 'SL', 'head': [1.05, 1.1],
            'green_phase': 'NORTH_GREEN', 'yellow_phase': 'NORTH_YELLOW'}  # fmt: skip
     tape = [*_edges(app), ('stop', stop['points']), *_edges(r_out), *_edges(l_out)]
-    tape += [('dotted', _offset(p, s)) for p in (right, left) for s in (HALF, -HALF)]
+    tape += [('dotted', offset(p, s)) for p in (right, left) for s in (HALF, -HALF)]
     return _doc('T2', lanes, [stop], [sig]), tape
 
 

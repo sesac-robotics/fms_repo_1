@@ -6,7 +6,7 @@ import bisect
 import math
 from collections import deque
 
-from amode_drive.geometry import Point, Pose, apply_all
+from amode_drive.geometry import Point, Pose, apply_all, offset
 
 
 def yaw_of(q) -> float:
@@ -70,16 +70,30 @@ def to_odom(
     return apply_all(base_pose, pts)
 
 
+def _centre(msg) -> list[Point] | None:
+    """Lane centre of a LocalPath, or of a LaneObservation: its centerline, or
+    one boundary shifted half a lane width in (a corner hides the other)."""
+    if not hasattr(msg, 'centerline'):
+        ok = msg.valid and len(msg.points) >= 3
+        return [xy(q) for q in msg.points] if ok else None
+    if msg.centerline.valid and len(msg.centerline.points) >= 3:
+        return [xy(q) for q in msg.centerline.points]
+    half = (msg.lane_width_m or 0.19) / 2
+    for side, d in ((msg.left_boundary, -half), (msg.right_boundary, half)):
+        if side.valid and len(side.points) >= 3:
+            return offset([xy(q) for q in side.points], d)
+    return None
+
+
 def lane_points(msg, odom: OdomHistory, base_frame: str, odom_frame: str):
-    """Odom frame lane centre of a LocalPath, or of a LaneObservation's
-    centerline; None when it is not valid."""
-    curve = getattr(msg, 'centerline', msg)
-    if not msg.valid or not getattr(curve, 'valid', True) or len(curve.points) < 3:
+    """Odom frame lane centre (see _centre); None when there is none."""
+    pts = _centre(msg)
+    if pts is None:
         return None
     frame = msg.header.frame_id.lstrip('/')
     frame = 'base' if frame.endswith(base_frame) else frame
     base = odom.at(stamp_s(msg.header.stamp))
-    return to_odom([xy(q) for q in curve.points], frame, odom_frame, base)
+    return to_odom(pts, frame, odom_frame, base)
 
 
 def path_msg(pts: list[Point], frame: str, stamp):

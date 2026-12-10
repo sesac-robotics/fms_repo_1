@@ -6,7 +6,7 @@ brain's; the curvature comes from the seen lane instead of the map. The lane
 starts about 0.2 m ahead of this low camera, so recent sightings are kept in
 the odom frame and give the path from the robot up to what is seen now.
 Stops after `distance` metres of odometry. When the lane drops out (a tight
-corner), it drives on along the remembered path, slower, for up to 0.2 m.
+corner), it drives on along the remembered path, slower, for up to 0.1 m.
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ class KeepConfig:
     limits: Limits = field(default_factory=Limits)
     vision_age_s: float = 0.4
     lost_s: float = 4.0  # Lane unseen this long: stop.
-    blind_m: float = 0.2  # Or driven this far on the remembered path.
+    blind_m: float = 0.1  # Or driven this far on the remembered path.
     lost_share: float = 0.6  # Speed share while the lane is unseen.
     memory_s: float = 4.0  # Sightings kept to fill the gap below the camera.
     behind_m: float = 0.15  # Path kept behind the robot.

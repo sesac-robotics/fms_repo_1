@@ -67,3 +67,33 @@ class FramesTest(unittest.TestCase):
         self.assertTrue(watch.synced())
         watch.add(0, 2_000_000_000)
         self.assertFalse(watch.synced())
+
+
+class SeenLaneTest(unittest.TestCase):
+    """The lane centre from a vision LaneObservation (simulated messages)."""
+
+    def _msg(self, left=(), right=(), centre=()):
+        from types import SimpleNamespace as N
+
+        def curve(pts):
+            return N(valid=len(pts) >= 3, points=[N(x=x, y=y) for x, y in pts])
+
+        return N(valid=bool(centre), lane_width_m=0.18, centerline=curve(centre),
+                 left_boundary=curve(left), right_boundary=curve(right))  # fmt: skip
+
+    def test_centre_line_when_seen(self) -> None:
+        from amode_drive.ros.convert import _centre
+
+        pts = [(0.2 + 0.05 * i, 0.01) for i in range(5)]
+        self.assertEqual(_centre(self._msg(centre=pts)), pts)
+
+    def test_one_boundary_is_shifted_into_the_lane(self) -> None:
+        from amode_drive.ros.convert import _centre
+
+        line = [(0.2 + 0.05 * i, 0.09) for i in range(5)]  # Left line only.
+        got = _centre(self._msg(left=line))
+        self.assertAlmostEqual(got[0][1], 0.0, places=6)
+        line = [(0.2 + 0.05 * i, -0.09) for i in range(5)]  # Right line only.
+        got = _centre(self._msg(right=line))
+        self.assertAlmostEqual(got[0][1], 0.0, places=6)
+        self.assertIsNone(_centre(self._msg()))

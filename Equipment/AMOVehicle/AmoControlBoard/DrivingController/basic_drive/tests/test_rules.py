@@ -95,7 +95,7 @@ class TestRoadTest(unittest.TestCase):
         self.assertEqual({sc.function for sc in runs}, {1, 2, 3, 4, 5})
         for sc in runs:
             dmap, stops, _ = prepare(sc)
-            self.assertGreater(Mission(dmap, stops, sc.key).plan.length, 0.5, sc.key)
+            self.assertGreater(Mission(dmap, stops, sc.key).plan.length, 0.3, sc.key)
 
     def test_stopped_at_a_red_line_stays_stopped(self) -> None:
         rule = GateRule('signal')

@@ -24,6 +24,7 @@ class Lane:
     successors: tuple[str, ...]
     left: str | None
     right: str | None
+    access: str = 'all'  # all, or cargo (cargo vehicles only)
 
     @property
     def length(self) -> float:
@@ -67,6 +68,7 @@ def _lane(doc: dict) -> Lane:
         tuple(doc['successors']),
         doc.get('change_left'),
         doc.get('change_right'),
+        doc.get('access', 'all'),
     )
 
 
@@ -126,6 +128,10 @@ class RoadGraph:
         lanes = [k for k, v in self.lanes.items() if v.road not in ('junction', 'link')]
         lane_id, s, _ = self.locate(point, lanes)
         return lane_id, s
+
+    @property
+    def cargo_lanes(self) -> frozenset[str]:
+        return frozenset(k for k, v in self.lanes.items() if v.access == 'cargo')
 
     def speed_limit(self, lane_id: str) -> float | None:
         return self.speed_limits.get(self.lanes[lane_id].zone)

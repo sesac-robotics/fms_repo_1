@@ -50,7 +50,7 @@ def _loop_links(reg: Registry) -> None:
         'turn_w_to_left',
         'link',
         arc((580.0, 955.0), r, 90, 180),
-        ('left_in_c',),
+        ('left_in_d',),
         'right',
     )
     reg.add(
@@ -64,7 +64,7 @@ def _loop_links(reg: Registry) -> None:
         'turn_e_to_right',
         'link',
         arc((1860.0, 1645.0), r, 270, 360),
-        ('right_in_c',),
+        ('right_in_d',),
         'right',
     )
 

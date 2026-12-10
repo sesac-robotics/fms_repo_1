@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from amode_map.shapes import Piece
 
 CITY_50, SCHOOL_30 = 'city_50', 'school_30'
+ALL, CARGO = 'all', 'cargo'  # who may drive a lanelet
 
 
 @dataclass(slots=True)
@@ -25,6 +26,7 @@ class Lanelet:
     left: str | None = None
     right: str | None = None
     zone: str = CITY_50
+    access: str = ALL
 
 
 class Registry:
@@ -39,11 +41,12 @@ class Registry:
         successors: tuple[str, ...] = (),
         maneuver: str = 'lane',
         zone: str = CITY_50,
+        access: str = ALL,
     ) -> None:
         if lane_id in self.lanelets:
             raise ValueError(f'duplicate lanelet {lane_id}')
         self.lanelets[lane_id] = Lanelet(
-            lane_id, road, maneuver, piece, list(successors), zone=zone
+            lane_id, road, maneuver, piece, list(successors), zone=zone, access=access
         )
 
     def pair(self, left_id: str, right_id: str) -> None:

@@ -67,7 +67,7 @@ class RouteTest(unittest.TestCase):
         self.assertEqual(lane, 'w_eb')
 
     def test_held_start_changes_lane_later(self) -> None:
-        start, goal = ('left_in_b', 0.1), ('left_out_c', 0.35)
+        start, goal = ('left_in_b', 0.1), ('left_out_d', 0.35)
         held = plan(self.graph, start, goal, change_at_start=False)
         self.assertEqual(held.maneuvers[0].kind, 'change_left')
         self.assertGreater(held.maneuvers[0].at_m, 0.5)
@@ -87,6 +87,23 @@ class RouteTest(unittest.TestCase):
         self.assertAlmostEqual(r.maneuvers[0].at_m, 0.0)
         with self.assertRaises(NoRoute):
             change_now(self.graph, ('top_out_b', 0.1), 'left', ('top_in_c', 0.1))
+
+    def test_only_cargo_routes_use_the_unloading_yard(self) -> None:
+        yard = self.graph.cargo_lanes
+        self.assertEqual(
+            yard, {'yard_in', 'yard_align', 'yard_dock', 'yard_leave', 'yard_out'}
+        )
+        through = plan(self.graph, ('right_out_a', 0.1), ('left_out_d', 0.1))
+        self.assertFalse(yard & {leg.lane for leg in through.legs})
+        unload = plan(
+            self.graph, ('right_out_a', 0.1), self.graph.access('CARGO_UNLOAD')
+        )
+        self.assertEqual(
+            [leg.lane for leg in unload.legs][-4:],
+            ['right_out_b', 'yard_in', 'yard_align', 'yard_dock'],
+        )
+        out = plan(self.graph, ('yard_dock', 0.2), ('left_out_d', 0.1))
+        self.assertIn('yard_out', [leg.lane for leg in out.legs])
 
 
 if __name__ == '__main__':

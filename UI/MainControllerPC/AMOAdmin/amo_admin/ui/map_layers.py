@@ -94,19 +94,21 @@ def _road(scene, road: RoadMap, group) -> None:
         _add(group, scene.addPath(_path(lane.points), surface))
 
 
+ZONE_STYLE = {
+    # kind: (fill RGBA, outline, label, label colour)
+    'school_30': ((207, 34, 46, 60), '#cf222e', '어린이 보호구역 30', '#a40e26'),
+    'cargo_align': ((31, 111, 209, 50), '#1f6fd1', '하차 정렬', '#0b4a9a'),
+    'cargo_exit': ((31, 111, 209, 50), '#1f6fd1', '하차 이탈', '#0b4a9a'),
+}
+
+
 def _zones(scene, road: RoadMap, group) -> None:
     for zone in road.zones:
-        brush = QBrush(QColor(207, 34, 46, 60))
-        item = scene.addPath(_path(zone.shape, True), _pen('#cf222e', 1), brush)
+        fill, line, label, ink = ZONE_STYLE.get(zone.kind, ZONE_STYLE['school_30'])
+        brush = QBrush(QColor(*fill))
+        item = scene.addPath(_path(zone.shape, True), _pen(line, 1), brush)
         _add(group, item)
-        _text(
-            scene,
-            group,
-            '어린이 보호구역 30',
-            item.boundingRect().center(),
-            9,
-            '#a40e26',
-        )
+        _text(scene, group, label, item.boundingRect().center(), 9, ink)
     for walk in road.crosswalks:
         brush = QBrush(QColor('#ffffff'), Qt.BrushStyle.BDiagPattern)
         _add(group, scene.addPath(_path(walk.shape, True), _pen('#8c959f', 1), brush))

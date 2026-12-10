@@ -147,8 +147,9 @@ def tape(key: str) -> list[tuple[str, list[Point]]]:
 
 def prepare(scenario, doc: dict | None = None):
     """(map, ego stops, actor stops) for a scenario, on its test road if any."""
-    if scenario.road:
-        dmap = road_map(scenario.road)
+    road = scenario.road.removeprefix('vision').lstrip(':')  # LK: road to place.
+    if road:
+        dmap = road_map(road)
     else:
         if doc is None:
             from amode_map.export import to_dict

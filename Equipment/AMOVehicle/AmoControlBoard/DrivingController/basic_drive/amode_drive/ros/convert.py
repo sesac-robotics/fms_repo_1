@@ -70,6 +70,18 @@ def to_odom(
     return apply_all(base_pose, pts)
 
 
+def lane_points(msg, odom: OdomHistory, base_frame: str, odom_frame: str):
+    """Odom frame lane centre of a LocalPath, or of a LaneObservation's
+    centerline; None when it is not valid."""
+    curve = getattr(msg, 'centerline', msg)
+    if not msg.valid or not getattr(curve, 'valid', True) or len(curve.points) < 3:
+        return None
+    frame = msg.header.frame_id.lstrip('/')
+    frame = 'base' if frame.endswith(base_frame) else frame
+    base = odom.at(stamp_s(msg.header.stamp))
+    return to_odom([xy(q) for q in curve.points], frame, odom_frame, base)
+
+
 def path_msg(pts: list[Point], frame: str, stamp):
     """nav_msgs/Path through the points (orientation left at identity)."""
     from geometry_msgs.msg import PoseStamped

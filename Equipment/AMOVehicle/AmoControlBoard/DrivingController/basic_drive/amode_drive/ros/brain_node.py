@@ -1,8 +1,7 @@
 """Laptop driving brain: vision lane + map + LiDAR + signals -> /amode/cmd_vel.
 
-Runs next to the vision stack (same container, same ROS domain as the robot).
-Motion needs the Pinky guard to be armed; this node only publishes commands.
-
+Runs next to the vision stack, on the robot's ROS domain; motion needs the
+armed Pinky guard. LK scenarios follow the seen lane without a map.
     python3 -m amode_drive.ros.brain_node --ros-args -p scenario:=F1
 """
 
@@ -22,9 +21,10 @@ from std_msgs.msg import Bool, String
 
 from amode_drive import commands
 from amode_drive.brain import Brain, BrainConfig, Sense
+from amode_drive.lanekeep import LaneKeeper
 from amode_drive.lidar import scan_points
 from amode_drive.plan import DriveMap
-from amode_drive.ros.convert import OdomHistory, path_msg, pose_of, stamp_s, to_odom, xy
+from amode_drive.ros.convert import OdomHistory, lane_points, path_msg, pose_of, stamp_s
 from amode_drive.scenarios import SCENARIOS
 from amode_drive.signals import heads_for, parse, phase_at
 from amode_drive.testroads import prepare
@@ -51,14 +51,14 @@ PARAMS = {
 class BrainNode(Node):
     def __init__(self) -> None:
         super().__init__('amode_drive_brain')
-        p = {k: self.declare_parameter(k, v).value for k, v in PARAMS.items()}
-        self.p = p
+        self.p = p = {k: self.declare_parameter(k, v).value for k, v in PARAMS.items()}
         self.doc = json.load(open(p['map_json'])) if p['map_json'] else to_dict()
         self.full = self.dmap = DriveMap(self.doc)
-        mode = 'auto' if p['signals'] == 'sim' else p['signals']
-        self.brain = Brain(self.dmap, BrainConfig(gate_mode=mode))
+        self.gate = 'auto' if p['signals'] == 'sim' else p['signals']
+        self.brain = Brain(self.dmap, BrainConfig(gate_mode=self.gate))
         self.odom = OdomHistory()
-        self.lane, self.lane_t = None, -math.inf
+        self.lane, self.lane_t = None, -math.inf  # Vision stack's local path.
+        self.seen, self.seen_t = None, -math.inf  # Seen centerline (LK runs).
         self.scan, self.heads, self.heads_t = None, {}, -math.inf
         self.t0 = self.now()
         v6 = f'/{p["vehicle"]}/v6'
@@ -74,7 +74,7 @@ class BrainNode(Node):
         self.create_subscription(LaserScan, p['scan_topic'], self.on_scan, sd)
         self.create_subscription(String, p['signals_topic'], self.on_signals, 10)
         self.create_subscription(String, '/amode/mission', self.on_mission, 10)
-        self._lane_sub(lane_topic)
+        self._lane_sub(lane_topic, f'{v6}/vision/lane')
         self.create_timer(1.0 / p['rate_hz'], self.tick)
         self.create_timer(0.5, self.publish_route)
         self.last, self.odom_seen = None, -math.inf
@@ -86,13 +86,14 @@ class BrainNode(Node):
     def now(self) -> float:
         return self.get_clock().now().nanoseconds * 1e-9
 
-    def _lane_sub(self, topic: str) -> None:
+    def _lane_sub(self, topic: str, seen_topic: str) -> None:
         try:
-            from amode_vision_msgs.msg import LocalPath
+            from amode_vision_msgs.msg import LaneObservation, LocalPath
         except ImportError:
             self.get_logger().error('amode_vision_msgs missing: map-only driving')
             return
         self.create_subscription(LocalPath, topic, self.on_lane, 10)
+        self.create_subscription(LaneObservation, seen_topic, self.on_seen, 10)
 
     def on_odom(self, msg: Odometry) -> None:
         self.odom.add(stamp_s(msg.header.stamp), pose_of(msg.pose.pose))
@@ -103,22 +104,20 @@ class BrainNode(Node):
         self.scan = scan_points(list(msg.ranges), msg.angle_min, msg.angle_increment,
                                 mount, max(msg.range_min, 0.05), msg.range_max)  # fmt: skip
 
+    def _points(self, msg):
+        p = self.p
+        return lane_points(msg, self.odom, p['base_frame'], p['odom_frame'])
+
     def on_lane(self, msg) -> None:
-        if not msg.valid or len(msg.points) < 3:
-            return
-        pts = [xy(q) for q in msg.points]
-        base = self.odom.at(stamp_s(msg.header.stamp))
-        frame = msg.header.frame_id.lstrip('/')
-        if frame.endswith(self.p['base_frame']):
-            frame = 'base'
-        odom = to_odom(pts, 'base' if frame == 'base' else frame,
-                       self.p['odom_frame'], base)  # fmt: skip
-        if odom is not None:
-            self.lane, self.lane_t = odom, self.now()
+        if (pts := self._points(msg)) is not None:
+            self.lane, self.lane_t = pts, self.now()
+
+    def on_seen(self, msg) -> None:
+        if (pts := self._points(msg)) is not None:
+            self.seen, self.seen_t = pts, self.now()
 
     def on_signals(self, msg: String) -> None:
-        heads = parse(msg.data, self.dmap.phases)
-        if heads:
+        if heads := parse(msg.data, self.dmap.phases):
             self.heads, self.heads_t = heads, self.now()
 
     def on_mission(self, msg: String) -> None:
@@ -132,19 +131,23 @@ class BrainNode(Node):
         if c.cmd == 'start':
             sc = SCENARIOS.get(c.name)
             self.dmap, stops = self.full, list(c.stops)
+            if sc is not None and sc.road.startswith('vision'):  # Follow the lines.
+                self.brain = LaneKeeper(sc.distance)
+                self.brain.start(stops, odom, c.name)
+                return self.get_logger().info(f'start {c.name}: {sc.distance} m')
             if sc is not None and sc.road:  # A test road: drive on its cut map.
                 self.dmap, stops, _ = prepare(sc, self.doc)
-            self.brain = Brain(self.dmap, self.brain.config)
+            self.brain = Brain(self.dmap, BrainConfig(gate_mode=self.gate))
             self.brain.start(stops, odom, c.name)
             self.get_logger().info(f'start {c.name}: robot must be at {stops[0]}')
         elif c.cmd in ('stop', 'resume'):
             self.brain.hold(c.cmd == 'stop')
-        elif c.cmd == 'close' and self.brain.mission:
+        elif c.cmd == 'close' and isinstance(self.brain, Brain) and self.brain.mission:
             pose = self.brain.loc.to_map(odom)
             if not self.brain.mission.close(c.lanes, pose):
                 self.get_logger().error('no route around the closed lanes')
         elif c.cmd == 'cancel':
-            self.brain = Brain(self.dmap, self.brain.config)
+            self.brain = Brain(self.dmap, BrainConfig(gate_mode=self.gate))
 
     def tick(self) -> None:
         odom = self.odom.latest
@@ -154,16 +157,13 @@ class BrainNode(Node):
             self._apply(odom)
         t = self.now()
         if self.p['signals'] == 'sim':
-            self.heads, self.heads_t = (
-                heads_for(phase_at(t - self.t0), self.dmap.phases),
-                t,
-            )
+            heads = heads_for(phase_at(t - self.t0), self.dmap.phases)
+            self.heads, self.heads_t = heads, t
         old = t - self.odom_seen > 0.3
-        sense = Sense(
-            t, odom, self.lane, self.lane_t, self.scan, self.heads, self.heads_t
-        )
-        out = self.brain.step(sense)
-        self.last = out
+        keep = isinstance(self.brain, LaneKeeper)
+        lane, lane_t = (self.seen, self.seen_t) if keep else (self.lane, self.lane_t)
+        sense = Sense(t, odom, lane, lane_t, self.scan, self.heads, self.heads_t)
+        out = self.last = self.brain.step(sense)
         twist = Twist()
         if not old:  # Stale odometry: send zero, never extrapolate.
             twist.linear.x, twist.angular.z = out.v, out.w
@@ -171,16 +171,13 @@ class BrainNode(Node):
         self.estop.publish(Bool(data=out.estop))
         info = {'state': out.state, 'source': out.source, 'v': round(out.v, 3),
                 'w': round(out.w, 3), 'odom_stale': old, **out.info}  # fmt: skip
-        if self.brain.mission:
-            info['mission'] = self.brain.mission.name
+        info['mission'] = getattr(self.brain.mission, 'name', None)
         self.status.publish(String(data=json.dumps(info)))
 
     def publish_route(self) -> None:
         if self.last is not None and self.last.route_odom:
-            stamp = self.get_clock().now().to_msg()
-            self.route.publish(
-                path_msg(self.last.route_odom, self.p['odom_frame'], stamp)
-            )
+            pts, stamp = self.last.route_odom, self.get_clock().now().to_msg()
+            self.route.publish(path_msg(pts, self.p['odom_frame'], stamp))
 
 
 def main() -> None:

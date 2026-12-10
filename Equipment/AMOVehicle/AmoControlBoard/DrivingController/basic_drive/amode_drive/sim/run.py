@@ -14,6 +14,8 @@ from dataclasses import dataclass, field
 from amode_map.export import to_dict
 
 from amode_drive.brain import Brain, BrainConfig
+from amode_drive.lanekeep import LaneKeeper
+from amode_drive.mission import Mission
 from amode_drive.scenarios import SCENARIOS, Scenario
 from amode_drive.signals import RED
 from amode_drive.sim.world import World
@@ -84,8 +86,15 @@ def run(sc: Scenario, seed: int = 1, plot: str | None = None) -> Result:
     gate_mode = 'stop_and_go' if sc.signals == 'none' else 'signal'
     world = World(dmap, seed, 'sim' if sc.signals != 'none' else 'none')
     world.phase_offset = sc.phase_offset
-    ego = world.add_brain('ego', Brain(dmap, BrainConfig(gate_mode=gate_mode)),
-                          stops)  # fmt: skip
+    keep = sc.road.startswith('vision')  # Lane keeping without the map.
+    brain = (
+        LaneKeeper(sc.distance)
+        if keep
+        else Brain(dmap, BrainConfig(gate_mode=gate_mode))
+    )
+    if keep:  # Its mission only tells the simulator which lane the camera sees.
+        brain.mission = Mission(dmap, stops, sc.key)
+    ego = world.add_brain('ego', brain, stops)
     for a, a_stops in zip(sc.actors, actor_stops, strict=True):
         world.add_scripted(a.name, a_stops, a.speed)
     res = Result(sc.key)
@@ -95,9 +104,12 @@ def run(sc: Scenario, seed: int = 1, plot: str | None = None) -> Result:
              if g.lanes[m.lane].road == 'junction' and m.kind in ('left', 'right')]  # fmt: skip
     while world.t < sc.seconds:
         world.step()
+        if keep:
+            ego.brain.mission.track(ego.pose)  # Ground truth, for the checks.
         if round(world.t / 0.01) % 5 == 0:
             _monitor(world, ego, res, acc)
-        if ego.brain.mission.done and ego.v < 0.002:
+        done = ego.last and ego.last.state == 'arrived' if keep else None
+        if (done or ego.brain.mission.done) and ego.v < 0.002:
             res.arrived = True
             break
     res.seconds = round(world.t, 1)
@@ -109,7 +121,7 @@ def run(sc: Scenario, seed: int = 1, plot: str | None = None) -> Result:
                       ego.brain.mission.plan.route.maneuvers)  # fmt: skip
     res.changes += sum(e in ('change', 'overtake') for e in ev)
     res.overtakes = ev.count('overtake')
-    res.defers = ego.brain.changer.defers
+    res.defers = ego.brain.changer.defers if not keep else 0
     for other in world.cars[1:]:
         near = min(
             math.dist(a[1:3], b[1:3])

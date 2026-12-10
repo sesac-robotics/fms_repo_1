@@ -92,8 +92,9 @@ class BrainNode(Node):
         except ImportError:
             self.get_logger().error('amode_vision_msgs missing: map-only driving')
             return
-        self.create_subscription(LocalPath, topic, self.on_lane, 10)
-        self.create_subscription(LaneObservation, seen_topic, self.on_seen, 10)
+        sd = qos_profile_sensor_data  # The vision stack publishes best effort.
+        self.create_subscription(LocalPath, topic, self.on_lane, sd)
+        self.create_subscription(LaneObservation, seen_topic, self.on_seen, sd)
 
     def on_odom(self, msg: Odometry) -> None:
         self.odom.add(stamp_s(msg.header.stamp), pose_of(msg.pose.pose))

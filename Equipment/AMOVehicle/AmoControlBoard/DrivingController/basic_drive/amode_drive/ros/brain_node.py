@@ -1,7 +1,7 @@
 """Laptop driving brain: vision lane + map + LiDAR + signals -> /amode/cmd_vel.
 
-Runs next to the vision stack, on the robot's ROS domain; motion needs the
-armed Pinky guard. LK scenarios follow the seen lane without a map.
+Runs next to the vision stack; motion needs the armed Pinky guard, and a run
+(re)starts where the robot stands when the guard is armed.
     python3 -m amode_drive.ros.brain_node --ros-args -p scenario:=F1
 """
 
@@ -24,26 +24,9 @@ from amode_drive.brain import Brain, BrainConfig, Sense
 from amode_drive.drivers import make_driver
 from amode_drive.lidar import scan_points
 from amode_drive.plan import DriveMap
+from amode_drive.ros.brain_params import PARAMS
 from amode_drive.ros.convert import OdomHistory, lane_points, path_msg, pose_of, stamp_s
 from amode_drive.signals import heads_for, parse, phase_at
-
-PARAMS = {
-    'vehicle': 'pinky_1',
-    'scenario': 'none',  # F1..F5 to start at once; none: wait for a command.
-    'map_json': '',  # Empty: build the F-17 map from the amode_map package.
-    'odom_topic': '/odom',
-    'scan_topic': '/scan',
-    'lane_topic': '',  # Default /<vehicle>/v6/planning/local_path
-    'odom_frame': 'odom',
-    'base_frame': 'base_footprint',
-    'signals': 'auto',  # auto, signal, stop_and_go, sim
-    'signals_topic': '/amode/signals',
-    'cmd_topic': '/amode/cmd_vel',
-    'scan_x': 0.0,
-    'scan_y': 0.0,
-    'scan_yaw': 0.0,
-    'rate_hz': 20.0,
-}
 
 
 class BrainNode(Node):
@@ -74,10 +57,16 @@ class BrainNode(Node):
         self.create_subscription(String, p['signals_topic'], self.on_signals, 10)
         self.create_subscription(String, '/amode/mission', self.on_mission, 10)
         self.create_subscription(String, '/amode/stop_line', self.on_stop, 10)
+        self.create_subscription(String, '/amode/guard_status', self.on_guard, 10)
         self._lane_sub(lane_topic, f'{v6}/vision/lane')
         self.create_timer(1.0 / p['rate_hz'], self.tick)
         self.create_timer(0.5, self.publish_route)
-        self.last, self.odom_seen = None, -math.inf
+        self.last, self.odom_seen, self.armed, self.started = (
+            None,
+            -math.inf,
+            False,
+            None,
+        )
         start = {'cmd': 'start', 'scenario': p['scenario']}
         auto = p['scenario'] not in ('', 'none')
         self.pending = commands.parse(json.dumps(start)) if auto else None
@@ -106,8 +95,7 @@ class BrainNode(Node):
                                 mount, max(msg.range_min, 0.05), msg.range_max)  # fmt: skip
 
     def _points(self, msg):
-        p = self.p
-        return lane_points(msg, self.odom, p['base_frame'], p['odom_frame'])
+        return lane_points(msg, self.odom, self.p['base_frame'], self.p['odom_frame'])
 
     def on_lane(self, msg) -> None:
         if (pts := self._points(msg)) is not None:
@@ -118,8 +106,16 @@ class BrainNode(Node):
             self.seen, self.seen_t = pts, self.now()
 
     def on_stop(self, msg: String) -> None:
-        doc = json.loads(msg.data)
-        self.stop, self.stop_t = (doc['x'], doc['y']), self.now()
+        self.stop, self.stop_t = (
+            tuple(json.loads(msg.data)[k] for k in 'xy'),
+            self.now(),
+        )
+
+    def on_guard(self, msg: String) -> None:
+        armed = bool(json.loads(msg.data).get('armed'))
+        if armed and not self.armed and self.started:  # Placed, then armed:
+            self.pending = self.started  # the run starts here, not at launch.
+        self.armed = armed
 
     def on_signals(self, msg: String) -> None:
         if heads := parse(msg.data, self.dmap.phases):
@@ -134,6 +130,7 @@ class BrainNode(Node):
     def _apply(self, odom) -> None:
         c, self.pending = self.pending, None
         if c.cmd == 'start':
+            self.started = c
             self.brain, self.dmap, stops = make_driver(
                 c.name, list(c.stops), self.full, self.doc, self.gate
             )

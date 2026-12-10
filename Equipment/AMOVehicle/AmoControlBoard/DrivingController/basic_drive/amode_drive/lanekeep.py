@@ -134,7 +134,9 @@ class LaneKeeper:
         if self.last is None:
             return self._idle('idle')
         step = math.dist(s.odom[:2], self.last[:2])
-        if step >= 0.01:  # Real motion only: odometry jitters while standing.
+        if self.v <= 0.001:  # Standing: odometry drift is not distance driven.
+            self.last = s.odom
+        elif step >= 0.01:  # Moving: count it, in steps above the jitter.
             self.travelled, self.last = self.travelled + step, s.odom
         left = self.distance - self.travelled
         if left <= 0.005:

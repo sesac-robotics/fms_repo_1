@@ -114,8 +114,9 @@ class LaneKeepTest(unittest.TestCase):
         keeper, rng = LaneKeeper(1.5), random.Random(1)
         keeper.start((), (0.0, 0.0, 0.0))
         lane = [(0.2 + 0.02 * i, 0.0) for i in range(12)]
-        for i in range(2000):  # 100 s disarmed, odometry jittering 2 mm.
-            pose = (rng.gauss(0, 0.002), rng.gauss(0, 0.002), 0.0)
+        for i in range(2000):  # 100 s waiting, odometry drifting 2 cm/s.
+            pose = (0.02 * i * 0.05 + rng.gauss(0, 0.002), rng.gauss(0, 0.002), 0.0)
+            keeper.v = 0.0  # The guard is disarmed: nothing moves it.
             out = keeper.step(Sense(i * 0.05, pose, lane, i * 0.05))
         self.assertEqual(out.state, 'cruise')
         self.assertLess(keeper.travelled, 0.01)

@@ -11,7 +11,9 @@ HOST=${1:?laptop IP address}
 VEHICLE=${2:-1}
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 export PYTHONPATH="$HERE${PYTHONPATH:+:$PYTHONPATH}"
+set +u  # ROS setup scripts read unset variables.
 source /opt/ros/jazzy/setup.bash
+set -u
 export ROS_DOMAIN_ID=${AMODE_DOMAIN:-30}  # Team domain; the Pinky bringup must use it too.
 echo "ROS_DOMAIN_ID=$ROS_DOMAIN_ID -> laptop $HOST"
 

@@ -123,8 +123,9 @@ class LaneKeeper:
         cfg, lim = self.config, self.config.limits
         if self.last is None:
             return self._idle('idle')
-        self.travelled += math.dist(s.odom[:2], self.last[:2])
-        self.last = s.odom
+        step = math.dist(s.odom[:2], self.last[:2])
+        if step >= 0.01:  # Real motion only: odometry jitters while standing.
+            self.travelled, self.last = self.travelled + step, s.odom
         left = self.distance - self.travelled
         if left <= 0.005:
             return self._idle('arrived')

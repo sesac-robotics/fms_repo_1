@@ -102,3 +102,20 @@ class TestRoadTest(unittest.TestCase):
         for room in (0.03, 0.01, 0.0):  # Bumper creeping up to the line.
             self.assertFalse(rule.go(3.0, RED, room, False, 0.0, 0.25, 0.0))
             self.assertFalse(rule.go(3.0, YELLOW, room, False, 0.01, 0.25, 0.0))
+
+
+class LaneKeepTest(unittest.TestCase):
+    def test_standing_still_does_not_use_up_the_distance(self) -> None:
+        import random
+
+        from amode_drive.brain import Sense
+        from amode_drive.lanekeep import LaneKeeper
+
+        keeper, rng = LaneKeeper(1.5), random.Random(1)
+        keeper.start((), (0.0, 0.0, 0.0))
+        lane = [(0.2 + 0.02 * i, 0.0) for i in range(12)]
+        for i in range(2000):  # 100 s disarmed, odometry jittering 2 mm.
+            pose = (rng.gauss(0, 0.002), rng.gauss(0, 0.002), 0.0)
+            out = keeper.step(Sense(i * 0.05, pose, lane, i * 0.05))
+        self.assertEqual(out.state, 'cruise')
+        self.assertLess(keeper.travelled, 0.01)

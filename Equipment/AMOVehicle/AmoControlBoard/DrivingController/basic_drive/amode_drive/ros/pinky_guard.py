@@ -27,9 +27,9 @@ PARAMS = {
     'disarm_after_s': 2.0,  # No commands this long (laptop restarted): disarm.
     'max_v': 0.12,
     'max_w': 0.8,
-    'stop_m': 0.06,  # Front bumper to obstacle.
+    'stop_m': 0.05,  # Front bumper to obstacle.
     'half_length': 0.073,
-    'half_width': 0.09,  # Robot 0.06 plus margin: obstacles met at an angle.
+    'half_width': 0.07,  # Wider caught the robot itself on the board.
     'scan_x': 0.0,
     'scan_yaw': 0.0,
     'in_topic': '/amode/cmd_vel',
@@ -43,9 +43,7 @@ def blocked(ranges, angle_min, step, p) -> bool:
             continue
         a = p['scan_yaw'] + angle_min + i * step
         x, y = p['scan_x'] + r * math.cos(a), r * math.sin(a)
-        # From just ahead of the LiDAR: an obstacle that came in from the side
-        # and is already beside the bumper still blocks.
-        if abs(y) < p['half_width'] and 0.03 < x < p['half_length'] + p['stop_m']:
+        if abs(y) < p['half_width'] and 0 < x - p['half_length'] < p['stop_m']:
             return True
     return False
 

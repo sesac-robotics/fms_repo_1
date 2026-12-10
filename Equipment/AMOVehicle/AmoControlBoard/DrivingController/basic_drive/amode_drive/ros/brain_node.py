@@ -188,7 +188,8 @@ def main() -> None:
     except KeyboardInterrupt:
         pass
     finally:
-        node.cmd.publish(Twist())
+        if rclpy.ok():  # Ctrl+C already closed the context: nothing to send.
+            node.cmd.publish(Twist())
         node.destroy_node()
         rclpy.try_shutdown()
 

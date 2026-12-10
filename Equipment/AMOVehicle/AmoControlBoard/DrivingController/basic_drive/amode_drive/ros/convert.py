@@ -81,19 +81,19 @@ def _centre(msg) -> list[Point] | None:
     half = (msg.lane_width_m or 0.19) / 2
     for side in (msg.left_boundary, msg.right_boundary):
         if side.valid and len(side.points) >= 3:
-            # Its left/right label is unsure in a corner: of the two half-lane
-            # shifts keep the one passing nearest the robot, which is in lane.
+            # Its left/right label is unsure in a corner. The robot is in the
+            # lane, so the lane centre lies on the robot's side of the line.
             line = [xy(q) for q in side.points]
-            return min((offset(line, d) for d in (half, -half)), key=_miss)
+            return offset(line, half if _robot_left_of(line) else -half)
     return None
 
 
-def _miss(pts: list[Point]) -> float:
-    """Sideways miss of the robot (base origin) by a base frame path's start,
-    extended straight back."""
-    (ax, ay), (bx, by) = pts[0], pts[min(2, len(pts) - 1)]
-    dx = bx - ax
-    return abs(ay - (by - ay) / dx * ax) if abs(dx) > 1e-6 else abs(ay)
+def _robot_left_of(line: list[Point]) -> bool:
+    """Whether the robot (base origin) is left of the line's direction, at
+    the line point nearest to it."""
+    i = min(range(len(line)), key=lambda k: math.hypot(*line[k]))
+    (ax, ay), (bx, by) = line[max(i - 1, 0)], line[min(i + 1, len(line) - 1)]
+    return (bx - ax) * (0.0 - ay) - (by - ay) * (0.0 - ax) > 0.0
 
 
 def lane_points(msg, odom: OdomHistory, base_frame: str, odom_frame: str):

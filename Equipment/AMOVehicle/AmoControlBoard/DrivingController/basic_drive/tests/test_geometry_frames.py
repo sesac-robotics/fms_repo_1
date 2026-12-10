@@ -107,3 +107,15 @@ class SeenLaneTest(unittest.TestCase):
                 for a in (0.45 + 0.05 * i for i in range(6))]  # fmt: skip
         got = _centre(self._msg(right=line))
         self.assertLess(abs(got[0][1] - (line[0][1] - 0.09)), 0.02)
+
+    def test_a_line_across_the_way_puts_the_centre_on_the_robot_side(self) -> None:
+        from amode_drive.ros.convert import _centre
+
+        # Deep in a right-hand corner: the outer line runs across ahead.
+        line = [(0.25 + 0.03 * i, 0.12 - 0.06 * i) for i in range(6)]
+        for label in ('left', 'right'):
+            got = _centre(self._msg(**{label: line}))
+            nearer = [
+                math.hypot(*p) < math.hypot(*q) for p, q in zip(got, line, strict=True)
+            ]
+            self.assertTrue(all(nearer), label)

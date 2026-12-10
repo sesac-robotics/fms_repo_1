@@ -1,9 +1,11 @@
-"""Laptop: stop lines in the camera image -> /amode/stop_line (odom frame).
+"""Laptop: stop lines and the road's edge line in the camera image (odom).
 
 Publishes JSON {"x", "y"} (near edge of the line on the robot's centre line,
 odom frame, at the capture time), "d" (metres ahead of the base then), "yaw"
 and "t" (capture stamp, seconds). Nothing is published while no line is seen.
-With debug on, /<vehicle>/amode/stop_line_debug shows the band found.
+/amode/edge_line: JSON {"pts": lane centre guessed from the edge line, odom
+frame, "t"}. With debug on, /<vehicle>/amode/stop_line_debug shows the stop
+line (red box), the edge line (blue) and the centre guess (yellow).
 
     python3 -m amode_drive.ros.stopline_node --ros-args \
         -p calibration:=/opt/amode_calib.yaml
@@ -23,7 +25,8 @@ from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import Image
 from std_msgs.msg import String
 
-from amode_drive.geometry import apply
+from amode_drive.edgeline import centre_guess
+from amode_drive.geometry import apply, apply_all
 from amode_drive.ros.convert import OdomHistory, pose_of, stamp_s
 from amode_drive.stopline import Ground, find
 
@@ -32,6 +35,7 @@ PARAMS = {
     'calibration': '/opt/amode_calib.yaml',
     'odom_topic': '/odom',
     'max_distance': 0.65,  # Further lines are too uncertain to use.
+    'edge_shift': 0.08,  # Edge line's near edge to the lane centre (m).
     'debug': True,
 }
 
@@ -48,6 +52,7 @@ class StopLineNode(Node):
         self.create_subscription(Image, image, self.on_image, sd)
         self.create_subscription(Odometry, p['odom_topic'], self.on_odom, sd)
         self.pub = self.create_publisher(String, '/amode/stop_line', 10)
+        self.edge_pub = self.create_publisher(String, '/amode/edge_line', 10)
         self.dbg = self.create_publisher(
             Image, f'/{p["vehicle"]}/amode/stop_line_debug', sd
         )
@@ -72,11 +77,19 @@ class StopLineNode(Node):
             doc = {'x': round(x, 4), 'y': round(y, 4), 'd': round(line.distance, 4),
                    'yaw': round(line.yaw, 3), 't': round(t, 3)}  # fmt: skip
             self.pub.publish(String(data=json.dumps(doc)))
+        edge = centre_guess(img, self.ground, self.p['edge_shift'])
+        if edge is not None and pose:
+            pts = [[round(a, 4), round(b, 4)] for a, b in apply_all(pose, edge[1])]
+            self.edge_pub.publish(String(data=json.dumps({'pts': pts, 't': t})))
         if self.p['debug'] and self.dbg.get_subscription_count():
-            self._debug(msg, img, line)
+            self._debug(msg, img, line, edge)
 
-    def _debug(self, msg: Image, img: np.ndarray, line) -> None:
+    def _debug(self, msg: Image, img: np.ndarray, line, edge) -> None:
         out = img.copy()
+        for pts, colour in zip(edge or (), ((255, 0, 0), (0, 255, 255)), strict=False):
+            for p in pts:
+                if (q := self.ground.pixel(*p)) is not None:
+                    cv2.circle(out, q, 3, colour, -1)
         cv2.line(out, (0, self.ground.horizon), (out.shape[1], self.ground.horizon),
                  (255, 0, 0), 1)  # fmt: skip
         if line is not None:

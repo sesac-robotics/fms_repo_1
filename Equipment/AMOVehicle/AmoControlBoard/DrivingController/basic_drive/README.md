@@ -129,6 +129,8 @@ ros2 topic pub --once /amode/mission std_msgs/msg/String '{data: "{\"cmd\": \"re
 
 선이 0.6 s 이상 안 보이면 멈춥니다(교차로 안 등). 정지선은 `stopline_node`가 카메라 영상에서 찾습니다(`amode_drive/stopline.py`). 차로를 가로지르는 넓은 흰 띠 가운데 바닥 두께 2~8 cm인 것만 정지선으로 보고, 보정 파일로 바닥 위 거리를 구해 `/amode/stop_line`(odom 좌표)으로 냅니다. 찾은 띠는 `/pinky_1/amode/stop_line_debug`로 볼 수 있습니다.
 
+급한 코너에서는 낮은 카메라가 안쪽 선을 놓쳐 비전 스택이 차선을 못 내거나, 바깥선과 판 가장자리를 짝지어 도로 밖을 중심으로 냅니다. 그래서 같은 노드가 바깥 차선(어두운 도로 바로 위의 흰 선)을 따로 찾아, 로봇 쪽으로 반 차로(80 mm) 옮긴 선을 차선 중심 추정으로 `/amode/edge_line`에 냅니다(`amode_drive/edgeline.py`). 차선 유지는 비전 스택을 따르다가 차선을 잃으면 이 바깥선 추정으로 바꾸고, 두 중심이 50 mm 안에서 3번 연속 맞을 때 다시 비전 스택으로 돌아갑니다(`amode_drive/lanechoice.py`). 디버그 영상에 바깥선은 파란 점, 중심 추정은 노란 점으로 보입니다. `drive_status`의 `src`가 `vision`/`edge`/`none` 중 지금 따르는 입력입니다.
+
 ```sh
 scripts/laptop.sh 30 ~/calib/pinky_de7b.yaml LK
 scripts/laptop.sh 30 ~/calib/pinky_de7b.yaml LS

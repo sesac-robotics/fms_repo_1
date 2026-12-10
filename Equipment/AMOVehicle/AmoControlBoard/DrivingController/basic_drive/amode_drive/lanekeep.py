@@ -6,18 +6,20 @@ from 0.2 m ahead, so recent sightings are kept in odom to reach the robot.
 Stops after `distance` metres. A short dropout is bridged on memory (0.1 m);
 a longer one stops the robot until the lane is steady again (on the board the
 vision finds a corner again while standing). Tight corners are driven slowly.
+Where the vision stack loses a corner, the road's edge line leads instead.
 """
 
 from __future__ import annotations
 
 import math
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from amode_drive.brain import Command, Sense
 from amode_drive.curves import circle, curve_cap, smooth
 from amode_drive.follow import Limits, ramp, stop_cap, track
 from amode_drive.geometry import Point, Polyline, Pose, apply, apply_all, inverse
+from amode_drive.lanechoice import LaneChoice
 
 
 @dataclass(slots=True)
@@ -59,12 +61,14 @@ class LaneKeeper:
         self.steady, self.prev_y = 0, None
         self.at_line_t: float | None = None
         self.events: list[tuple[float, str]] = []
+        self.choice, self.source = LaneChoice(), 'none'
 
     def start(self, stops, odom: Pose, name: str = 'LK') -> None:
         self.travelled, self.last, self.v = 0.0, odom, 0.0
         self.memory.clear()
         self.line, self.at_line_t = None, None
         self.bend_seen, self.waiting, self.steady, self.prev_y = 0.0, False, 0, None
+        self.choice.reset()
         self.events.append((self.t or 0.0, f'start {name}'))
 
     def hold(self, on: bool) -> None:
@@ -141,7 +145,10 @@ class LaneKeeper:
         left = self.distance - self.travelled
         if left <= 0.005:
             return self._idle('arrived')
-        self._remember(s)
+        lane, lane_t, self.source = self.choice.pick(
+            s.t, s.lane, s.lane_t, s.edge, s.edge_t
+        )
+        self._remember(replace(s, lane=lane, lane_t=lane_t))
         room = self._line_room(s)
         if room is not None and room <= 0.004 and self.v <= 2 * lim.creep:
             self.at_line_t = self.at_line_t or s.t  # At the line: wait, then end.
@@ -183,6 +190,6 @@ class LaneKeeper:
         self.bend_seen += 0.3 * (bend - self.bend_seen)  # A curve, not one frame.
         route = apply_all(s.odom, pts)
         info = {'d': round(self.travelled, 3), 'left': round(left, 3),
-                'offset': round(e, 3), 'bend': round(bend, 2),
+                'offset': round(e, 3), 'bend': round(bend, 2), 'src': self.source,
                 'caps': {k: round(x, 3) for k, x in caps.items()}}  # fmt: skip
         return Command(v, w, state, 'vision', route, self.held, info)

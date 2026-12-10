@@ -41,6 +41,7 @@ class BrainNode(Node):
         self.lane, self.lane_t = None, -math.inf  # Vision stack's local path.
         self.seen, self.seen_t = None, -math.inf  # Seen centerline (LK runs).
         self.stop, self.stop_t = None, -math.inf  # Seen stop line, odom frame.
+        self.edge, self.edge_t = None, -math.inf  # Centre from the edge line.
         self.scan, self.heads, self.heads_t = None, {}, -math.inf
         self.t0 = self.now()
         v6 = f'/{p["vehicle"]}/v6'
@@ -57,16 +58,13 @@ class BrainNode(Node):
         self.create_subscription(String, p['signals_topic'], self.on_signals, 10)
         self.create_subscription(String, '/amode/mission', self.on_mission, 10)
         self.create_subscription(String, '/amode/stop_line', self.on_stop, 10)
+        self.create_subscription(String, '/amode/edge_line', self.on_edge, 10)
         self.create_subscription(String, '/amode/guard_status', self.on_guard, 10)
         self._lane_sub(lane_topic, f'{v6}/vision/lane')
         self.create_timer(1.0 / p['rate_hz'], self.tick)
         self.create_timer(0.5, self.publish_route)
-        self.last, self.odom_seen, self.armed, self.started = (
-            None,
-            -math.inf,
-            False,
-            None,
-        )
+        self.last, self.started = None, None
+        self.odom_seen, self.armed = -math.inf, False
         start = {'cmd': 'start', 'scenario': p['scenario']}
         auto = p['scenario'] not in ('', 'none')
         self.pending = commands.parse(json.dumps(start)) if auto else None
@@ -110,6 +108,10 @@ class BrainNode(Node):
             tuple(json.loads(msg.data)[k] for k in 'xy'),
             self.now(),
         )
+
+    def on_edge(self, msg: String) -> None:
+        pts = [tuple(p) for p in json.loads(msg.data)['pts']]
+        self.edge, self.edge_t = pts, self.now()
 
     def on_guard(self, msg: String) -> None:
         armed = bool(json.loads(msg.data).get('armed'))
@@ -159,7 +161,8 @@ class BrainNode(Node):
         keep = getattr(self.brain, 'uses_seen_lane', False)
         lane, lane_t = (self.seen, self.seen_t) if keep else (self.lane, self.lane_t)
         sense = Sense(t, odom, lane, lane_t, self.scan, self.heads, self.heads_t,
-                      stop=self.stop, stop_t=self.stop_t)  # fmt: skip
+                      stop=self.stop, stop_t=self.stop_t, edge=self.edge,
+                      edge_t=self.edge_t)  # fmt: skip
         out = self.last = self.brain.step(sense)
         twist = Twist()
         if not old:  # Stale odometry: send zero, never extrapolate.

@@ -49,6 +49,14 @@ class Ground:
         p = self.t + s * ray
         return float(p[0]), float(p[1])
 
+    def pixel(self, x: float, y: float) -> tuple[int, int] | None:
+        """Image pixel of a floor point (no distortion), or None if behind."""
+        c = self.r.T @ (np.array([x, y, 0.0]) - self.t)
+        if c[2] <= 1e-6:
+            return None
+        u, v, _ = self.k @ (c / c[2])
+        return int(round(u)), int(round(v))
+
 
 def _white(img: np.ndarray) -> np.ndarray:
     hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)

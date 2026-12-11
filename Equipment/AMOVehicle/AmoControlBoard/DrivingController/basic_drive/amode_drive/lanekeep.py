@@ -15,6 +15,7 @@ import math
 from collections import deque
 from dataclasses import dataclass, field, replace
 
+from amode_drive import geometry
 from amode_drive.brain import Command, Sense
 from amode_drive.curves import circle, curve_cap, smooth
 from amode_drive.follow import Limits, ramp, stop_cap, track
@@ -39,6 +40,7 @@ class KeepConfig:
     resume_jump: float = 0.03  # ... moving less than this between them (m).
     tight_bend: float = 3.0  # 1/m: a tight corner (radius 0.33 m or less) ...
     tight_speed: float = 0.04  # ... is driven this slowly, to keep the lines in view.
+    corner_in_m: float = 0.025  # ... aiming this far inside (on the board it ran wide).
 
 
 class LaneKeeper:
@@ -169,6 +171,8 @@ class LaneKeeper:
         ):
             return Command(0.0, 0.0, 'no_lane', 'vision', [], self.held, {})
         self.waiting = False
+        if abs(self.bend_seen) >= cfg.tight_bend:
+            pts = geometry.offset(pts, math.copysign(cfg.corner_in_m, self.bend_seen))
         path = Polyline(pts)
         s0, e = path.project((0.0, 0.0), -0.3, 0.4)
         caps = {

@@ -67,6 +67,7 @@ def generate_launch_description() -> LaunchDescription:
             ),  # fmt: skip
             vision,
             node('camera_receiver', {'vehicle': v, 'port': Arg('udp_port')}),
+            node('stopline_node', {'vehicle': v, 'calibration': Arg('calibration')}),
             node(
                 'brain_node',
                 {

@@ -33,6 +33,12 @@ class Scenario:
     seconds: float = 200.0
     expect: dict = field(default_factory=dict)
     road: str = ''  # Test road (amode_drive.testroads) instead of the full board.
+    # road 'vision[:<test road>]': no map, follow the seen lane for `distance`
+    # metres (any real track); the road only places the simulated robot.
+    distance: float = 0.0
+    stop_line: bool = False  # Lane keeping: stop at the first stop line seen.
+    turn: str = ''  # Lane keeping: there the signal decides, then left or right.
+    head: str = 'TL-W'  # Signal head of that stop line.
 
 
 def _test(key, fn, title, road, stops, **kw) -> Scenario:
@@ -41,6 +47,20 @@ def _test(key, fn, title, road, stops, **kw) -> Scenario:
 
 # Runs on the simple tape roads (amode_drive.testroads); stops on their lanes.
 TEST_RUNS = (
+    _test('LK', 1, 'Lane keeping by the seen lines only (no map), 1.5 m', 'vision:T1',
+          (('a', 0.05), ('c', 0.55)), signals='none', distance=1.5),
+    _test('LS', 2, 'Lane keeping to the first stop line seen (no map)', 'vision:T2',
+          (('in', 0.05), ('r_out', 0.25)), signals='none', distance=2.0,
+          stop_line=True),
+    _test('V2R', 2, 'Board crossing, no map: signal at the line, right turn',
+          'vision:X', (('in', 0.05), ('right_out', 0.4)), distance=3.0,
+          stop_line=True, turn='right', expect={'turns': ('right',)}),
+    _test('V2L', 2, 'Board crossing, no map: signal at the line, left turn',
+          'vision:X', (('in', 0.05), ('left_out', 0.4)), distance=3.0,
+          stop_line=True, turn='left', phase_offset=12.0,
+          expect={'turns': ('left',)}),
+    _test('T0', 1, 'First drive: 0.4 m of lane keeping on a straight', 'T1',
+          (('a', 0.05), ('a', 0.45)), signals='none'),
     _test('T1', 1, 'Lane keeping through a 0.4 m bend', 'T1',
           (('a', 0.05), ('c', 0.55)), signals='none'),
     _test('T2R', 2, 'Stop at the line, then turn right', 'T2',
@@ -122,6 +142,35 @@ SCENARIOS = {
             expect={'overtakes': 1},
         ),
         *TEST_RUNS,
+        Scenario(
+            'LK5',
+            1,
+            'Lane keeping by the seen lines only (no map), 5 m',
+            (
+                ('left_out_b', 0.1),
+                ('top_out_b', 0.3),
+                ('right_out_b', 0.3),
+                ('left_out_b', 0.05),
+            ),
+            signals='none',
+            road='vision',
+            distance=5.0,
+        ),
+        Scenario(
+            'LK5S',
+            1,
+            'Lane keeping as LK5, ending at the first stop line seen',
+            (
+                ('left_out_b', 0.1),
+                ('top_out_b', 0.3),
+                ('right_out_b', 0.3),
+                ('left_out_b', 0.05),
+            ),
+            signals='none',
+            road='vision',
+            distance=5.0,
+            stop_line=True,
+        ),
         Scenario(
             'F6',
             0,

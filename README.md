@@ -3,6 +3,36 @@
 이 저장소는 SW Architecture 개발용 도면을 기준으로 구성했습니다. 검증한 구성 요소를 `dev`에서 통합하고, 팀이 승인한 버전을 `main`에 반영합니다.
 재구성 전 실행 코드와 당시 문서는 [보존 태그](https://github.com/sesac-robotics/fms_repo_1/tree/archive/pre-reconstruction)에서 확인할 수 있습니다.
 
+## 실시간 시연
+
+저장소 루트에서 `./demo`를 실행합니다. 차량 4대로 **택시 → 렌터카 → 화물**을 반복합니다.
+Android 앱과 PyQt 관제, 기존 Vue 화면을 복원한 **Admin Web**이 같은 Python 서버에 연결됩니다.
+
+Android와 Admin Web은 간단한 도로 지도를, FMS는 정밀 도면을 보여 줍니다.
+[공유 지도 원본](maps/amode_map/f17_features.py)에서 위치와 버전을 바꾸면 다음 빌드에 함께 반영됩니다.
+Android에서 내 차량의 이동을 보고, 관제와 웹 지도에서 차량을 눌러 운행 정보를 확인합니다.
+웹에서는 계정·권한과 메뉴도 관리합니다. 차량 명령은 관제에서 보냅니다. 운행이 끝난 차량은 차고로 돌아가 충전합니다.
+관제 창을 닫으면 시연이 끝납니다.
+
+[준비 사항과 조작법](tests/integration/README.md) · 교실 데이터와 실차는 사용하지 않습니다.
+
+## PostgreSQL로 일반 모드 실행
+
+기존 개발 DB의 [V27 적용 상태](Service/AMOMainServer/AmoDB/README.md)를 확인하고
+[Main Control](Service/AMOMainServer/AmoMainControlService/README.md)과
+[고객 게이트웨이](Service/WebServer/AmoWebService/README.md)를 실행합니다.
+같은 컴퓨터에서 `./admin-web`을 실행하고 [관리자 화면](http://127.0.0.1:18090)을 엽니다.
+기존 관리자 계정으로 로그인합니다. 가입 신청은 관리자가 승인한 뒤 사용할 수 있습니다.
+
+일반 Android 앱에서도 택시·렌터카·화물을 선택합니다. 배차할 차량이 없으면 호출은 대기합니다.
+시연 명령은 이 DB를 사용하지 않습니다. 교실 서버의 재시작과 DB 변경은 별도 작업입니다.
+
+## 6단계 연동 시험
+
+저장소 루트에서 `bash tests/integration/fleet/run.sh`를 실행합니다.
+차량 4대 중 한 대가 S1에서 승객을 태우고 S2를 거쳐 차고로 돌아옵니다.
+[준비 사항과 결과 확인](tests/integration/README.md) · 실차 구동 없음
+
 ## Git 작업 순서
 
 1. 최신 `dev`에서 개인 작업 브랜치(`feature/*`)를 만듭니다. 기존 브랜치에서 진행 중인 작업은 그대로 이어갈 수 있습니다.
@@ -15,7 +45,7 @@
 
 ## 구성 요소
 
-관제와 관리는 PyQt6 앱 하나로 통합합니다. 고객 화면은 Android 앱에서 제공합니다.
+이 브랜치의 관제 클라이언트는 PyQt6, 고객 앱은 Android입니다. Admin Web은 별도 관리자 화면입니다.
 Main Control과 Web Service는 Python을 사용합니다. 실제 차량 구동은 기본적으로 비활성입니다.
 
 | 구분 | 구성 요소 | 위치 |

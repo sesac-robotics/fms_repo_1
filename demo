@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Launch the visible, in-memory three-service demo from any working directory.
+set -euo pipefail
+cd "$(dirname "$0")"
+export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
+export AMO_DEMO_AVD="${AMO_DEMO_AVD:-AMO-Ubuntu-GooglePlay-API36}"
+unset PYTHONPATH AMO_DB_DSN AMO_API_URL AMO_PASSENGER_TCP_HOST AMO_PASSENGER_TCP_PORT
+mkdir -p build
+exec 9>build/live.lock
+if ! flock -n 9; then
+    echo "The demo is already starting or running."
+    if command -v wmctrl >/dev/null; then
+        wmctrl -a "AMoDE · Admin Web" || true
+        wmctrl -a "AMoDE Live" || true
+        wmctrl -a "Android Emulator - $AMO_DEMO_AVD:" || true
+    fi
+    exit 0
+fi
+mc=Service/AMOMainServer/AmoMainControlService
+ui=UI/MainControllerPC/AMOAdmin
+echo "Preparing the local demo. No physical motion."
+uv sync --project "$mc" --locked --quiet
+uv sync --project "$ui" --locked --quiet
+bash Service/WebServer/AmoWebService/frontend/admin/build.sh
+export PYTHONPATH="$PWD/maps:$PWD/$ui:$PWD/Service/WebServer/AmoWebService"
+exec "$mc/.venv/bin/python" -u -B tests/integration/fleet/live.py "$@"

@@ -9,6 +9,9 @@ a longer one stops the robot until the lane is steady again. In tight corners
 the road's edge line leads: it stays in view, and the lane width is fixed.
 At a seen stop line the run ends, or the signal decides and a turn crosses
 the junction (amode_drive.junction) before lane keeping takes the exit lane.
+The LiDAR keeps the gap to a vehicle ahead; planned lane changes and
+overtaking cross to the next lane on a path laid from the seen lane
+(amode_drive.shift).
 """
 
 from __future__ import annotations
@@ -24,6 +27,7 @@ from amode_drive.follow import Limits, ramp, stop_cap, track
 from amode_drive.geometry import Point, Polyline, Pose, apply, apply_all, inverse
 from amode_drive.junction import Junction, JunctionConfig
 from amode_drive.lanechoice import LaneChoice
+from amode_drive.shift import ShiftConfig, Shifter
 
 
 @dataclass(slots=True)
@@ -50,7 +54,8 @@ class LaneKeeper:
 
     def __init__(
         self, distance: float, config: KeepConfig | None = None,
-        junction: JunctionConfig | None = None,
+        junction: JunctionConfig | None = None, shift: ShiftConfig | None = None,
+        changes: tuple[tuple[float, str], ...] = (),
     ) -> None:  # fmt: skip
         self.distance = distance
         self.config = config or KeepConfig()
@@ -70,6 +75,9 @@ class LaneKeeper:
         self.at_line_t: float | None = None
         self.events: list[tuple[float, str]] = []
         self.choice, self.source = LaneChoice(), 'none'
+        self.changes = tuple(changes)  # (after metres, side) of planned changes
+        self.shift = Shifter(shift or ShiftConfig())
+        self.changed_at = -math.inf  # Distance travelled when a change ended.
 
     def start(self, stops, odom: Pose, name: str = 'LK') -> None:
         self.travelled, self.last, self.v = 0.0, odom, 0.0
@@ -78,10 +86,37 @@ class LaneKeeper:
         self.junction.reset()
         self.bend_seen, self.waiting, self.steady, self.prev_y = 0.0, False, 0, None
         self.choice.reset()
+        self.shift.reset(self.changes)
         self.events.append((self.t or 0.0, f'start {name}'))
 
     def hold(self, on: bool) -> None:
         self.held = on
+
+    def request_change(self, side: str) -> None:
+        """Change to the lane on `side` as soon as it is free (a command)."""
+        self.shift.request(side, self.travelled)
+
+    def _handover(self, s: Sense, lane, lane_t) -> None:
+        """Lane keeping takes over a new lane: forget the old one."""
+        self.bend_seen = 0.0
+        self.memory.clear()
+        self.choice.reset()
+        self._remember(replace(s, lane=lane, lane_t=lane_t))
+
+    def _change(self, s: Sense, dt: float) -> Command:
+        """Crossing to the next lane, until that lane is seen on the path."""
+        sh, lim = self.shift, self.config.limits
+        lane, lane_t, _ = self.choice.pick(s.t, s.lane, s.lane_t, s.edge, s.edge_t)
+        fresh = lane is not None and s.t - lane_t <= self.config.vision_age_s
+        if sh.leave(s, lane if fresh else None):
+            sh.done()
+            self.changed_at = self.travelled
+            self._handover(s, lane, lane_t)
+            self.events.append((s.t, 'in lane'))
+            return self.step(s)
+        v, w, self.v, state, info = sh.drive(s, lim, self.v, dt, self.held)
+        info['d'] = round(self.travelled, 3)
+        return Command(v, w, state, 'vision', sh.path, self.held, info)
 
     def _idle(self, state: str) -> Command:
         self.v = 0.0
@@ -105,11 +140,9 @@ class LaneKeeper:
         lane, lane_t, _ = self.choice.pick(s.t, s.lane, s.lane_t, s.edge, s.edge_t)
         fresh = lane is not None and s.t - lane_t <= self.config.vision_age_s
         if j.leave(s, lane if fresh else None):
-            j.path, j.line, self.bend_seen = None, None, 0.0
+            j.path, j.line = None, None
             self.distance = self.travelled + j.config.exit_m
-            self.memory.clear()
-            self.choice.reset()
-            self._remember(replace(s, lane=lane, lane_t=lane_t))
+            self._handover(s, lane, lane_t)
             self.events.append((s.t, 'exit'))
         if j.path is None:
             return self.step(s)  # Lane keeping in the exit lane from now on.
@@ -134,6 +167,8 @@ class LaneKeeper:
         j = self.junction
         if j.path is not None:
             return self._cross(s, dt)
+        if self.shift.path is not None:
+            return self._change(s, dt)
         tight = abs(self.bend_seen) >= cfg.tight_bend
         lane, lane_t, self.source = self.choice.pick(
             s.t, s.lane, s.lane_t, s.edge, s.edge_t, tight
@@ -167,6 +202,10 @@ class LaneKeeper:
             pts = geometry.offset(pts, math.copysign(cfg.corner_in_m, self.bend_seen))
         path = Polyline(pts)
         j.keep(s.odom, path, room)
+        why = self.shift.decide(s, path, j.anchor, self.travelled, self.bend_seen, room)
+        if why:
+            self.events.append((s.t, why))
+            return self._change(s, dt)
         s0, e = path.project((0.0, 0.0), -0.3, 0.4)
         caps = {
             'cruise': lim.v_max,
@@ -178,6 +217,7 @@ class LaneKeeper:
         caps['tight'] = cfg.tight_speed if tight else lim.v_max
         if s.sign_v < lim.v_max:
             caps['sign'] = s.sign_v
+        caps.update(self.shift.caps(s, path, self.v, lim, room is None, self.bend_seen))
         if self.held:
             caps['hold'] = 0.0
         if room is not None:

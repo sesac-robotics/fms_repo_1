@@ -7,6 +7,7 @@ from amode_drive.junction import JunctionConfig
 from amode_drive.lanekeep import KeepConfig, LaneKeeper
 from amode_drive.plan import DriveMap
 from amode_drive.scenarios import SCENARIOS
+from amode_drive.shift import ShiftConfig
 from amode_drive.testroads import prepare
 
 
@@ -28,4 +29,6 @@ def make_driver(name: str, stops: list, full: DriveMap, doc: dict, gate: str):
 def keeper_for(sc, gate: str) -> LaneKeeper:
     """Lane keeping for a 'vision' scenario; gate: auto, signal or stop_and_go."""
     junction = JunctionConfig(turn=sc.turn, head=sc.head, gate=gate)
-    return LaneKeeper(sc.distance, KeepConfig(stop_at_line=sc.stop_line), junction)
+    keep = KeepConfig(stop_at_line=sc.stop_line)
+    shift = ShiftConfig(room=sc.room)
+    return LaneKeeper(sc.distance, keep, junction, shift, sc.changes)

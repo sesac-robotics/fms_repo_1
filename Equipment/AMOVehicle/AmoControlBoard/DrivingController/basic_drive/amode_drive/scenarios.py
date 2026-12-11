@@ -39,6 +39,9 @@ class Scenario:
     stop_line: bool = False  # Lane keeping: stop at the first stop line seen.
     turn: str = ''  # Lane keeping: there the signal decides, then left or right.
     head: str = 'TL-W'  # Signal head of that stop line.
+    changes: tuple[tuple[float, str], ...] = ()  # Lane keeping: (after m, side).
+    room: tuple[int, int] = (0, 0)  # Lane keeping: lanes beside (left, right),
+    # where it may overtake a slow or parked vehicle.
 
 
 def _test(key, fn, title, road, stops, **kw) -> Scenario:
@@ -59,6 +62,18 @@ TEST_RUNS = (
           'vision:X', (('in', 0.05), ('left_out', 0.4)), distance=3.0,
           stop_line=True, turn='left', phase_offset=12.0,
           expect={'turns': ('left',)}),
+    _test('V4R', 4, 'Two lanes, no map: change to the right lane after 0.3 m',
+          'vision:T4', (('l1', 0.05), ('r2', 0.8)), signals='none', distance=1.3,
+          changes=((0.3, 'right'),), expect={'changes': 1, 'end_lane': 'r'}),
+    _test('V4L', 4, 'Two lanes, no map: change to the left lane after 0.3 m',
+          'vision:T4', (('r1', 0.05), ('l2', 0.8)), signals='none', distance=1.3,
+          changes=((0.3, 'left'),), expect={'changes': 1, 'end_lane': 'l'}),
+    _test('V5', 5, 'No map: wait behind a parked box until a passing car is by, '
+          'then overtake on the right', 'vision:T4', (('l1', 0.05), ('r2', 0.5)),
+          signals='none', distance=1.0, room=(0, 1),
+          expect={'overtakes': 1, 'end_lane': 'r'},
+          actors=(Actor('parked', (('l2', 0.35), ('l2', 0.36)), 0.0),
+                  Actor('passing', (('r1', 0.0), ('r2', 0.98)), 0.04))),
     _test('T0', 1, 'First drive: 0.4 m of lane keeping on a straight', 'T1',
           (('a', 0.05), ('a', 0.45)), signals='none'),
     _test('T1', 1, 'Lane keeping through a 0.4 m bend', 'T1',

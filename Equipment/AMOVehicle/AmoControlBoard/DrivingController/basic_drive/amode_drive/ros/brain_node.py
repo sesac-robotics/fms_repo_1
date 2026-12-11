@@ -146,6 +146,8 @@ class BrainNode(Node):
             pose = self.brain.loc.to_map(odom)
             if not self.brain.mission.close(c.lanes, pose):
                 self.get_logger().error('no route around the closed lanes')
+        elif c.cmd == 'change' and hasattr(self.brain, 'request_change'):
+            self.brain.request_change(c.side)
         elif c.cmd == 'cancel':
             self.brain = Brain(self.dmap, BrainConfig(gate_mode=self.gate))
 

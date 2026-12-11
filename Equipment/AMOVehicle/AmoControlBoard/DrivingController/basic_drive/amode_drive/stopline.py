@@ -2,7 +2,8 @@
 
 A stop line is a solid white band across the lane: wide, nearly horizontal in
 the image, and 2 to 7 cm thick on the ground. Lane dashes, arrows and the
-wall above the floor fail one of those tests. Pixels go to the ground with
+wall above the floor fail one of those tests, and so does a line beside the
+robot's path (it must reach across the robot's centre line). Pixels go to the ground with
 the robot's camera calibration (the vision stack's YAML: camera_matrix,
 distortion_coefficients, optical_to_base). Units: metres, base frame
 (x forward, y left), image pixels for rows and columns.
@@ -15,6 +16,8 @@ from dataclasses import dataclass
 
 import cv2
 import numpy as np
+
+CROSS_M = 0.03  # A stop line ahead reaches at least this far to both sides.
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,6 +105,8 @@ def _measure(comp, ground: Ground, x, y, w, h) -> StopLine | None:
     yaw = math.atan2(c - a, -(d - b)) if length > 1e-6 else 0.0
     if not (0.015 <= thick <= 0.08 and length >= 0.12 and abs(yaw) < 0.45):
         return None
+    if near[:, 1].min() > -CROSS_M or near[:, 1].max() < CROSS_M:
+        return None  # Beside the robot's path (a side road's line), not across it.
     mid = near.mean(axis=0)
     slope, ahead = np.polyfit(near[:, 1], near[:, 0], 1)  # Near edge x at y = 0.
     return StopLine(float(ahead), float(mid[1]), yaw, thick, length, (y, y + h - 1))

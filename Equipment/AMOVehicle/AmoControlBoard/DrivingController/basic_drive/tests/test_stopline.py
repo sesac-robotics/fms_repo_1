@@ -40,6 +40,12 @@ class StopLineTest(unittest.TestCase):
         self.assertAlmostEqual(line.thickness, 0.025, delta=0.008)
         self.assertLess(abs(line.yaw), 0.05)
 
+    def test_a_line_beside_the_path_is_not_a_stop_line(self) -> None:
+        near, far = _row(self.g, 0.30), _row(self.g, 0.325)
+        left = max(u for u in range(640) if self.g.point(u, near)[1] > 0.06)
+        self.img[far : near + 1, 0:left] = 225  # Only left of the path.
+        self.assertIsNone(find(self.img, self.g))
+
     def test_dashes_and_arrows_are_not_stop_lines(self) -> None:
         self.assertIsNone(find(self.img, self.g))
 

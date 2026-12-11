@@ -125,8 +125,9 @@ ros2 topic pub --once /amode/mission std_msgs/msg/String '{data: "{\"cmd\": \"re
 |---|---|
 | LK | 1.5 m 차선 유지 후 정지 |
 | LK5 | 5 m 차선 유지 후 정지 |
-| LS | 차선 유지, 처음 보이는 정지선 앞(범퍼–정지선 10 mm)에서 정지 |
+| LS | 차선 유지, 처음 보이는 정지선 앞(범퍼–정지선 30 mm)에서 정지 |
 | LK5S | LK5처럼 코너를 지나 차선 유지, 처음 보이는 정지선 앞에서 정지(교차로에 들어가지 않음) |
+| V2R, V2L | 차선 유지 후 정지선에서 신호에 따라 정지·출발, 우회전 또는 좌회전 후 출구 차로 0.4 m(아래) |
 
 선이 0.6 s 이상 안 보이면 멈춥니다(교차로 안 등). 정지선은 `stopline_node`가 카메라 영상에서 찾습니다(`amode_drive/stopline.py`). 차로를 가로지르는 넓은 흰 띠 가운데 바닥 두께 2~8 cm인 것만 정지선으로 보고, 보정 파일로 바닥 위 거리를 구해 `/amode/stop_line`(odom 좌표)으로 냅니다. 찾은 띠는 `/pinky_1/amode/stop_line_debug`로 볼 수 있습니다.
 
@@ -136,6 +137,29 @@ ros2 topic pub --once /amode/mission std_msgs/msg/String '{data: "{\"cmd\": \"re
 scripts/laptop.sh 30 ~/calib/pinky_de7b.yaml LK
 scripts/laptop.sh 30 ~/calib/pinky_de7b.yaml LS
 ```
+
+### 교차로: 신호에 따라 정지·출발, 우회전·좌회전 (V2R, V2L)
+
+교차로 안에는 따라갈 차선이 없으므로(유도 점선뿐) 지도 없이 이렇게 지납니다(`amode_drive/junction.py`).
+
+| 단계 | 동작 |
+|---|---|
+| 접근 | 차선 유지. 정지선이 바닥에 고정된 채 3번 보이면 확정 |
+| 정지선 | 신호 `TL-W`가 적색·모름이면 범퍼–정지선 30 mm에서 정지, 녹색이면 서지 않고 진입, 황색은 못 서는 거리일 때만 진입. 신호가 3 s 넘게 없으면(`signals:=auto`) 멈췄다 1.5 s 뒤 출발 |
+| 회전 | 정지선 직전까지 따라온 차로 중심(위치, 0.16 m 구간 방향의 평균)에서 odom 경로를 만듦: 정지선 너머 `lead_m` 직진, 반경 `radius` 사분원, 직진 |
+| 출구 | 55° 이상 돌았고 카메라가 본 차선이 회전 경로에서 70 mm·30° 안이면 차선 유지로 넘김. 0.4 m 더 가서 정지 |
+
+회전 치수는 보드 위에서 찍은 사진으로 잰 값입니다(`TURNS`). 좌회전은 좌회전 차로에서 교차 도로의 가까운 차로로(반경 0.33 m, 정지선 너머 60 mm부터), 우회전은 우회전 차로에서 연석 모서리를 돌아(반경 0.20 m, 50 mm부터) 갑니다. 출발 위치는 각각 좌회전·우회전 차로 가운데, 정지선 0.4 m 이상 앞입니다.
+
+```sh
+scripts/laptop.sh 30 ~/calib/pinky_de7b.yaml V2R signals:=signal   # 신호를 기다림
+scripts/laptop.sh 30 ~/calib/pinky_de7b.yaml V2L                   # 신호 없으면 정지 후 출발
+ros2 topic pub -r 2 /amode/signals std_msgs/msg/String '{data: "{\"heads\": {\"TL-W\": \"RED\"}}"}'
+```
+
+`drive_status`의 `state`는 정지선 대기 중 `line`, 회전 중 `turn`(또는 속도를 정한 제한), `src`는 회전 중 `turn`입니다.
+
+시뮬레이션(simulated, 도로 `X`, 시드 8개): V2R은 적색 도착 → 정지(범퍼–정지선 8~51 mm) → 녹색에 우회전, V2L은 녹색 도착 → 서지 않고 좌회전, 16/16 통과. 교차로 안 횡오차 38 mm 이하, 출구 차로 24 mm 이하. 신호가 없을 때는 1.5 s 정지 후 출발을 따로 확인했습니다. 실차 주행은 아직 하지 않았습니다.
 
 ## 테스트 도로 (맵 인쇄 전 실차 시험)
 

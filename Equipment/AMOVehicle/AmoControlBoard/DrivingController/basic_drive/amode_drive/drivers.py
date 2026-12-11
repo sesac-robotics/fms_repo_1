@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from amode_drive.brain import Brain, BrainConfig
+from amode_drive.junction import JunctionConfig
 from amode_drive.lanekeep import KeepConfig, LaneKeeper
 from amode_drive.plan import DriveMap
 from amode_drive.scenarios import SCENARIOS
@@ -17,9 +18,14 @@ def make_driver(name: str, stops: list, full: DriveMap, doc: dict, gate: str):
     """
     sc = SCENARIOS.get(name)
     if sc is not None and sc.road.startswith('vision'):
-        keeper = LaneKeeper(sc.distance, KeepConfig(stop_at_line=sc.stop_line))
-        return keeper, full, stops
+        return keeper_for(sc, gate), full, stops
     dmap = full
     if sc is not None and sc.road:
         dmap, stops, _ = prepare(sc, doc)
     return Brain(dmap, BrainConfig(gate_mode=gate)), dmap, stops
+
+
+def keeper_for(sc, gate: str) -> LaneKeeper:
+    """Lane keeping for a 'vision' scenario; gate: auto, signal or stop_and_go."""
+    junction = JunctionConfig(turn=sc.turn, head=sc.head, gate=gate)
+    return LaneKeeper(sc.distance, KeepConfig(stop_at_line=sc.stop_line), junction)

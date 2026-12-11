@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 
 from amode_drive.follow import Limits
-from amode_drive.geometry import Point, Polyline
+from amode_drive.geometry import Point, Polyline, Pose, apply, inverse
 
 
 def smooth(pts: list[Point]) -> list[Point]:
@@ -32,3 +32,30 @@ def curve_cap(lim: Limits, path: Polyline, s0: float, v: float) -> float:
         k = max(k, abs(circle(path, s + 0.1)))
         s += 0.04
     return lim.v_max if k < 1e-6 else math.sqrt(lim.lateral / k)
+
+
+def seen_path(memory, seen_t: float, odom: Pose, behind_m: float) -> list[Point]:
+    """Base frame path from lane sightings (time, odom point): remembered points
+    under and behind the robot, then the newest sighting (seen at seen_t)."""
+    base_from_odom = inverse(odom)
+    raw = [apply(base_from_odom, p) for t, p in memory if t == seen_t]
+    if len(raw) < 3:
+        return []
+    newest = [raw[0], *smooth(raw), raw[-1]]
+    first = newest[0][0]
+    bins: dict[int, list[Point]] = {}  # 2 cm bins along x, averaged.
+    for t, p in memory:
+        q = apply(base_from_odom, p)
+        if t < seen_t and -behind_m <= q[0] < first - 0.01:
+            bins.setdefault(math.floor(q[0] / 0.02), []).append(q)
+    thin = [
+        (sum(q[0] for q in b) / len(b), sum(q[1] for q in b) / len(b))
+        for _, b in sorted(bins.items())
+    ]
+    joined = [*thin, *newest]
+    if joined[0][0] > 0.01 - behind_m:  # Extend straight back.
+        (ax, ay), (bx, by) = joined[0], joined[min(3, len(joined) - 1)]
+        yaw = math.atan2(by - ay, bx - ax)
+        back = ax + behind_m
+        joined.insert(0, (ax - back * math.cos(yaw), ay - back * math.sin(yaw)))
+    return joined

@@ -7,6 +7,8 @@ Stops after `distance` metres. A short dropout is bridged on memory (0.1 m);
 a longer one stops the robot until the lane is steady again. In tight corners
 (slower, aimed a little inside) and where the vision stack loses the lane,
 the road's edge line leads: it stays in view, and the lane width is fixed.
+At a seen stop line the run ends, or the signal decides and a turn crosses
+the junction (amode_drive.junction) before lane keeping takes the exit lane.
 """
 
 from __future__ import annotations
@@ -17,11 +19,11 @@ from dataclasses import dataclass, field, replace
 
 from amode_drive import geometry
 from amode_drive.brain import Command, Sense
-from amode_drive.curves import circle, curve_cap, smooth
+from amode_drive.curves import circle, curve_cap, seen_path
 from amode_drive.follow import Limits, ramp, stop_cap, track
 from amode_drive.geometry import Point, Polyline, Pose, apply, apply_all, inverse
+from amode_drive.junction import Junction, JunctionConfig
 from amode_drive.lanechoice import LaneChoice
-from amode_drive.linememory import LineMemory
 
 
 @dataclass(slots=True)
@@ -46,7 +48,10 @@ class KeepConfig:
 class LaneKeeper:
     uses_seen_lane = True  # The ROS node feeds it the seen centreline.
 
-    def __init__(self, distance: float, config: KeepConfig | None = None) -> None:
+    def __init__(
+        self, distance: float, config: KeepConfig | None = None,
+        junction: JunctionConfig | None = None,
+    ) -> None:  # fmt: skip
         self.distance = distance
         self.config = config or KeepConfig()
         self.mission = None  # No map mission; the simulator may set one.
@@ -58,7 +63,7 @@ class LaneKeeper:
         self.seen_t = -math.inf
         self.seen_d = 0.0  # Distance travelled at the newest sighting.
         self.memory: deque[tuple[float, Point]] = deque()
-        self.lines = LineMemory()  # Stop lines that stay put on the floor (odom).
+        self.junction = Junction(junction or JunctionConfig())  # Stop line, turn.
         self.bend_seen = 0.0  # Curvature of the lane last followed.
         self.waiting = False  # Stopped for a lost lane; resume on a steady one.
         self.steady, self.prev_y = 0, None
@@ -70,7 +75,7 @@ class LaneKeeper:
         self.travelled, self.last, self.v = 0.0, odom, 0.0
         self.memory.clear()
         self.at_line_t = None
-        self.lines.clear()
+        self.junction.reset()
         self.bend_seen, self.waiting, self.steady, self.prev_y = 0.0, False, 0, None
         self.choice.reset()
         self.events.append((self.t or 0.0, f'start {name}'))
@@ -94,45 +99,23 @@ class LaneKeeper:
         while self.memory and s.t - self.memory[0][0] > cfg.memory_s:
             self.memory.popleft()
 
-    def _path(self, s: Sense) -> list[Point]:
-        """Base frame path: remembered points under and behind the robot,
-        then the newest sighting."""
-        base_from_odom = inverse(s.odom)
-        raw = [apply(base_from_odom, p) for t, p in self.memory if t == self.seen_t]
-        if len(raw) < 3:
-            return []
-        newest = [raw[0], *smooth(raw), raw[-1]]
-        first = newest[0][0]
-        bins: dict[int, list[Point]] = {}  # 2 cm bins along x, averaged.
-        for t, p in self.memory:
-            q = apply(base_from_odom, p)
-            if t < self.seen_t and -self.config.behind_m <= q[0] < first - 0.01:
-                bins.setdefault(math.floor(q[0] / 0.02), []).append(q)
-        thin = [
-            (sum(q[0] for q in b) / len(b), sum(q[1] for q in b) / len(b))
-            for _, b in sorted(bins.items())
-        ]
-        joined = [*thin, *newest]
-        if joined[0][0] > 0.01 - self.config.behind_m:  # Extend straight back.
-            (ax, ay), (bx, by) = joined[0], joined[min(3, len(joined) - 1)]
-            yaw = math.atan2(by - ay, bx - ax)
-            back = ax + self.config.behind_m
-            joined.insert(0, (ax - back * math.cos(yaw), ay - back * math.sin(yaw)))
-        return joined
-
-    def _line_room(self, s: Sense) -> float | None:
-        """Metres from the front bumper (plus the stop gap) to the stop line."""
-        cfg, lim = self.config, self.config.limits
-        if not cfg.stop_at_line:
-            return None
-        if s.stop is not None and s.t - s.stop_t <= cfg.vision_age_s:
-            ahead = apply(inverse(s.odom), s.stop)[0]
-            if 0.0 < ahead <= cfg.line_reach:
-                self.lines.add(s.stop, s.odom[:2])
-        if self.lines.line is None:
-            return None
-        ahead = apply(inverse(s.odom), self.lines.line)[0]
-        return ahead - lim.half_length - lim.line_gap
+    def _cross(self, s: Sense, dt: float) -> Command:
+        """Inside the junction: the turn path, until the exit lane is seen."""
+        j, lim = self.junction, self.config.limits
+        lane, lane_t, _ = self.choice.pick(s.t, s.lane, s.lane_t, s.edge, s.edge_t)
+        fresh = lane is not None and s.t - lane_t <= self.config.vision_age_s
+        if j.leave(s, lane if fresh else None):
+            j.path, j.line, self.bend_seen = None, None, 0.0
+            self.distance = self.travelled + j.config.exit_m
+            self.memory.clear()
+            self.choice.reset()
+            self._remember(replace(s, lane=lane, lane_t=lane_t))
+            self.events.append((s.t, 'exit'))
+        if j.path is None:
+            return self.step(s)  # Lane keeping in the exit lane from now on.
+        v, w, self.v, state, info = j.drive(s, lim, self.v, dt, self.held)
+        info['d'] = round(self.travelled, 3)
+        return Command(v, w, state, 'vision', j.path, self.held, info)
 
     def step(self, s: Sense) -> Command:
         dt = 0.05 if self.t is None else min(max(s.t - self.t, 0.0), 0.2)
@@ -148,19 +131,27 @@ class LaneKeeper:
         left = self.distance - self.travelled
         if left <= 0.005:
             return self._idle('arrived')
+        j = self.junction
+        if j.path is not None:
+            return self._cross(s, dt)
         tight = abs(self.bend_seen) >= cfg.tight_bend
         lane, lane_t, self.source = self.choice.pick(
             s.t, s.lane, s.lane_t, s.edge, s.edge_t, tight
         )
         self._remember(replace(s, lane=lane, lane_t=lane_t))
-        room = self._line_room(s)
+        room = j.room(s, cfg.line_reach, lim) if cfg.stop_at_line else None
+        go = room is not None and j.go(s, room, self.v, lim)
+        if go and room <= 0.004:
+            self.events.append((s.t, f'enter {j.config.turn}'))
+            j.begin(s.odom)
+            return self._cross(s, dt)
         if room is not None and room <= 0.004 and self.v <= 2 * lim.creep:
             self.at_line_t = self.at_line_t or s.t  # At the line: wait, then end.
-            if s.t - self.at_line_t >= cfg.line_wait_s:
+            if not j.config.turn and s.t - self.at_line_t >= cfg.line_wait_s:
                 return self._idle('arrived')
             self.v = 0.0
             return Command(0.0, 0.0, 'line', 'vision', [], self.held, {})
-        pts = self._path(s)
+        pts = seen_path(self.memory, self.seen_t, s.odom, self.config.behind_m)
         lost = s.t - self.seen_t
         blind = self.travelled - self.seen_d  # Driven on memory alone.
         if len(pts) < 3 or lost > cfg.lost_s or blind > cfg.blind_m:
@@ -175,6 +166,7 @@ class LaneKeeper:
         if tight:
             pts = geometry.offset(pts, math.copysign(cfg.corner_in_m, self.bend_seen))
         path = Polyline(pts)
+        j.keep(s.odom, path, room)
         s0, e = path.project((0.0, 0.0), -0.3, 0.4)
         caps = {
             'cruise': lim.v_max,
@@ -187,7 +179,7 @@ class LaneKeeper:
         if self.held:
             caps['hold'] = 0.0
         if room is not None:
-            caps['line'] = stop_cap(lim, room)
+            caps['line'] = j.config.speed if go else stop_cap(lim, room)
         state = min(caps, key=caps.get)
         self.v = ramp(lim, self.v, caps[state], dt)
         bend = circle(path, s0 + lim.preview_s * self.v, 0.06)

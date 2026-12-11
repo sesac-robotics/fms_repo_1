@@ -37,6 +37,8 @@ class Scenario:
     # metres (any real track); the road only places the simulated robot.
     distance: float = 0.0
     stop_line: bool = False  # Lane keeping: stop at the first stop line seen.
+    turn: str = ''  # Lane keeping: there the signal decides, then left or right.
+    head: str = 'TL-W'  # Signal head of that stop line.
 
 
 def _test(key, fn, title, road, stops, **kw) -> Scenario:
@@ -50,6 +52,13 @@ TEST_RUNS = (
     _test('LS', 2, 'Lane keeping to the first stop line seen (no map)', 'vision:T2',
           (('in', 0.05), ('r_out', 0.25)), signals='none', distance=2.0,
           stop_line=True),
+    _test('V2R', 2, 'Board crossing, no map: signal at the line, right turn',
+          'vision:X', (('in', 0.05), ('right_out', 0.4)), distance=3.0,
+          stop_line=True, turn='right', expect={'turns': ('right',)}),
+    _test('V2L', 2, 'Board crossing, no map: signal at the line, left turn',
+          'vision:X', (('in', 0.05), ('left_out', 0.4)), distance=3.0,
+          stop_line=True, turn='left', phase_offset=12.0,
+          expect={'turns': ('left',)}),
     _test('T0', 1, 'First drive: 0.4 m of lane keeping on a straight', 'T1',
           (('a', 0.05), ('a', 0.45)), signals='none'),
     _test('T1', 1, 'Lane keeping through a 0.4 m bend', 'T1',

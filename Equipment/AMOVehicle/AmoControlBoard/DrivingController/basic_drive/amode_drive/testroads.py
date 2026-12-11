@@ -9,6 +9,8 @@ lines to lay; the map has the lane centres between them.
     T2 stop line, then a right or a left turn
     T3 speed signs (30 zone) and a signal stop line on one 1.2 m straight
     T4 two lanes: lane change (skill 4), with boxes as cars (skill 5)
+    X  the board's crossing from the west: stop line, the measured right and
+       left turns (amode_drive.junction.TURNS), signal TL-W
 """
 
 from __future__ import annotations
@@ -16,6 +18,7 @@ from __future__ import annotations
 import math
 
 from amode_drive.geometry import Point, offset
+from amode_drive.junction import TURNS
 from amode_drive.plan import DriveMap
 
 HALF = 0.0975  # Half lane width.
@@ -118,12 +121,31 @@ def t4():
     return _doc('T4', lanes), tape
 
 
-BUILD = {'T1': t1, 'T2': t2, 'T3': t3, 'T4': t4}
+def x():
+    app = _line((0.8, 0.0), (0.8, 0.7))
+    lanes, tape = [_lane('in', app, ('right', 'left'))], [*_edges(app)]
+    for turn, side in (('right', 1.0), ('left', -1.0)):
+        r, lead = TURNS[turn].radius, TURNS[turn].lead_m
+        c = (0.8 + side * r, 0.7 + lead)
+        arc = _arc(c, r, 90 + side * 90, 90)
+        out = _line((c[0], c[1] + r), (c[0] + side * 0.45, c[1] + r))
+        pts = [*_line((0.8, 0.7), (0.8, 0.7 + lead)), *arc[1:]]
+        lanes += [_lane(turn, pts, (f'{turn}_out',), 'junction', turn),
+                  _lane(f'{turn}_out', out)]  # fmt: skip
+        tape += _edges(out)
+    stop = {**_stop(0.8, 0.7, ['right', 'left']), 'signal': 'TL-W'}
+    sig = {'id': 'TL-W', 'stop_line': 'SL', 'head': [1.1, 1.1],
+           'green_phase': 'EAST_GREEN', 'yellow_phase': 'EAST_YELLOW'}  # fmt: skip
+    return _doc('X', lanes, [stop], [sig]), [*tape, ('stop', stop['points'])]
+
+
+BUILD = {'T1': t1, 'T2': t2, 'T3': t3, 'T4': t4, 'X': x}
 TITLES = {
     'T1': 'Lane keeping: 0.8 m straight, right bend (radius 0.4 m), 0.7 m straight',
     'T2': 'Stop line, then right turn (radius 0.25 m) or left turn (0.45 m)',
     'T3': 'Speed signs: 30 zone from 0.3 to 0.9 m, signal stop line at 1.2 m',
     'T4': 'Two lanes, 1.6 m: lane change; boxes as cars for skill 5',
+    'X': "The board's crossing: stop line, measured right and left turns",
 }
 
 

@@ -155,6 +155,20 @@ SCENARIOS = {
             signals='none',
             expect={'overtakes': 1},
         ),
+        Scenario(
+            'DIN',
+            1,
+            'Depot entry: off the bottom lane through the gate into the aisle',
+            (('bottom_b', 0.5), ('depot_aisle', 0.14)),
+            signals='none',
+        ),
+        Scenario(
+            'DOUT',
+            1,
+            'Depot exit: from the aisle through the gate onto the loop',
+            (('depot_exit', 0.05), ('left_in_a', 0.2)),
+            signals='none',
+        ),
         *TEST_RUNS,
         Scenario(
             'LK5',

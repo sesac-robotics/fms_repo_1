@@ -127,8 +127,13 @@ def _lanes(scene, road: RoadMap, group) -> None:
 
 
 def _signals(scene, road: RoadMap, group) -> None:
+    signalled = {signal.ref for signal in road.signals}
     for line in road.stop_lines:
-        _add(group, scene.addPath(_path(line.shape), _pen('#cf222e', 5)))
+        if line.id in signalled:
+            pen = _pen('#cf222e', 5)
+        else:  # A yield line where a road joins the loop: no signal.
+            pen = _pen('#bf8700', 3, Qt.PenStyle.DashLine)
+        _add(group, scene.addPath(_path(line.shape), pen))
     for signal in road.signals:
         head, pole = to_scene(signal.point), to_scene(signal.shape[0])
         if pole != head:
@@ -156,6 +161,8 @@ def _places(scene, road: RoadMap, group) -> None:
                                       _pen('#0969da', 1.5), QBrush(QColor('#ddf4ff'))))  # fmt: skip
         name = place.name or PLACE_KIND.get(place.kind, '')
         label = f'{place.id} {name}'.strip() if place.kind == 'stop' else name
+        if place.kind == 'depot_bay':
+            label = place.id  # D1-D4, one car each.
         _text(
             scene, group, label, at + QPointF(0, 0 if place.shape else 16), 8, '#0969da'
         )

@@ -69,7 +69,9 @@ class PlanTest(unittest.TestCase):
 
     def test_stop_lines_turns_and_zones(self) -> None:
         f2 = self.plan('F2')
-        self.assertEqual([g.line for g in f2.gates], ['SL-N', 'SL-N'])
+        self.assertEqual([g.line for g in f2.gates], ['SL-N', 'YL-W', 'SL-N'])
+        # The yield line has no signal head: it is always stop, look, go.
+        self.assertEqual([g.signal for g in f2.gates], ['TL-N', None, 'TL-N'])
         self.assertTrue(f2.map_only(f2.gates[0].at + 0.05))
         f3 = self.plan('F3')
         self.assertEqual([g.signal for g in f3.gates], ['TL-W'])

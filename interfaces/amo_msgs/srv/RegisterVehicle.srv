@@ -1,0 +1,7 @@
+# Register a known vehicle with its observed state on each connection.
+string vehicle_no
+string state
+---
+# Rejected registration returns zero and an empty epoch.
+int64 vehicle_id
+string epoch

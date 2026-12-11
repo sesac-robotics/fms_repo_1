@@ -3,7 +3,7 @@
 The token is HS256 with iss/aud/sub/jti like the earlier server; `jti` is the
 `amo_sessions.id`, so signing out (or revoking the row) ends the token at once.
 Every request checks the row and the account, not just the signature.
-Only ADMIN and OPERATOR accounts that are ACTIVE may sign in here.
+Each API accepts its own audience and active account roles.
 """
 
 from __future__ import annotations
@@ -40,6 +40,7 @@ class Account:
     role: str
     status: str
     password_hash: str | None = None
+    profile_user_id: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,10 +92,6 @@ def _password_ok(password: str, password_hash: str | None) -> bool:
         return False
 
 
-def _is_staff(account: Account) -> bool:
-    return account.role in STAFF_ROLES and account.status == 'ACTIVE'
-
-
 class AuthService:
     def __init__(
         self,
@@ -102,6 +99,9 @@ class AuthService:
         secret: str,
         ttl_s: float = 12 * 3600,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
+        *,
+        audience: str = AUDIENCE,
+        roles: frozenset[str] = STAFF_ROLES,
     ) -> None:
         if len(secret.encode()) < MIN_SECRET_BYTES:
             raise ValueError(f'JWT secret needs at least {MIN_SECRET_BYTES} bytes')
@@ -109,6 +109,8 @@ class AuthService:
         self._secret = secret
         self._ttl = timedelta(seconds=ttl_s)
         self._now = now
+        self._audience = audience
+        self._roles = roles
 
     def login(self, email: str, password: str) -> SignIn:
         account = self.accounts.find_by_email(email.strip().lower())
@@ -117,14 +119,18 @@ class AuthService:
             raise AuthError('no such account')
         if not _password_ok(password, account.password_hash):
             raise AuthError('wrong password')
-        if not _is_staff(account):
-            raise AuthError('not an active staff account')
+        return self.issue(account)
+
+    def issue(self, account: Account) -> SignIn:
+        """Open a session after password, provider or single-use code verification."""
+        if not self._allowed(account):
+            raise AuthError('account role or status is not allowed')
         now = self._now()
         session_id, expires_at = str(uuid.uuid4()), now + self._ttl
         self.accounts.open_session(session_id, account.id, expires_at)
         claims = {
             'iss': ISSUER,
-            'aud': AUDIENCE,
+            'aud': self._audience,
             'sub': str(account.id),
             'jti': session_id,
             'role': account.role,
@@ -134,8 +140,20 @@ class AuthService:
         token = jwt.encode(claims, self._secret, algorithm='HS256')
         return SignIn(token, expires_at, account)
 
+    def exchange(self, session_id: str) -> SignIn:
+        """Issue a separate desktop session only while its source session is valid."""
+        account = self.accounts.session_account(session_id, self._now())
+        if account is None:
+            raise AuthError
+        return self.issue(account)
+
     def verify(self, authorization: str) -> Principal:
         """Check an `Authorization: Bearer <jwt>` header value."""
+        principal, _ = self.verify_session(authorization)
+        return principal
+
+    def verify_session(self, authorization: str) -> tuple[Principal, Account]:
+        """Validate the bearer token and return its current account and session."""
         scheme, _, token = authorization.partition(' ')
         if scheme != 'Bearer' or not token:
             raise AuthError('missing bearer token')
@@ -144,7 +162,7 @@ class AuthService:
                 token,
                 self._secret,
                 algorithms=['HS256'],
-                audience=AUDIENCE,
+                audience=self._audience,
                 issuer=ISSUER,
                 options={'require': ['exp', 'sub', 'jti', 'iss', 'aud']},
             )
@@ -153,9 +171,12 @@ class AuthService:
         account = self.accounts.session_account(str(claims['jti']), self._now())
         if account is None or str(account.id) != claims['sub']:
             raise AuthError('session ended')
-        if not _is_staff(account):
+        if not self._allowed(account):
             raise AuthError('account no longer allowed')
-        return Principal(account.id, account.role, str(claims['jti']))
+        return Principal(account.id, account.role, str(claims['jti'])), account
+
+    def _allowed(self, account: Account) -> bool:
+        return account.status == 'ACTIVE' and account.role in self._roles
 
     def logout(self, principal: Principal) -> None:
         self.accounts.revoke(principal.session_id, self._now())

@@ -22,6 +22,9 @@ from amo_main_control.adapters.db.commands import CommandRepository
 from amo_main_control.adapters.db.connection import open_writer
 from amo_main_control.adapters.db.dispatches import DispatchRepository
 from amo_main_control.adapters.db.events import EventKeys, EventRepository
+from amo_main_control.adapters.db.facilities import Facilities
+from amo_main_control.adapters.db.journeys import record_progress
+from amo_main_control.adapters.db.map_places import ensure_places
 from amo_main_control.adapters.db.requests import RequestRepository
 from amo_main_control.adapters.db.rows import Connection
 from amo_main_control.adapters.db.vehicles import (
@@ -44,6 +47,7 @@ class PgStore(Store):
         self._depth = 0
         self._vehicles = VehicleRepository()
         self._requests = RequestRepository(map_version)
+        self._facilities = Facilities(self._requests)
         self._dispatches = DispatchRepository()
         self._commands = CommandRepository()
         self._events = EventRepository()
@@ -52,9 +56,22 @@ class PgStore(Store):
         self._saved_events = 0
         self._conn: Connection = self._open()
 
+    def ensure_map(self) -> None:
+        """Register shared places before serving any passenger requests."""
+        ensure_places(self._conn)
+
     def close(self) -> None:
         with self._lock:
             self._conn.close()
+
+    def event_details(self, key: str) -> dict | None:
+        """Resolve a committed observation across restarts inside the transaction."""
+        row = self._conn.execute(
+            "SELECT details FROM operation_events WHERE producer = 'MAIN_CONTROL'"
+            ' AND event_key = %s',
+            (key,),
+        ).fetchone()
+        return row[0] if row else None
 
     def next_id(self) -> int:
         return self._conn.execute("SELECT nextval('amo_record_id')").fetchone()[0]
@@ -83,6 +100,7 @@ class PgStore(Store):
         conn = open_writer(self._dsn)
         self.vehicles = self._vehicles.load(conn)
         self.requests = self._requests.load(conn)
+        self.allocations = self._facilities.load(conn)
         self.dispatches = self._dispatches.load(conn)
         epochs = [v.epoch for v in self.vehicles.values() if v.epoch]
         self.commands = self._commands.load(conn, epochs)
@@ -128,7 +146,7 @@ class PgStore(Store):
                     )
 
     def _remember(self) -> None:
-        for name in ('requests', 'dispatches', 'commands'):
+        for name in ('requests', 'dispatches', 'commands', 'allocations'):
             saved = self._saved.setdefault(name, {})
             for key, record in getattr(self, name).items():
                 if saved.get(key) != record:
@@ -148,10 +166,12 @@ class PgStore(Store):
             ('requests', self._requests),
             ('dispatches', self._dispatches),
             ('commands', self._commands),
+            ('allocations', self._facilities),
         ):
             self._write_records(name, repository)
         for event in self.events[self._saved_events :]:
             self._events.insert(conn, event)
+            record_progress(conn, event, self._requests)
         for vehicle in self.vehicles.values():
             self._write_vehicle_side(vehicle)
 
@@ -176,7 +196,4 @@ class PgStore(Store):
             before.epoch,
             before.last_seq.get(Stream.STATUS),
         ):
-            dispatch = self.open_dispatch_of_vehicle(vehicle.id)
-            self._vehicles.telemetry.insert(
-                self._conn, vehicle, dispatch.id if dispatch else None
-            )
+            self._vehicles.telemetry.insert(self._conn, vehicle)

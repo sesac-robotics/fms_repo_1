@@ -17,11 +17,13 @@ from amo_main_control.application.records import (
 )
 from amo_main_control.domain import dispatch_policy as policy
 from amo_main_control.domain import request_state
+from amo_main_control.domain.cargo import LOAD, UNLOAD
 from amo_main_control.domain.enums import (
     CommandType,
     DispatchStatus,
     EndReason,
     RequestStatus,
+    VehicleState,
 )
 
 WAITING = (RequestStatus.RECEIVED, RequestStatus.WAITING_DISPATCH)
@@ -36,7 +38,9 @@ class DispatchService:
         ctx = self.ctx
         assigned: list[int] = []
         with ctx.store.transaction() as store:
-            waiting = [r for r in store.requests.values() if r.status in WAITING]
+            waiting = [
+                r for r in store.requests.values() if r.managed and r.status in WAITING
+            ]
             queue = [policy.QueuedRequest(r.id, r.received_at) for r in waiting]
             for request_id in policy.service_order(queue):
                 dispatch = self._assign(store.requests[request_id])
@@ -57,7 +61,11 @@ class DispatchService:
         request = store.requests[dispatch.request_id]
         if dispatch.status is not DispatchStatus.ASSIGNED:
             return False
-        if request.status is not RequestStatus.ASSIGNED:
+        if (
+            not request.managed
+            or request.cargo_step is not None
+            or request.status is not RequestStatus.ASSIGNED
+        ):
             return False
         vehicle = store.vehicles[dispatch.vehicle_id]
         heading_there = motion.has_open_drive(ctx, vehicle, dispatch.id)
@@ -112,26 +120,51 @@ class DispatchService:
         ctx.flush()
         self.try_dispatch()
 
-    def _candidate(self, vehicle: Vehicle, pickup: str) -> policy.Candidate:
+    def _candidate(self, vehicle: Vehicle, request: RideRequest) -> policy.Candidate:
         store = self.ctx.store
+        routes = self.ctx.routes
+        if request.cargo_step:
+            to_load = routes.from_pose(vehicle.x_m, vehicle.y_m, LOAD)
+            onward = routes.between(LOAD, request.pickup)
+            eta = None if to_load is None or onward is None else to_load + onward
+        else:
+            eta = routes.from_pose(vehicle.x_m, vehicle.y_m, request.pickup)
         return policy.Candidate(
             vehicle_id=vehicle.id,
             state=vehicle.state,
             dispatch_enabled=vehicle.dispatch_enabled,
             connected=vehicle.connected,
-            paused=vehicle.awaiting_restart or vehicle.stopped,
+            paused=vehicle.awaiting_restart
+            or vehicle.stopped
+            or store.current_use(vehicle.id) is not None
+            or (
+                vehicle.state is VehicleState.TO_DEPOT
+                and (
+                    request.cargo_step is not None
+                    or not self.ctx.settings.redispatch_on_return
+                )
+            ),
             has_open_dispatch=store.open_dispatch_of_vehicle(vehicle.id) is not None,
             battery_percent=vehicle.battery.percent,
-            pickup_eta_s=self.ctx.routes.from_pose(vehicle.x_m, vehicle.y_m, pickup),
+            pickup_eta_s=eta,
         )
 
     def _assign(self, request: RideRequest) -> Dispatch | None:
         ctx, store = self.ctx, self.ctx.store
         routes = ctx.routes
-        trip_s = routes.between(request.pickup, request.destination) or 0.0
-        return_s = routes.between(request.destination, ctx.settings.depot_place_key)
+        end = request.destination or request.pickup
+        trip_s = routes.between(request.pickup, end) or 0.0
+        trip_s = max(trip_s, request.rental_duration_s or 0)
+        home = ctx.settings.depot_place_key
+        return_s = routes.between(end, home)
+        if request.cargo_step:
+            return_s = (routes.between(end, UNLOAD) or 0) + (
+                routes.between(UNLOAD, home) or 0
+            )
         candidates = [
-            self._candidate(v, request.pickup) for v in store.vehicles.values()
+            self._candidate(v, request)
+            for v in store.vehicles.values()
+            if ctx.link is not None
         ]
         decision = policy.pick(candidates, trip_s, return_s or 0.0, ctx.settings.energy)
         details = {'rejected': {str(k): v for k, v in decision.rejected.items()}}

@@ -21,14 +21,27 @@ def busy_world(store=None):
 
 
 def without_ids(rows):
-    return [row | {'id': 0} for row in rows]
+    return [
+        {key: value for key, value in row.items() if key not in ('id', 'dispatchId')}
+        for row in rows
+    ]
 
 
 def test_both_readers_show_the_same_fleet(database, open_store) -> None:
-    memory = MemoryOperations(busy_world().store)()
+    # Seed the same passenger profile as pg_server.SEED.
+    memory = MemoryOperations(busy_world().store, passenger_name={1: 'Test 1'}.get)()
     busy_world(open_store())
     with PgOperations(database) as read:
         stored = read()
+    for live, persisted in zip(memory['vehicles'], stored['vehicles'], strict=True):
+        # PostgreSQL stores percent, not the voltage samples and filter history.
+        sampled = live['positionAt'] is not None
+        assert live.pop('batteryVoltageV') == (7.5 if sampled else None)
+        assert live.pop('batteryLevel') == ('OK' if sampled else None)
+        assert persisted.pop('batteryVoltageV') is None
+        assert persisted.pop('batteryLevel') is None
+    for source in (memory, stored):
+        assert source['requests'][0]['dispatchId'] > 0
     for key in ('vehicles', 'requests', 'commands'):  # Ids come from the store.
         assert without_ids(memory[key]) == without_ids(stored[key]), key
     reasons = {v['vehicleNo']: v['unavailableReason'] for v in stored['vehicles']}

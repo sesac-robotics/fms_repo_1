@@ -9,7 +9,9 @@ restart approval (Cruise lesson in 관제 기술조사).
 from __future__ import annotations
 
 from amo_main_control.application import motion
+from amo_main_control.application.arrival import wait_at_stop
 from amo_main_control.application.context import FmsContext
+from amo_main_control.application.customer_eta import record_progress
 from amo_main_control.application.dispatch_service import DispatchService
 from amo_main_control.application.messages import (
     CommandResultReport,
@@ -18,17 +20,16 @@ from amo_main_control.application.messages import (
 )
 from amo_main_control.application.records import Vehicle
 from amo_main_control.application.report_event import report_event
+from amo_main_control.application.report_view import vehicle_view
 from amo_main_control.application.state_watch import watch_mismatch
 from amo_main_control.domain import report_check as rc
 from amo_main_control.domain.dispatch_policy import DISPATCHABLE_STATES
 from amo_main_control.domain.enums import (
     CommandResult,
     CommandStatus,
-    CommandType,
     ResultCode,
     StopReason,
     VehicleEventType,
-    VehicleState,
 )
 
 _LINK_FAILURES = {  # The report's seq is not consumed.
@@ -37,10 +38,6 @@ _LINK_FAILURES = {  # The report's seq is not consumed.
     ResultCode.STALE_EPOCH,
     ResultCode.OUT_OF_ORDER,
 }
-_WAIT_AFTER_ARRIVAL = {
-    VehicleState.TO_PICKUP: VehicleState.WAIT_BOARDING,
-    VehicleState.TO_DEST: VehicleState.STOPPED_WAIT,
-}
 
 
 class VehicleReportService:
@@ -48,24 +45,13 @@ class VehicleReportService:
         self.ctx = ctx
         self.dispatch = dispatch
 
-    def _view(self, vehicle: Vehicle | None) -> rc.VehicleView | None:
-        if vehicle is None or not vehicle.epoch:
-            return None
-        store = self.ctx.store
-        dispatch = store.open_dispatch_of_vehicle(vehicle.id)
-        return rc.VehicleView(
-            epoch=vehicle.epoch,
-            last_seq=dict(vehicle.last_seq),
-            state=vehicle.state,
-            open_dispatch_id=dispatch.id if dispatch else 0,
-            open_command_ids=store.open_command_ids(vehicle.id, vehicle.epoch),
-        )
-
     def _consume(self, vehicle: Vehicle | None, stream, seq: int, code) -> bool:
         """Note a report that passed the link checks; True if the link came back."""
         if vehicle is None or code in _LINK_FAILURES:
             return False
         vehicle.last_seq[stream] = seq
+        if code is not ResultCode.APPLIED:
+            return False
         vehicle.last_report_at = self.ctx.now()
         restored, vehicle.connected = not vehicle.connected, True
         if restored:
@@ -90,15 +76,21 @@ class VehicleReportService:
         with self.ctx.store.transaction() as store:
             vehicle = store.vehicles.get(report.vehicle_id)
             domain = rc.Report(
-                'VEHICLE', '', report.vehicle_id, report.epoch, report.seq,
+                'VEHICLE',
+                '',
+                report.vehicle_id,
+                report.epoch,
+                report.seq,
                 rc.Stream.RESULT,
-            )  # fmt: skip
-            code = rc.check_link(domain, self._view(vehicle)) or ResultCode.APPLIED
+                command_id=report.command_id,
+            )
             command = store.commands.get(report.command_id)
-            if code is ResultCode.APPLIED and (
-                command is None or command.vehicle_id != report.vehicle_id
-            ):
-                code = ResultCode.UNKNOWN_COMMAND
+            owned = command is not None and command.vehicle_id == report.vehicle_id
+            code = rc.check_result(
+                domain,
+                vehicle_view(self.ctx, vehicle, domain.stream),
+                command.epoch if owned else None,
+            )
             restored = self._consume(vehicle, rc.Stream.RESULT, report.seq, code)
             key = f'result-{report.epoch}-{report.seq}'
             self._record(report, key, 'COMMAND_RESULT', code)
@@ -133,8 +125,11 @@ class VehicleReportService:
                 event_type=report.type,
                 state_from=report.state_from,
                 state_to=report.state_to,
+                place_key=report.place_key,
             )
-            code = rc.check_report(domain, self._view(vehicle), store.event_keys)
+            code = rc.check_report(
+                domain, vehicle_view(self.ctx, vehicle, domain.stream), store.event_keys
+            )
             if code is ResultCode.DUPLICATE:
                 return code
             redispatch = self._consume(vehicle, rc.Stream.EVENT, report.seq, code)
@@ -151,15 +146,16 @@ class VehicleReportService:
         kind = report.type
         if kind is VehicleEventType.STATE_CHANGED and report.state_to is not None:
             vehicle.state, vehicle.state_mismatch_since = report.state_to, None
+            vehicle.state_since = self.ctx.now()
             # IDLE, or TO_DEPOT (#13 reassign while returning), can take a ride.
             return vehicle.state in DISPATCHABLE_STATES
-        if kind is VehicleEventType.ARRIVED and vehicle.state in _WAIT_AFTER_ARRIVAL:
-            wait = _WAIT_AFTER_ARRIVAL[vehicle.state]
-            self.ctx.issue(
-                vehicle, report.dispatch_id, CommandType.ENTER_WAIT, wait_mode=wait
-            )
+        if kind is VehicleEventType.ARRIVED:
+            vehicle.arrival = None
+            wait_at_stop(self.ctx, vehicle, report)
         elif kind in (VehicleEventType.STOPPED, VehicleEventType.EMERGENCY_STOP):
             vehicle.stopped, vehicle.stop_reason = True, report.stop_reason
+            vehicle.remaining_distance_m = None
+            vehicle.arrival = None
             if kind is VehicleEventType.EMERGENCY_STOP:
                 vehicle.awaiting_restart = True
         elif kind is VehicleEventType.RESUMED:
@@ -176,14 +172,24 @@ class VehicleReportService:
                 'VEHICLE', '', report.vehicle_id, report.epoch, report.seq,
                 rc.Stream.STATUS,
             )  # fmt: skip
-            code = rc.check_status(domain, self._view(vehicle))
-            if code is not ResultCode.APPLIED or vehicle is None:
+            view = vehicle_view(ctx, vehicle, domain.stream)
+            code = rc.check_status(domain, view)
+            if (
+                code is ResultCode.APPLIED
+                and view is not None
+                and report.dispatch_id not in (None, view.open_dispatch_id)
+            ):
+                return ResultCode.OTHER_DISPATCH
+            if code is not ResultCode.APPLIED or vehicle is None or view is None:
                 return code  # Periodic samples are not kept as events.
             restored = self._consume(vehicle, rc.Stream.STATUS, report.seq, code)
+            vehicle.position_at = vehicle.last_report_at
+            vehicle.position_dispatch_id = view.open_dispatch_id or None
             vehicle.x_m, vehicle.y_m = report.x_m, report.y_m
             vehicle.yaw_rad, vehicle.speed_mps = report.yaw_rad, report.speed_mps
             vehicle.battery.update(report.battery_v)
             watch_mismatch(ctx, vehicle, report.state)
+            record_progress(ctx, vehicle, report)
         ctx.flush()
         if restored:
             self.dispatch.try_dispatch()

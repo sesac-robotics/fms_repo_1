@@ -76,6 +76,8 @@ class OperatorService:
             dispatch = store.open_dispatch_of_vehicle(vehicle_id)
             if dispatch is not None:
                 request = store.requests[dispatch.request_id]
+                if request.cargo_step:
+                    raise OperatorRefused('CARGO_RECOVERY_REQUIRED')
                 if request.status is not RequestStatus.ASSIGNED:
                     raise OperatorRefused('PASSENGER_ON_BOARD')
             vehicle.dispatch_enabled = False

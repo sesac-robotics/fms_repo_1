@@ -16,7 +16,6 @@ from amo_main_control.application.messages import (
     CommandResultReport,
     VehicleCommand,
     VehicleEventReport,
-    VehicleStatusReport,
 )
 from amo_main_control.application.report_service import VehicleReportService
 from amo_main_control.domain.enums import (
@@ -135,22 +134,11 @@ class MockVehicleLink:
         """TO_DEPOT -> CHARGING (#14): the vehicle parked in its charging bay."""
         self._change_state(self.cars[vehicle_id], None, VehicleState.CHARGING)
 
-    def publish_status(self) -> None:
+    def publish_status(self, distances: dict[int, float] | None = None) -> None:
+        """Report current poses and optional route metres by active drive command ID."""
         assert self.reports is not None
         for car in self.cars.values():
-            self.reports.on_status(
-                VehicleStatusReport(
-                    vehicle_id=car.vehicle_id,
-                    epoch=car.epoch,
-                    seq=next(car.status_seq),
-                    state=car.state,
-                    x_m=car.x_m,
-                    y_m=car.y_m,
-                    yaw_rad=car.yaw_rad,
-                    speed_mps=0.0 if car.drive is None else car.speed_mps,
-                    battery_v=car.battery_v,
-                )
-            )
+            self.reports.on_status(car.status(distances))
 
     def _result(self, car: MockCar, command: VehicleCommand, result: CommandResult):
         assert self.reports is not None
@@ -193,5 +181,8 @@ class MockVehicleLink:
                 state_from=source,
                 state_to=car.state if kind is VehicleEventType.STATE_CHANGED else None,
                 stop_reason=stop_reason,
+                place_key=command.target_place_key
+                if command and kind is VehicleEventType.ARRIVED
+                else '',
             )
         )

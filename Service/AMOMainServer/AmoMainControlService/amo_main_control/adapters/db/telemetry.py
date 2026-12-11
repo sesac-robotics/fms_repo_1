@@ -9,7 +9,8 @@ from amo_main_control.domain.report_check import Stream
 
 
 class TelemetryRepository:
-    def insert(self, conn: Connection, v: Vehicle, dispatch_id: int | None) -> None:
+    def insert(self, conn: Connection, v: Vehicle) -> None:
+        """Persist the dispatch and receipt time of this accepted status sample."""
         conn.execute(
             """
             INSERT INTO telemetry_samples (id, vehicle_id, dispatch_id, source_epoch,
@@ -18,10 +19,10 @@ class TelemetryRepository:
             """,
             (
                 v.id,
-                dispatch_id,
+                v.position_dispatch_id,
                 v.epoch,
                 v.last_seq[Stream.STATUS],
-                v.last_report_at,
+                v.position_at,
                 v.x_m,
                 v.y_m,
                 v.yaw_rad,
@@ -35,7 +36,7 @@ class TelemetryRepository:
         row = conn.execute(
             """
             SELECT source_epoch, sample_seq, received_at, x_m, y_m, yaw_rad, speed_mps,
-                   battery_pct
+                   battery_pct, dispatch_id
             FROM telemetry_samples WHERE vehicle_id = %s
             ORDER BY received_at DESC, id DESC LIMIT 1
             """,
@@ -43,11 +44,13 @@ class TelemetryRepository:
         ).fetchone()
         if row is None:
             return
-        epoch, seq, received_at, x_m, y_m, yaw_rad, speed_mps, percent = row
+        epoch, seq, received_at, x_m, y_m, yaw_rad, speed_mps, percent, dispatch = row
         v.x_m, v.y_m = x_m or 0.0, y_m or 0.0
         v.yaw_rad, v.speed_mps = yaw_rad or 0.0, speed_mps or 0.0
         if percent is not None:
             v.battery.update(voltage_of(percent, v.battery.config.curve))
         if epoch == v.epoch:
+            if x_m is not None and y_m is not None:
+                v.position_at, v.position_dispatch_id = received_at, dispatch
             v.last_seq[Stream.STATUS] = seq
             v.last_report_at = max(v.last_report_at or received_at, received_at)

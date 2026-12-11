@@ -31,13 +31,16 @@ class FmsSettings:
     link_timeout_s: float = 10.0  # Short Wi-Fi drops do not move the ride.
     state_mismatch_s: float = 5.0
     energy: EnergyRule = field(default_factory=EnergyRule)
+    bays: frozenset[tuple[str, str]] = frozenset()  # (place key, PARK or CHARGE)
+    simulated_services: bool = False  # Script handovers only with mock vehicles.
+    redispatch_on_return: bool = True  # Dedicated charging runs must reach the bay.
 
 
 class FmsContext:
     def __init__(
         self,
         store: Store,
-        link: VehicleCommandPort,
+        link: VehicleCommandPort | None,
         routes: RouteEstimator,
         now: Callable[[], datetime],
         settings: FmsSettings | None = None,
@@ -64,6 +67,8 @@ class FmsContext:
         A new MOVE_TO replaces the vehicle's earlier open ones (the vehicle
         preempts its drive), so those are closed as EXPIRED / SUPERSEDED.
         """
+        if self.link is None:
+            raise RuntimeError('No vehicle link')
         now = self.now()
         if command_type is CommandType.MOVE_TO:
             for old in self.store.commands.values():
@@ -131,6 +136,8 @@ class FmsContext:
         A command that cannot be sent is marked FAILED (SEND_FAILED) and passed
         to `on_drive_failed`, so the ride is not left waiting on it.
         """
+        if self.link is None:
+            return
         failed: list[Command] = []
         with self._send_lock:
             # The store lock keeps another thread's uncommitted commands queued.

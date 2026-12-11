@@ -18,13 +18,18 @@ class OperationsReader(Protocol):
 
 
 class VehicleCommandPort(Protocol):
-    """IF-04. Implemented by RosVehicleLink (later) and MockVehicleLink."""
+    """IF-04. Implemented by RosVehicleLink and MockVehicleLink."""
 
     def send(self, command: VehicleCommand) -> None: ...
 
 
 class RouteEstimator(Protocol):
     """Drive-time estimates on the lane graph, in seconds; None if no route."""
+
+    @property
+    def map_frame(self) -> tuple[str, str] | None:
+        """Return the shared map ID and version, or None for unregistered coordinates."""
+        ...
 
     def from_pose(self, x_m: float, y_m: float, place_key: str) -> float | None: ...
 

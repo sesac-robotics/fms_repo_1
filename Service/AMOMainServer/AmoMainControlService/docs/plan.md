@@ -7,7 +7,7 @@ and [workflow](../../../../docs/workflow.md) first; this file does not repeat th
 - Owner: 관제 팀장 (control team lead). Business rules: FMS 동작 명세; messages:
   Interface Specification v2; data: Data Structure v2 (Confluence, FMS 관련 문서).
 - Schedule: implementation ends 2026-12-12; the following week is for the presentation.
-- Scope this week: taxi (`ONE_WAY`) only. Rent, Cargo and depot (IF-10) come later.
+- Scope this week: taxi (`ONE_WAY`) only. IF-10 uses a simulated bay. Rent and Cargo come later.
 
 ## How to work on a stage
 
@@ -82,11 +82,13 @@ cd ../../.. && uv run python tests/repository/check_tree.py
   - Resolved 2026-12-09 (PR #12): AmoDB holds V1–V25 and V26 (`vehicle_commands.params`).
     The tests now apply the AmoDB migrations (without `demo/`) as they are. Main
     Control still refuses a database without V26.
-  - `main.py` serves the snapshot but does not start the FMS: there is no vehicle link
-    until Stage 5 (mock) or 6 (ROS 2). Whoever adds it must also call `Fms.tick()`
-    about once a second. (Stage 5: the simulation does; Stage 6 must too.)
-  - `trips` and `passenger_checks` are not written: the FMS core has no trip record
-    yet. Fares and settlement need them.
+  - Updated 2026-12-11: V27 records rental deadlines, destination and return requests,
+    and the next expected cargo observation. Dispatch and accepted confirmations also
+    update `trips`, `passenger_checks` and `cargo_jobs` in the same transaction.
+    Fares and settlement remain separate work.
+  - Without a fleet, PostgreSQL bookings wait for dispatch. The optional local ROS
+    adapter and the simulator tick the FMS. The existing DrivingController taxi
+    adapter does not implement rental and cargo commands. See [startup](../README.md).
 
 ### Stage 5 — TCP gateway and operator commands
 
@@ -135,6 +137,14 @@ cd ../../.. && uv run python tests/repository/check_tree.py
   - No sign-in rate limit or lockout yet.
 
 ### Stage 6 — ROS 2 vehicle link
+
+**Local simulation verified on 2026-12-11.** The [fleet trial](../../../../tests/integration/README.md)
+runs four vehicle domains, one depot and one SignalKit board on localhost.
+It connects the Kotlin client to the staff snapshot through one FMS and a
+disposable database. See [verification](../../../../docs/checks.md#fleet-simulation).
+The drive simulator supplies pose and speed. The live vehicle agent, physical
+map calibration, field network and board restart handling remain open.
+Package contact and license need team confirmation before distribution.
 
 - Branch: `feature/main-control-ros`
 - Goal: replace `MockVehicleLink` with `RosVehicleLink`, one `rclpy.Context` and

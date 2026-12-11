@@ -19,6 +19,7 @@ from amo_main_control.application.records import (
     Vehicle,
 )
 from amo_main_control.domain.enums import CommandStatus, DispatchStatus
+from amo_main_control.domain.facility import Allocation
 
 
 class Store:
@@ -29,6 +30,7 @@ class Store:
         self.requests: dict[int, RideRequest] = {}
         self.dispatches: dict[int, Dispatch] = {}
         self.commands: dict[int, Command] = {}
+        self.allocations: dict[int, Allocation] = {}
         self.events: list[Event] = []
         self.event_keys: set[tuple[str, str]] = set()
 
@@ -37,8 +39,36 @@ class Store:
         with self._lock:
             yield self
 
+    @contextmanager
+    def read_live(self) -> Iterator[Store]:
+        """Inspect live records under the writer lock without opening a DB transaction."""
+        with self._lock:
+            yield self
+
+    def current_use(self, vehicle_id: int) -> Allocation | None:
+        """An open facility use blocks dispatch until the sensor confirms release."""
+        return next(
+            (
+                a
+                for a in self.allocations.values()
+                if a.vehicle_id == vehicle_id and a.released is None
+            ),
+            None,
+        )
+
     def next_id(self) -> int:
         return next(self._ids)
+
+    def event_details(self, key: str) -> dict | None:
+        """Return the previous Main Control evidence for a retry, if recorded."""
+        return next(
+            (
+                e.details
+                for e in reversed(self.events)
+                if e.producer == 'MAIN_CONTROL' and e.event_key == key
+            ),
+            None,
+        )
 
     def add_event(self, event: Event) -> bool:
         """Store an event once per (producer, event_key); False if seen before."""

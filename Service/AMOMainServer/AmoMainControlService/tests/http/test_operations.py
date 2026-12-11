@@ -38,17 +38,24 @@ def test_snapshot_has_every_key_the_fms_client_reads(api) -> None:
     body = snapshot(client)
     assert set(body) == {'vehicles', 'requests', 'events', 'commands', 'signals'}
     vehicle = body['vehicles'][0]
+    dispatch = fms.store.open_dispatch_of_request(request.id)
     assert vehicle.pop('batteryPercent') == pytest.approx(87.5)
     assert vehicle == {
         'id': car1.vehicle_id,
         'vehicleNo': 'PINKY-01',
         'status': 'TO_PICKUP',
+        'reportedState': 'TO_PICKUP',
+        'stateSince': '2026-12-08T09:00:00Z',
+        'positionAt': '2026-12-08T09:00:00Z',
+        'batteryVoltageV': None,
+        'batteryLevel': None,
+        'bay': None,
         'connection': 'CONNECTED',
         'stopReason': None,
         'xM': 0.653,
         'yM': 0.427,
         'yawRad': 0.0,
-        'speedMps': 0.1,
+        'speedMps': 0.0,  # Command accepted, no measured motion yet.
         'dispatchEnabled': True,
         'needsOperator': False,
         'lastReportAt': '2026-12-08T09:00:00Z',
@@ -65,17 +72,61 @@ def test_snapshot_has_every_key_the_fms_client_reads(api) -> None:
         'settledAt': '',
     }
     assert body['requests'] == [
-        {'id': request.id, 'pickup': 'S1', 'destination': 'S2', 'status': 'ASSIGNED'}
+        {
+            'id': request.id,
+            'pickup': 'S1',
+            'destination': 'S2',
+            'status': 'ASSIGNED',
+            'passengerName': 'Test 1',
+            'vehicleNo': 'PINKY-01',
+            'serviceType': 'ONE_WAY',
+            'servicePhase': 'TO_PICKUP',
+            'rentalRemainingS': None,
+            'rentalDurationS': None,
+            'receivedAt': '2026-12-08T09:00:00Z',
+            'assignedAt': '2026-12-08T09:00:00Z',
+            'dispatchId': dispatch.id,
+            'pickupEtaS': pytest.approx(dispatch.pickup_eta_s),
+            'arrivalEtaS': None,
+            'arrivalTarget': None,
+            'arrivalReportedAt': None,
+        }
     ]
     assert all(
-        set(e) == {'id', 'time', 'type', 'vehicle', 'detail'} for e in body['events']
+        set(e) == {'id', 'time', 'type', 'vehicle', 'detail', 'requestId'}
+        for e in body['events']
     )
+    for event in body['events']:
+        if event['type'] in {'DISPATCH_ASSIGNED', 'DEPARTED', 'COMMAND_RESULT'}:
+            assert event['requestId'] == request.id
+        elif event['type'] == 'CONNECTED':
+            assert event['requestId'] is None
     types = [e['type'] for e in body['events']]
     assert {'DISPATCH_ASSIGNED', 'STATE_CHANGED', 'CONNECTED'} <= set(types)
     assert body['events'][0]['time'] == '2026-12-08T09:00:00Z'
     assert next(e for e in body['events'] if e['type'] == 'DEPARTED')['vehicle'] == (
         'PINKY-01'
     )
+
+
+def test_active_car_and_its_passenger_survive_the_recent_history_cutoff(api) -> None:
+    client, (fms, _, _, _, _) = api
+    old = fms.rides.request_ride(1, 'active', 'S1', 'S2')
+    for index in range(51):
+        fms.rides.request_ride(2, str(index), 'S1', 'S2')
+    requests = snapshot(client)['requests']
+    assert requests[-1]['id'] == old.id
+    assert requests[-1]['passengerName'] == 'Test 1'
+    assert requests[-1]['vehicleNo'] == 'PINKY-01'
+
+
+def test_snapshot_uses_the_reported_speed_after_movement(api) -> None:
+    client, (fms, link, _, car, _) = api
+    fms.rides.request_ride(1, 'moving', 'S1', 'S2')
+    link.pump()
+    car.speed_mps = 0.06
+    link.publish_status()
+    assert snapshot(client)['vehicles'][0]['speedMps'] == pytest.approx(0.06)
 
 
 def test_signals_keep_the_shape_the_fms_client_parses(api) -> None:
@@ -122,6 +173,8 @@ def test_vehicle_that_never_registered_is_shown_as_unknown(api) -> None:
     vehicle = snapshot(client)['vehicles'][2]
     assert (vehicle['status'], vehicle['connection']) == ('UNKNOWN', 'UNKNOWN')
     assert vehicle['xM'] is None and vehicle['batteryPercent'] is None
+    assert vehicle['positionAt'] is vehicle['reportedState'] is None
+    assert vehicle['stateSince'] is vehicle['bay'] is None
 
 
 def test_without_a_snapshot_source_the_snapshot_is_closed() -> None:

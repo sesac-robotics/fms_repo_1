@@ -13,58 +13,23 @@ import psycopg
 from psycopg.rows import DictRow, dict_row
 from psycopg_pool import ConnectionPool, PoolTimeout
 
+from amo_main_control.adapters.db.operations_sql import (
+    COMMANDS,
+    EVENTS,
+    REQUESTS,
+    VEHICLES,
+)
 from amo_main_control.application.ports import SnapshotUnavailable
 from amo_main_control.application.snapshot_format import (
     COMMAND_LIMIT,
     LIMIT,
+    bay_row,
     command_row,
+    request_row,
     utc,
 )
 from amo_main_control.domain import dispatch_policy as policy
 from amo_main_control.domain.enums import VehicleState
-
-_VEHICLES = """
-SELECT v.id, v.vehicle_no, v.dispatch_enabled, state.state_to, fms.details AS fms,
-       t.battery_pct, t.x_m, t.y_m, t.yaw_rad, t.speed_mps, t.received_at,
-       EXISTS (SELECT 1 FROM dispatches d
-               WHERE d.vehicle_id = v.id AND d.status = 'ASSIGNED') AS busy
-FROM vehicles v
-LEFT JOIN LATERAL (
-    SELECT state_to FROM operation_events
-    WHERE vehicle_id = v.id AND state_scope = 'VEHICLE' ORDER BY id DESC LIMIT 1
-) state ON TRUE
-LEFT JOIN LATERAL (
-    SELECT details FROM operation_events
-    WHERE vehicle_id = v.id AND state_scope = 'FMS' ORDER BY id DESC LIMIT 1
-) fms ON TRUE
-LEFT JOIN LATERAL (
-    SELECT battery_pct, x_m, y_m, yaw_rad, speed_mps, received_at
-    FROM telemetry_samples
-    WHERE vehicle_id = v.id ORDER BY received_at DESC, id DESC LIMIT 1
-) t ON TRUE
-ORDER BY v.vehicle_no
-"""
-_REQUESTS = """
-SELECT r.id, p.place_key AS pickup, d.place_key AS destination, r.status
-FROM service_requests r
-JOIN places p ON p.id = r.pickup_place_id
-LEFT JOIN places d ON d.id = r.destination_place_id
-ORDER BY r.received_at DESC, r.id DESC LIMIT %s
-"""
-_EVENTS = """
-SELECT e.id, e.received_at, e.event_type, v.vehicle_no,
-       coalesce(e.details->>'message', e.details->>'cause', e.result_code,
-                e.cause_code, e.producer) AS detail
-FROM operation_events e LEFT JOIN vehicles v ON v.id = e.vehicle_id
-WHERE e.state_scope IS DISTINCT FROM 'FMS'
-ORDER BY e.received_at DESC, e.id DESC LIMIT %s
-"""
-_COMMANDS = """
-SELECT c.id, v.vehicle_no, c.command_type, coalesce(c.params, '{}') AS params,
-       c.status, c.outcome_code, c.issued_at, c.settled_at
-FROM vehicle_commands c LEFT JOIN vehicles v ON v.id = c.vehicle_id
-ORDER BY c.id DESC LIMIT %s
-"""
 
 
 def _configure(conn: psycopg.Connection[Any]) -> None:
@@ -103,13 +68,18 @@ class PgOperations:
     def __call__(self) -> dict[str, Any]:
         try:
             with self._pool.connection() as conn:
+                vehicles = [_vehicle(r) for r in conn.execute(VEHICLES)]
+                states = {v['vehicleNo']: v['status'] for v in vehicles}
                 return {
-                    'vehicles': [_vehicle(r) for r in conn.execute(_VEHICLES)],
-                    'requests': conn.execute(_REQUESTS, (LIMIT,)).fetchall(),
-                    'events': [_event(r) for r in conn.execute(_EVENTS, (LIMIT,))],
+                    'vehicles': vehicles,
+                    'requests': [
+                        request_row(**r, vehicle_state=states.get(r['vehicle_no']))
+                        for r in conn.execute(REQUESTS, (LIMIT,))
+                    ],
+                    'events': [event_row(r) for r in conn.execute(EVENTS, (LIMIT,))],
                     'commands': [
                         command_row(*r.values())
-                        for r in conn.execute(_COMMANDS, (COMMAND_LIMIT,))
+                        for r in conn.execute(COMMANDS, (COMMAND_LIMIT,))
                     ],
                     'signals': [
                         _signal(r)
@@ -128,7 +98,20 @@ def _vehicle(row: DictRow) -> dict[str, Any]:
         'id': row['id'],
         'vehicleNo': row['vehicle_no'],
         'status': row['state_to'] or 'UNKNOWN',
+        'stateSince': utc(row['state_since']),
+        'reportedState': fms.get('reportedState') if row['received_at'] else None,
+        'positionAt': utc(row['received_at']),
+        'bay': bay_row(
+            row['place_key'],
+            row['reason_code'],
+            row['bay_status'],
+            row['allocated_at'],
+            row['entered_at'],
+        ),
         'batteryPercent': row['battery_pct'],
+        # The schema persists the percentage only, without ADC or filter history.
+        'batteryVoltageV': None,
+        'batteryLevel': None,
         'connection': fms.get('connection', 'UNKNOWN'),
         # 'NONE' while stopped: the vehicle stopped without giving a reason.
         'stopReason': fms['stopReason'] if fms.get('stopped') else None,
@@ -138,7 +121,7 @@ def _vehicle(row: DictRow) -> dict[str, Any]:
         'speedMps': row['speed_mps'],
         'dispatchEnabled': row['dispatch_enabled'],
         'needsOperator': fms.get('awaitingRestart', False),
-        'lastReportAt': utc(row['received_at']) or fms.get('lastReportAt'),
+        'lastReportAt': utc(row['last_report_at']),
         'unavailableReason': _unavailable(row, fms),
     }
 
@@ -151,7 +134,11 @@ def _unavailable(row: DictRow, fms: dict[str, Any]) -> str | None:
         state=VehicleState(row['state_to'] or VehicleState.CHARGING),
         dispatch_enabled=row['dispatch_enabled'],
         connected=fms.get('connection') == 'CONNECTED',
-        paused=bool(fms.get('awaitingRestart') or fms.get('stopped')),
+        paused=bool(
+            fms.get('awaitingRestart')
+            or fms.get('stopped')
+            or row['place_key'] is not None
+        ),
         has_open_dispatch=row['busy'],
         battery_percent=row['battery_pct'],
         pickup_eta_s=None,
@@ -159,13 +146,14 @@ def _unavailable(row: DictRow, fms: dict[str, Any]) -> str | None:
     return policy.unavailable_reason(candidate, policy.EnergyRule())
 
 
-def _event(row: DictRow) -> dict[str, Any]:
+def event_row(row: DictRow) -> dict[str, Any]:
     return {
         'id': row['id'],
         'time': utc(row['received_at']),
         'type': row['event_type'],
         'vehicle': row['vehicle_no'],
         'detail': row['detail'],
+        'requestId': row['request_id'],
     }
 
 

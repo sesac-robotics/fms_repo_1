@@ -6,6 +6,8 @@ so only primary accounts are looked up by e-mail.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime
 from types import TracebackType
 
@@ -14,7 +16,7 @@ from psycopg_pool import ConnectionPool, PoolTimeout
 
 from amo_main_control.application.auth import Account
 
-_COLUMNS = 'a.id, a.email, a.name, a.role, a.status, a.password_hash'
+_COLUMNS = 'a.id, a.email, a.name, a.role, a.status, a.password_hash, a.profile_user_id'
 _BY_EMAIL = f"""
 SELECT {_COLUMNS} FROM amo_accounts a
 WHERE a.email = %s AND a.google_passenger_id IS NULL
@@ -55,12 +57,18 @@ class PgAccounts:
     ) -> None:
         self._pool.close()
 
-    def _run(self, sql: str, params: tuple) -> tuple | None:
+    @contextmanager
+    def transaction(self) -> Iterator[psycopg.Connection]:
+        """Commit on success and roll back errors before returning the connection."""
         try:
             with self._pool.connection() as conn:
-                return conn.execute(sql, params).fetchone()
+                yield conn
         except (psycopg.OperationalError, PoolTimeout) as error:
             raise AccountsUnavailable(str(error)) from error
+
+    def _run(self, sql: str, params: tuple) -> tuple | None:
+        with self.transaction() as conn:
+            return conn.execute(sql, params).fetchone()
 
     def find_by_email(self, email: str) -> Account | None:
         row = self._run(_BY_EMAIL, (email,))
@@ -92,5 +100,17 @@ class PgAccounts:
             'INSERT INTO amo_accounts (email, name, password_hash, role, status)'
             " VALUES (%s, %s, %s, %s, 'ACTIVE') RETURNING id",
             (email, name, password_hash, role),
+        )
+        return row[0]
+
+    def create_passenger(
+        self, email: str, name: str, profile_user_id: int, password_hash: str
+    ) -> int:
+        """Link one existing profile. The DB rejects unknown or already used IDs."""
+        row = self._run(
+            """INSERT INTO amo_accounts
+            (email, name, profile_user_id, password_hash, role, status)
+            VALUES (%s, %s, %s, %s, 'PASSENGER', 'ACTIVE') RETURNING id""",
+            (email, name, profile_user_id, password_hash),
         )
         return row[0]

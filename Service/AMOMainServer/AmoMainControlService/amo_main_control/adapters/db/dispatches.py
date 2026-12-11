@@ -6,7 +6,12 @@ from datetime import datetime, timedelta
 
 from amo_main_control.adapters.db.rows import Connection, enum_or_none, values
 from amo_main_control.application.records import Dispatch
-from amo_main_control.domain.enums import DispatchStatus, EndReason, ServiceType
+from amo_main_control.domain.enums import (
+    DispatchStatus,
+    EndReason,
+    RequestStatus,
+    ServiceType,
+)
 
 
 class DispatchRepository:
@@ -17,10 +22,11 @@ class DispatchRepository:
                    extract(epoch FROM d.pickup_eta_at - d.assigned_at)::float8,
                    d.status, d.ended_at, d.end_reason_code
             FROM dispatches d JOIN service_requests r ON r.id = d.request_id
-            WHERE r.service_type = %s AND d.status = ANY(%s)
+            WHERE r.service_type = ANY(%s) AND d.status = ANY(%s)
+              AND r.status = ANY(%s)
             ORDER BY d.id
             """,
-            (ServiceType.ONE_WAY, values(DispatchStatus)),
+            (values(ServiceType), values(DispatchStatus), values(RequestStatus)),
         )
         return {
             row[0]: Dispatch(
@@ -57,6 +63,14 @@ class DispatchRepository:
             ' WHERE id = %s',
             (d.status, d.ended_at, d.end_reason, d.id),
         )
+
+        if d.ended_at is not None:
+            conn.execute(
+                """UPDATE trips SET status = %s, ended_at = %s, outcome_code = %s,
+                   elapsed_s = floor(extract(epoch FROM %s::timestamptz - started_at))::int
+                   WHERE dispatch_id = %s""",
+                (d.status, d.ended_at, d.end_reason, d.ended_at, d.id),
+            )
 
 
 def _eta_at(d: Dispatch) -> datetime | None:

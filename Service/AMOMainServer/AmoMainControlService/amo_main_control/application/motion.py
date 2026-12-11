@@ -16,6 +16,7 @@ from dataclasses import dataclass
 
 from amo_main_control.application.context import FmsContext
 from amo_main_control.application.records import Command, Vehicle
+from amo_main_control.domain.cargo import LOAD, UNLOAD, CargoStep
 from amo_main_control.domain.enums import (
     CommandStatus,
     CommandType,
@@ -30,7 +31,16 @@ _TO_PICKUP_FROM = frozenset({S.IDLE, S.TO_DEPOT, S.TO_PICKUP})
 _TO_DEST_FROM = frozenset({S.WAIT_BOARDING, S.TO_DEST, S.CHARGING, S.IDLE})
 # Where a vehicle can still serve an unboarded ride.
 CAN_SERVE_PICKUP = _TO_PICKUP_FROM | {S.WAIT_BOARDING}
-_HOME_FROM = frozenset({S.TO_PICKUP, S.WAIT_BOARDING, S.TO_DEST, S.STOPPED_WAIT})
+_HOME_FROM = frozenset(
+    {
+        S.TO_PICKUP,
+        S.WAIT_BOARDING,
+        S.TO_DEST,
+        S.STOPPED_WAIT,
+        S.RETURN_WAIT,
+        S.DECOUPLE_WAIT,
+    }
+)
 _OPEN = frozenset({CommandStatus.ISSUED, CommandStatus.ACCEPTED})
 
 
@@ -51,6 +61,20 @@ def target_of(ctx: FmsContext, vehicle: Vehicle) -> Target | None:
     dispatch = store.open_dispatch_of_vehicle(vehicle.id)
     if dispatch is not None:
         request = store.requests[dispatch.request_id]
+        if not request.managed:
+            return None
+        if request.cargo_step:
+            state = vehicle.state
+            match request.cargo_step:
+                case CargoStep.LOAD if state in (S.IDLE, S.TO_CARGO_DEPOT):
+                    return Target(dispatch.id, TargetKind.CARGO_DEPOT, LOAD)
+                case CargoStep.PICKUP if state in (S.COUPLE_WAIT, S.TO_PICKUP):
+                    return Target(dispatch.id, TargetKind.PICKUP, request.pickup)
+                case CargoStep.DELIVERY if state in (S.WAIT_BOARDING, S.TO_DEST):
+                    return Target(dispatch.id, TargetKind.DEST, request.destination)
+                case CargoStep.DECOUPLE if state in (S.STOPPED_WAIT, S.TO_CARGO_DEPOT):
+                    return Target(dispatch.id, TargetKind.CARGO_DEPOT, UNLOAD)
+            return None
         if (
             request.status is RequestStatus.ASSIGNED
             and vehicle.state in _TO_PICKUP_FROM
@@ -58,6 +82,7 @@ def target_of(ctx: FmsContext, vehicle: Vehicle) -> Target | None:
             return Target(dispatch.id, TargetKind.PICKUP, request.pickup)
         if (
             request.status is RequestStatus.IN_PROGRESS
+            and request.destination is not None
             and vehicle.state in _TO_DEST_FROM
         ):
             return Target(dispatch.id, TargetKind.DEST, request.destination)

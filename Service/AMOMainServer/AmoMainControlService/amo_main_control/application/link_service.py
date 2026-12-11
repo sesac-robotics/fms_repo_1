@@ -51,6 +51,8 @@ class VehicleLinkService:
                     )
             vehicle.epoch, vehicle.last_seq = uuid.uuid4().hex[:12], {}
             vehicle.connected, vehicle.last_report_at = True, ctx.now()
+            vehicle.position_at = vehicle.position_dispatch_id = None
+            vehicle.state_since = vehicle.last_report_at
             vehicle.awaiting_restart = vehicle.awaiting_restart or reconnect
             details, before = {'reconnect': reconnect}, vehicle.state
             if state is not None and state is not vehicle.state:

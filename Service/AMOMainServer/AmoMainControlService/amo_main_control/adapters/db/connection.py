@@ -39,6 +39,15 @@ def open_writer(dsn: str) -> Connection:
             raise SchemaNotReady(
                 'vehicle_commands.params (jsonb) is missing; ask the Amo DB owner'
             )
+        if (
+            conn.execute(
+                """SELECT 1 FROM information_schema.columns
+            WHERE table_schema='public' AND table_name='service_requests'
+            AND column_name='service_managed'"""
+            ).fetchone()
+            is None
+        ):
+            raise SchemaNotReady('Apply AmoDB V27 before starting Main Control')
         deadline = time.monotonic() + _LOCK_WAIT_S
         while not _try_lock(conn):
             if time.monotonic() > deadline:

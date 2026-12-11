@@ -32,6 +32,12 @@ def report_event(
         dispatch_id=dispatch_id,
         result_code=code,
     )
+    if report.source_ns is not None:
+        event.details['sourceNs'] = report.source_ns
+    if isinstance(report, VehicleEventReport) and report.place_key:
+        event.details['placeKey'] = report.place_key
+    if isinstance(report, CommandResultReport):
+        event.details['result'] = report.result.value
     if consumed:
         event.state_scope = 'EVENT'
         if isinstance(report, CommandResultReport):

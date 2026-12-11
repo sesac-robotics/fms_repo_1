@@ -14,11 +14,14 @@ from amo_main_control.application.records import Event, Vehicle
 from amo_main_control.application.snapshot_format import (
     COMMAND_LIMIT,
     LIMIT,
+    bay_row,
     command_row,
+    request_row,
     utc,
 )
 from amo_main_control.application.store import Store
 from amo_main_control.domain import dispatch_policy as policy
+from amo_main_control.domain.enums import DispatchStatus, ResultCode
 
 
 class MemoryOperations:
@@ -27,20 +30,17 @@ class MemoryOperations:
         store: Store,
         energy: policy.EnergyRule | None = None,
         signals: Callable[[], list[dict[str, Any]]] | None = None,
+        passenger_name: Callable[[int], str | None] | None = None,
     ) -> None:
-        """`signals`: latest signal controller states (simulation), if any."""
+        """Resolve optional live signals and passenger names by authenticated profile."""
         self._store = store
         self._energy = energy or policy.EnergyRule()
         self._signals = signals or list
+        self._passenger_name = passenger_name or (lambda _: None)
 
     def __call__(self) -> dict[str, Any]:
         with self._store.transaction() as store:
             vehicles = sorted(store.vehicles.values(), key=lambda v: v.vehicle_no)
-            requests = sorted(
-                store.requests.values(),
-                key=lambda r: (r.received_at, r.id),
-                reverse=True,
-            )[:LIMIT]
             # Position in the event list: stable between polls.
             events = [
                 (n, e) for n, e in enumerate(store.events) if e.state_scope != 'FMS'
@@ -48,15 +48,7 @@ class MemoryOperations:
             commands = sorted(store.commands.values(), key=lambda c: -c.id)
             return {
                 'vehicles': [self._vehicle(store, v) for v in vehicles],
-                'requests': [
-                    {
-                        'id': r.id,
-                        'pickup': r.pickup,
-                        'destination': r.destination,
-                        'status': str(r.status),
-                    }
-                    for r in requests
-                ],
+                'requests': self._requests(store),
                 'events': [_event(store, e, n) for n, e in reversed(events)],
                 'commands': [
                     command_row(
@@ -74,14 +66,55 @@ class MemoryOperations:
                 'signals': self._signals(),
             }
 
+    def _requests(self, store: Store) -> list[dict[str, Any]]:
+        """The in-memory fleet keeps active rides beyond the history limit."""
+        assignments = {
+            d.request_id: d
+            for d in store.dispatches.values()
+            if d.status is DispatchStatus.ASSIGNED
+        }
+        requests = sorted(
+            store.requests.values(),
+            key=lambda r: (r.received_at, r.id),
+            reverse=True,
+        )
+        rows = []
+        for index, ride in enumerate(requests):
+            active = assignments.get(ride.id)
+            if index >= LIMIT and active is None:
+                continue
+            vehicle = store.vehicles.get(active.vehicle_id) if active else None
+            rows.append(
+                request_row(
+                    id=ride.id,
+                    pickup=ride.pickup,
+                    destination=ride.visible_destination,
+                    status=str(ride.status),
+                    passenger_name=self._passenger_name(ride.user_id),
+                    vehicle_no=vehicle.vehicle_no if vehicle else None,
+                    vehicle_state=vehicle.state if vehicle else None,
+                    service_type=ride.service_type,
+                    rental_duration_s=ride.rental_duration_s,
+                    rental_remaining_s=ride.rental_remaining_s,
+                    received_at=ride.received_at,
+                    dispatch_id=active.id if active else None,
+                    assigned_at=active.assigned_at if active else None,
+                    pickup_eta_s=active.pickup_eta_s if active else None,
+                )
+            )
+        return rows
+
     def _vehicle(self, store: Store, v: Vehicle) -> dict[str, Any]:
-        registered, sampled = bool(v.epoch), bool(v.last_seq)
+        registered, sampled = bool(v.epoch), v.position_at is not None
+        voltage = v.battery.voltage if sampled else None
+        voltage = _number(voltage) if voltage is not None else None
+        use = store.current_use(v.id)
         candidate = policy.Candidate(
             vehicle_id=v.id,
             state=v.state,
             dispatch_enabled=v.dispatch_enabled,
             connected=v.connected,
-            paused=v.awaiting_restart or v.stopped,
+            paused=v.awaiting_restart or v.stopped or use is not None,
             has_open_dispatch=store.open_dispatch_of_vehicle(v.id) is not None,
             battery_percent=v.battery.percent,
             pickup_eta_s=None,
@@ -90,7 +123,17 @@ class MemoryOperations:
             'id': v.id,
             'vehicleNo': v.vehicle_no,
             'status': str(v.state) if registered else 'UNKNOWN',
-            'batteryPercent': v.battery.percent,
+            'stateSince': utc(v.state_since),
+            'reportedState': v.reported_state if sampled else None,
+            'positionAt': utc(v.position_at),
+            'bay': bay_row(
+                use.place, use.purpose, use.status, use.allocated, use.entered
+            )
+            if use
+            else None,
+            'batteryPercent': v.battery.percent if voltage is not None else None,
+            'batteryVoltageV': voltage,
+            'batteryLevel': v.battery.level if voltage is not None else None,
             'connection': _connection(v),
             'stopReason': str(v.stop_reason) if v.stopped else None,
             'xM': _number(v.x_m) if sampled else None,
@@ -132,7 +175,22 @@ def _event(store: Store, e: Event, index: int) -> dict[str, Any]:
         'type': e.type,
         'vehicle': _vehicle_no(store, e.vehicle_id),
         'detail': str(detail),
+        'requestId': _request_id(store, e),
     }
+
+
+def _request_id(store: Store, event: Event) -> int | None:
+    if event.request_id is not None:
+        return event.request_id
+    if event.result_code not in (None, ResultCode.APPLIED):
+        return None
+    command = store.commands.get(event.command_id or 0)
+    dispatch = store.dispatches.get(
+        event.dispatch_id or (command.dispatch_id if command else 0)
+    )
+    if dispatch is not None and dispatch.vehicle_id == event.vehicle_id:
+        return dispatch.request_id
+    return None
 
 
 def _number(value: float) -> float | None:

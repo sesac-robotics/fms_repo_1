@@ -24,6 +24,31 @@ Flyway는 하위 폴더도 검색합니다. 본체만 적용할 때는 원본 �
 Main Control은 명령에 따라 `target_kind`, `wait_mode` 등의 값을 저장할 수 있습니다.
 V21이 만든 과거 검토용 `amo_review.vehicle_commands`는 변경하지 않습니다.
 
+## V27 · 대여와 화물 진행 상태
+
+[V27](migrations/V27__persistent_service_progress.sql)은 `public.service_requests`에 대여 만료 시각·잔여 시간·반납 요청, 다음 화물 확인 단계·카트·도착 명령과 처리 주체를 추가합니다. 이미 저장된 대여·화물은 이력에 유지합니다. 이전 처리 단계가 불분명한 호출을 자동으로 다시 배차하지 않습니다. 신규 배차와 화물 인계는 기존 `trips`, `passenger_checks`, `cargo_jobs`, `operation_events`에도 같은 트랜잭션으로 저장합니다.
+
+기존 Flyway가 관리하는 개발 DB에서는 서버를 멈추고 백업·대상·접속 환경 변수를 확인한 뒤 저장소 루트에서 실행합니다. 이전과 같은 마이그레이션 경로를 사용합니다. 아래는 본체만 사용했던 DB의 예입니다. `FLYWAY_URL`, `FLYWAY_USER`, `FLYWAY_PASSWORD`는 별도로 설정합니다.
+
+```bash
+(
+set -eu
+: "${FLYWAY_URL:?}" "${FLYWAY_USER:?}" "${FLYWAY_PASSWORD:?}"
+stage=$(mktemp -d)
+trap 'rm -rf -- "$stage"' EXIT
+cp Service/AMOMainServer/AmoDB/migrations/V*.sql "$stage/"
+export FLYWAY_LOCATIONS="filesystem:$stage"
+export FLYWAY_CLEAN_DISABLED=true
+flyway info
+flyway '-ignoreMigrationPatterns=*:pending' validate
+flyway -target=27 migrate
+flyway validate
+flyway info
+)
+```
+
+본체 폴더 아래의 `demo/`는 별도 프로필입니다. 위 예시는 최상위 SQL만 복사해 모의 자료를 제외합니다. 혼합 프로필에는 기존 설정과 경로를 유지합니다.
+
 ## Flyway CLI로 검증하기
 
 저장소 루트에서 Bash로 실행합니다. PostgreSQL 16.16과 Flyway CLI 11.7.2로 검증했습니다.
@@ -33,7 +58,7 @@ V21이 만든 과거 검토용 `amo_review.vehicle_commands`는 변경하지 않
 - `TEST_PG`는 준비가 끝난 임시 컨테이너 이름 또는 ID입니다.
 - `FLYWAY_URL`은 그 컨테이너 안의 시험 DB 주소입니다. 예시는 `jdbc:postgresql://127.0.0.1:5432/verify`입니다.
 - `FLYWAY_USER`, `FLYWAY_PASSWORD`는 시험 계정의 환경 변수입니다. 인증 정보를 파일이나 명령 인자에 넣지 않습니다.
-- `PROFILE=core`는 본체 17개만 적용합니다. `PROFILE=demo`는 별도 경로에 복사한 9개를 더해 총 26개를 적용합니다.
+- `PROFILE=core`는 본체 18개만 적용합니다. `PROFILE=demo`는 별도 경로에 복사한 9개를 더해 총 27개를 적용합니다.
 
 ```bash
 (
@@ -70,7 +95,7 @@ V21이 만든 과거 검토용 `amo_review.vehicle_commands`는 변경하지 않
 )
 ```
 
-새 설치에서는 적용 목록과 최종 버전 V26을 확인합니다. 백업 복원본은 실행 전에 현재 버전과
+새 설치에서는 적용 목록과 최종 버전 V27을 확인합니다. 백업 복원본은 실행 전에 현재 버전과
 `flyway_schema_history`의 성공 여부 및 체크섬을 확인합니다. 적용 전 검증에서만 미적용 버전을
 제외하고, 적용 후에는 전체를 검증합니다. 예상과 다른 버전이나 체크섬 오류가 있으면 중단합니다.
 

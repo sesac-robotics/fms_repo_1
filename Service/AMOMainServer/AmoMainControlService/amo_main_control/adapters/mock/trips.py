@@ -33,6 +33,20 @@ class Trip:
         return self.cum[-1]
 
 
+def remaining_seconds(graph: RoadGraph, trip: Trip, speed_mps: float) -> float:
+    """Moving time on the untravelled lane segments, excluding signal waits."""
+    if not math.isfinite(speed_mps) or speed_mps <= 0:
+        raise ValueError('Expected a finite positive planned speed')
+    seconds = 0.0
+    for start, end, lane in zip(trip.cum[:-1], trip.cum[1:], trip.lanes, strict=True):
+        if end <= trip.travelled:
+            continue
+        limit = graph.speed_limit(lane) if lane else None
+        metres = end - max(start, trip.travelled)
+        seconds += metres / min(speed_mps, limit or speed_mps)
+    return seconds
+
+
 def load_graph() -> RoadGraph:
     return RoadGraph(to_dict())
 
@@ -46,7 +60,10 @@ def plan_trip(
     pose: tuple[float, float, float | None],
     target: str,
     closed: frozenset[str] = frozenset(),
+    *,
+    bay: Point | None = None,
 ) -> Trip:
+    """Route in map metres, optionally ending at a simulated bay inside the target."""
     x, y, yaw = pose
     lane, s, d = graph.locate((x, y), heading=yaw)
     if d > ON_LANE_M:
@@ -60,7 +77,7 @@ def plan_trip(
         if math.dist(points[-1], p) > 1e-6:
             points.append(p)
             lanes.append(seg_lane)
-    goal, _ = graph.places[target]
+    goal = bay if bay is not None else graph.places[target][0]
     if math.dist(points[-1], goal) > 1e-6:
         points.append(goal)
         lanes.append(None)
@@ -95,6 +112,11 @@ class LaneRoutes:
         if speed_mps <= 0:
             raise ValueError('speed_mps must be positive')
         self.graph, self.speed = graph, speed_mps
+
+    @property
+    def map_frame(self) -> tuple[str, str]:
+        """Identify the metre frame used by this lane graph and its vehicles."""
+        return self.graph.map_id, self.graph.version
 
     def from_pose(self, x_m: float, y_m: float, place_key: str) -> float | None:
         if place_key not in self.graph.places:

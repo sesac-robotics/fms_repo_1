@@ -68,6 +68,7 @@ class VehicleRepository:
             v.awaiting_restart, v.needs_home = fms['awaitingRestart'], fms['needsHome']
             v.state_mismatch_since = _time(fms['mismatchSince'])
             v.last_report_at = _time(fms['lastReportAt'])
+            v.state_since = _time(fms.get('stateSince'))
             reported = fms.get('reportedState')  # Missing before Stage 5.
             v.reported_state = None if reported is None else VehicleState(reported)
         for stream, seq, received_at in conn.execute(_LAST_SEQ, (v.id, v.epoch)):
@@ -89,6 +90,7 @@ def fms_fields(v: Vehicle) -> dict[str, Any]:
         'needsHome': v.needs_home,
         'mismatchSince': _text(v.state_mismatch_since),
         'reportedState': v.reported_state,
+        'stateSince': _text(v.state_since),
     }
 
 

@@ -64,9 +64,9 @@ def test_each_step_has_its_own_result_code() -> None:
         assert check_report(report, view, seen) is expected, expected
 
 
-def test_report_without_command_skips_the_command_check() -> None:
+def test_arrival_requires_a_movement_command() -> None:
     report = replace(REPORT, command_id=0, event_type=VehicleEventType.ARRIVED)
-    assert check_report(report, VIEW, set()) is ResultCode.APPLIED
+    assert check_report(report, VIEW, set()) is ResultCode.UNKNOWN_COMMAND
 
 
 def test_status_checks_only_the_link_and_counts_its_own_seq() -> None:

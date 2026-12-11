@@ -20,7 +20,7 @@ VS Code에서는 "docs/plan.md의 Stage N을 구현해"처럼 단계 번호로 �
 설계는 Confluence의 [Main Control Python 설계](https://k8c1.atlassian.net/wiki/spaces/K8C1sesac/pages/23527524),
 업무 규칙은 [FMS 동작 명세](https://k8c1.atlassian.net/wiki/spaces/K8C1sesac/pages/22544428)를 따릅니다.
 FMS 핵심(배차, 상태 머신, 보고 대조, 예외 처리), PostgreSQL 저장, FMS용 TCP 포트(로그인, 운영 현황, 운영자 명령)와
-시뮬레이션 모드까지 mock 차량과 임시 DB로만 검증했습니다. ROS 2 연결과 실차 검증은 아직 없습니다.
+[편도 운행 시험](../../../tests/integration/README.md)에서 Kotlin 고객 요청, 임시 PostgreSQL, 로컬 ROS 2 통신과 PyQt 화면을 함께 검증했습니다. 실차 검증은 남아 있습니다.
 시뮬레이션 결과는 실차 결과가 아닙니다.
 
 | 폴더 | 내용 |
@@ -45,6 +45,14 @@ ROS 2를 `source`한 터미널에서는 ROS의 `PYTHONPATH` 때문에 pytest가 
 DB 테스트는 Docker로 임시 PostgreSQL 컨테이너를 띄우고 끝나면 지운다. 강의실 DB에는 접속하지 않는다.
 Docker가 없으면 DB 테스트는 건너뛴다.
 
+### 세 가지 서비스 시연
+
+저장소 루트에서 `./demo`를 실행하면 [고객 API](../../../interfaces/http/README.md)와 [관제 API](../../../interfaces/tcp/README.md)가 동일한 메모리 차량 4대와 호출을 공유합니다. 실제 장비와 교실 DB는 사용하지 않습니다.
+
+- 택시는 승하차 확인으로 진행합니다. 렌터카는 차량 인수부터 이용 시간을 계산합니다. 다음 정류장에서 조기 반납하거나, 시간 만료 후 안전하게 정차하고 하차를 확인해야 배차를 종료합니다.
+- 화물은 `CARGO_LOAD`에서 상차·결착과 주행 설정 적용을 확인합니다. 집하·배송 후 `CARGO_UNLOAD`에서 같은 카트를 분리하고 일반 주행 설정 복귀를 확인합니다. 승객 판정으로 화물을 인수할 수 없습니다.
+- 일반 운행은 세 서비스 모두 PostgreSQL에 저장합니다. 시연용 자동 관측은 일반 운행에 사용하지 않습니다.
+
 ### 시뮬레이션 모드 (DB 없이)
 
 로봇 없이 FMS 화면을 확인할 때 쓴다. mock Pinky 4대가 차고에서 출발해 스스로 이동·탑승·하차·충전하고,
@@ -56,35 +64,70 @@ Docker가 없으면 DB 테스트는 건너뛴다.
 - 모의 신호 제어기 `SIG-SIM`이 실제 제어기와 같은 단계 이름으로 돈다(북쪽 초록 12초, 노랑 3초, 모두 빨강 2초, 서–동 초록 12초).
   북쪽 신호등은 NORTH 단계, 서·동쪽 신호등은 EAST 단계를 따른다. 차량은 자기 신호가 초록이 아니면 정지선 3 cm 앞에서 기다린다.
   운영 현황의 `signals[]`에 DB 모드와 같은 키로 나온다.
-- 정류장 좌표가 바뀌었으므로 DB와 함께 시뮬레이션하면 DB의 데모 장소 좌표(v0.2)와 화면 위치가 다를 수 있다.
+- PostgreSQL 모드에서는 시작할 때 F-17 버전과 장소를 등록합니다. 이전 지도는 보존하고, 같은 버전의 장소 좌표가 다르면 시작을 중단합니다.
 
 ```bash
 AMO_SIMULATION=1 AMO_DEV_PASSWORD='<개발용 비밀번호>' uv run amo-main-control
 # FMS TCP 127.0.0.1:18087 에 admin@amo.local / <개발용 비밀번호> 로 로그인
 ```
 
-### DB와 함께
+### 발표용 차고
+
+저장소 루트의 `./demo`는 메모리에서만 차량별 모의 충전 칸을 사용합니다. 발표 중에는 복귀 차량을 중간에 재배차하지 않습니다. 차고 안의 지정 지점까지 주행한 뒤 입차와 충전 시작을 따로 보고합니다. 충전 종료와 칸 해제도 별도 보고합니다. 칸을 해제하고 배터리가 70% 이상이면 대기로 전환합니다. 충전이 완료된 대기 차량은 새 호출을 받을 때까지 차고에 남습니다. 일반 관제의 복귀 중 재배차 규칙은 그대로입니다.
+
+### PostgreSQL 일반 운행
+
+[Flyway로 V27까지 적용](../AmoDB/README.md)한 개발 DB를 사용합니다. 이 폴더에서 `AMO_DB_DSN`과 `AMO_JWT_SECRET`을 환경 변수로 준비하고 실행합니다. `AMO_SIMULATION`과 `AMO_ROS_VEHICLES`는 기본적으로 비워 둡니다.
 
 ```bash
-export AMO_DB_DSN='postgresql://...'      # 개발용 DB. 강의실 DB 금지
-export AMO_JWT_SECRET='<32바이트 이상 임의 문자열>'
-uv run amo-main-control-account --email <메일> --name 관제 --role ADMIN   # 비밀번호는 터미널에서 입력
-uv run amo-main-control
+uv run --locked amo-main-control
 ```
 
-DB만 주면 로그인과 운영 현황만 제공하고, 차량 연결이 없으므로 운영자 명령은 503이다.
-`AMO_SIMULATION=1`을 함께 주면 mock 차량 기록을 그 DB에 쓰므로 버려도 되는 DB에서만 쓴다.
+[Web Service](../../WebServer/AmoWebService/README.md)를 같은 컴퓨터에 연결합니다. 고객은 `users.id`와 연결된 기존 `PASSENGER` 계정으로 로그인합니다. 택시·렌터카·화물 모두 호출과 본인 이력을 지원합니다. 차량 연결이 없으면 호출은 `WAITING_DISPATCH`로 남고 차량 명령은 503을 반환합니다. 실제 관측 없이 이동이나 서비스 완료를 기록하지 않습니다.
+
+새 계정이 필요한 개발 DB에서만 아래 명령을 사용합니다. 두 번째 예시의 `123`은 아직 연결된 계정이 없는 실제 고객 프로필 번호로 바꿉니다. 비밀번호는 터미널에서 입력합니다. 기존 계정은 변경하지 않습니다.
+
+```bash
+uv run --locked amo-main-control-account --email admin@example.test --name Admin --role ADMIN
+uv run --locked amo-main-control-account --email rider@example.test --name Rider --role PASSENGER --profile-user-id 123
+```
+
+- 대여 시간은 인수 확인부터 계산합니다. 고객이 목적지를 지정하거나 반납을 요청하며, 시간 만료만으로는 배차가 끝나지 않습니다. 정차 후 하차 확인이 필요합니다.
+- 화물은 상차·결착·주행 설정·집하·배송·분리·일반 주행 설정을 순서대로 확인합니다. [판정 경로와 입력](../../../interfaces/http/README.md)을 참조합니다.
+- `AMO_SIMULATION=1`을 함께 지정하면 모의 차량 4대와 운행이 DB에 저장됩니다. 폐기할 수 있는 시험 DB에서만 사용합니다. 자동 호출을 끄려면 `AMO_SIM_RIDE_EVERY_S=0`을 지정합니다.
+
+### 외부 차량 연결과 검증 범위
+
+일반 서버에는 모의 차량이 생성되지 않습니다. 로컬 ROS 2 Jazzy에서만 `AMO_ROS_VEHICLES`로 차량 연결을 켤 수 있습니다. DB에 등록된 전체 차량 번호와 서로 다른 도메인을 지정합니다. 로컬 IF-04/05 노드만 사용하며 이 서비스는 모터 제어 토픽을 발행하지 않습니다. 차량 재등록 후에는 운영자 재시작 승인이 필요합니다.
+
+저장소 루트에서 `amo_msgs` 빌드와 Main Control의 `uv sync --locked`를 마친 뒤 실행하는 예입니다. `AMO_VISION_KEY`와 `AMO_CARGO_KEY`는 실제 관측을 전송하는 장치와 각각 공유하는 별도 비밀값입니다. 해당 키가 없으면 내부 경로도 열리지 않습니다.
+
+```bash
+unset AMO_SIMULATION ROS_STATIC_PEERS ROS_DISCOVERY_SERVER PYTHONPATH
+source /opt/ros/jazzy/setup.bash
+source install/local_setup.bash
+export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST AMO_HTTP_HOST=127.0.0.1
+export AMO_ROS_VEHICLES='TEST-01:87,TEST-02:88'
+cd Service/AMOMainServer/AmoMainControlService
+.venv/bin/python -c 'import sys; sys.path.append("/usr/lib/python3/dist-packages"); from amo_main_control.main import main; main()'
+```
+
+[일반 운행 시험](tests/db/test_services.py)은 폐기용 PostgreSQL과 모의 차량 보고로 실제 고객 API, 승하차·화물 판정, 중복 처리와 재시작 복구를 검증합니다. 위 ROS 환경에서 `.venv/bin/python -c 'import sys; sys.path.append("/usr/lib/python3/dist-packages"); import pytest; sys.exit(pytest.main(["-q","tests/db/ros_service_check.py"]))'`로 수신기와 메시지 변환을 점검합니다. 기존 DrivingController의 `ros/taxi.py`는 편도 전용입니다. 대여·화물 전용 명령을 처리할 차량 연동기와 실물 카트·센서 검증은 별도로 필요합니다.
 
 | 환경 변수 | 내용 |
 | --- | --- |
-| `AMO_DB_DSN` | PostgreSQL 접속 문자열. `vehicle_commands.params`(V26)가 있어야 쓰기 저장소가 열린다 |
+| `AMO_DB_DSN` | PostgreSQL 접속 문자열. 쓰기 저장소에 V27이 필요합니다. |
 | `AMO_JWT_SECRET` | 토큰 서명 키(32바이트 이상). DB를 쓰면 필수. DB 없는 시뮬레이션에서 없으면 실행마다 새로 만든다 |
+| `AMO_PASSENGER_TCP_PORT` | Web Service 전용 루프백 TCP 포트(기본 18086) |
+| `AMO_VISION_KEY` | 차량 연결과 32자 이상의 내부 키가 있으면 승하차 판정 수신을 켜고 모의 자동 승하차를 끕니다. 로컬에서는 `AMO_HTTP_HOST=127.0.0.1`을 지정합니다. |
+| `AMO_CARGO_KEY` | 내부 화물 판정용 32자 이상 ASCII 키입니다. 판정 키가 하나라도 설정되면 모의 자동 승하차와 화물 인계가 중단됩니다. |
+| `AMO_ROS_VEHICLES` | 로컬 ROS 2 차량 번호와 도메인 목록입니다. 시뮬레이션과 동시에 사용할 수 없습니다. |
 | `AMO_SESSION_TTL_S` | 로그인 유지 시간(기본 43200초 = 12시간) |
 | `AMO_SIMULATION` | `1`이면 mock 차량 4대로 FMS를 돌린다 |
 | `AMO_DEV_PASSWORD` | DB 없는 시뮬레이션의 `admin@amo.local` 비밀번호. 메모리에만 있다 |
 | `AMO_SIM_RIDE_EVERY_S` | 시뮬레이션 호출 간격(기본 30초, `0`이면 자동 호출 없음) |
 | `AMO_FMS_HOST`, `AMO_FMS_PORT` | FMS TCP 주소와 포트(기본 `127.0.0.1:18087`). TLS가 없으므로 LAN에 열기 전에 정한다 |
-| `AMO_HTTP_HOST`, `AMO_HTTP_PORT` | HTTP 주소와 포트(기본 `0.0.0.0:18088`). 지금은 상태 확인만 |
+| `AMO_HTTP_HOST`, `AMO_HTTP_PORT` | HTTP 주소와 포트(기본 `0.0.0.0:18088`). 기본은 상태 확인만 |
 
 비밀값(DSN, JWT 키, 비밀번호)은 로그와 설정 출력에 나오지 않는다. 저장소에도 넣지 않는다.
 TCP 프레임, 경로, 오류 코드는 [TCP 계약](../../../interfaces/tcp/README.md)에 있다.
@@ -123,4 +166,4 @@ TCP 프레임, 경로, 오류 코드는 [TCP 계약](../../../interfaces/tcp/REA
 - 지금 할 수 없는 명령은 큐에 쌓지 않고 409로 거부한다. 운영자가 "아무 일도 일어나지 않았다"는 것을 알아야 하기 때문이다.
 - 모든 명령은 계정 id와 함께 사건으로 남는다.
 
-차량 모션은 기본으로 꺼져 있다. 지금 단계는 mock 차량으로만 동작한다.
+차량 모션은 기본으로 꺼져 있다. 기본 시뮬레이션은 mock 차량을 쓰고, 별도 통합 시험은 로컬 ROS 2와 주행 시뮬레이터를 쓴다.

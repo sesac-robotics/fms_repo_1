@@ -8,13 +8,14 @@ same as the vehicle having done it. The snapshot shows what it did.
 # No `from __future__ import annotations`: FastAPI must resolve the local
 # `Staff` alias inside staff_router() when the routes are defined.
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, Field
 
-from amo_main_control.application.auth import AuthService, Principal
+from amo_main_control.application.auth import AuthService, Principal, SignIn
 from amo_main_control.application.operator_service import OperatorService
 from amo_main_control.application.ports import OperationsReader
 
@@ -24,6 +25,7 @@ class StaffApi:
     auth: AuthService
     operations: OperationsReader | None = None  # None: no snapshot source yet.
     operator: OperatorService | None = None  # None: no vehicle link yet.
+    signals: dict[str, Callable[[str, int], int]] | None = None
 
 
 class LoginBody(BaseModel):
@@ -31,8 +33,25 @@ class LoginBody(BaseModel):
     password: str = Field(min_length=1, max_length=200)
 
 
+class SignalBody(BaseModel):
+    command: str = Field(min_length=1, max_length=47)
+
+
 class DispatchBody(BaseModel):
     enabled: bool
+
+
+def session_body(signed: SignIn) -> dict[str, Any]:
+    """Return the public IF-03 sign-in shape for every verified login method."""
+    return {
+        'token': signed.token,
+        'expiresAt': signed.expires_at.isoformat().replace('+00:00', 'Z'),
+        'account': {
+            'id': signed.account.id,
+            'name': signed.account.name,
+            'role': signed.account.role,
+        },
+    }
 
 
 def staff_router(staff: StaffApi) -> APIRouter:
@@ -49,21 +68,25 @@ def staff_router(staff: StaffApi) -> APIRouter:
         return staff.operator
 
     @router.post('/auth/login')
+    @router.post('/auth/desktop/login')
     def login(body: LoginBody) -> dict[str, Any]:
         signed = staff.auth.login(body.email, body.password)
-        return {
-            'token': signed.token,
-            'expiresAt': signed.expires_at.isoformat().replace('+00:00', 'Z'),
-            'account': {
-                'id': signed.account.id,
-                'name': signed.account.name,
-                'role': signed.account.role,
-            },
-        }
+        return session_body(signed)
 
     @router.post('/auth/logout', status_code=204)
     def logout(who: Staff) -> None:
         staff.auth.logout(who)
+
+    @router.post('/signals/{board}/commands', status_code=202)
+    def signal(board: str, body: SignalBody, who: Staff) -> dict[str, int]:
+        if not staff.signals or board not in staff.signals:
+            raise HTTPException(503, 'SIGNAL_UNAVAILABLE')
+        try:
+            return {'commandId': staff.signals[board](body.command, who.account_id)}
+        except ValueError as error:
+            raise HTTPException(422, 'INVALID_COMMAND') from error
+        except ConnectionError as error:
+            raise HTTPException(409, 'SIGNAL_BUSY_OR_OFFLINE') from error
 
     @router.get('/operations')
     def operations(who: Staff) -> dict[str, Any]:

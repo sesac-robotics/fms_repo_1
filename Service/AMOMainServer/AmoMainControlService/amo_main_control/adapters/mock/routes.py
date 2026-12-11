@@ -11,6 +11,8 @@ from collections.abc import Mapping
 
 
 class StraightLineRoutes:
+    map_frame = None  # Test coordinates have no registered map.
+
     def __init__(self, places: Mapping[str, tuple[float, float]], speed_mps: float):
         if speed_mps <= 0:
             raise ValueError('speed_mps must be positive')

@@ -2,7 +2,7 @@
 
 The container has no volume and listens on a random loopback port, so these
 tests can never reach an existing (classroom) database. The schema is the Amo DB
-component's migrations (V1-V26, without `demo/`). Migrations are never edited
+component's migrations (V1-V27, without `demo/`). Migrations are never edited
 here.
 """
 

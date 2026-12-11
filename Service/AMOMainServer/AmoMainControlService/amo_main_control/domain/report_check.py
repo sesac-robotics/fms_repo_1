@@ -19,7 +19,13 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 
 from amo_main_control.domain import vehicle_state
-from amo_main_control.domain.enums import ResultCode, VehicleEventType, VehicleState
+from amo_main_control.domain.enums import (
+    CommandStatus,
+    ResultCode,
+    TargetKind,
+    VehicleEventType,
+    VehicleState,
+)
 
 
 class Stream(StrEnum):
@@ -51,6 +57,19 @@ class Report:
     event_type: VehicleEventType | None = None
     state_from: VehicleState | None = None
     state_to: VehicleState | None = None
+    place_key: str = ''
+
+
+@dataclass(frozen=True, slots=True)
+class Drive:
+    """Latest MOVE_TO in this connection, including any resulting wait command."""
+
+    command_id: int
+    dispatch_id: int
+    status: CommandStatus
+    target_kind: str
+    place_key: str
+    wait_sent: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,6 +81,58 @@ class VehicleView:
     state: VehicleState
     open_dispatch_id: int = 0
     open_command_ids: frozenset[int] = field(default_factory=frozenset)
+    drive: Drive | None = None
+    battery_percent: float | None = None
+    bay_reserved: bool = False
+
+
+_TRAVEL = {
+    TargetKind.PICKUP: VehicleState.TO_PICKUP,
+    TargetKind.DEST: VehicleState.TO_DEST,
+    TargetKind.DEPOT: VehicleState.TO_DEPOT,
+    TargetKind.CARGO_DEPOT: VehicleState.TO_CARGO_DEPOT,
+}
+
+
+def _movement(report: Report, vehicle: VehicleView) -> ResultCode:
+    drive = vehicle.drive
+    if not report.command_id or drive is None or report.command_id != drive.command_id:
+        return ResultCode.UNKNOWN_COMMAND
+    if report.dispatch_id != drive.dispatch_id:
+        return ResultCode.OTHER_DISPATCH
+    # The result and event topics are independent. COMPLETED may arrive first.
+    if drive.status not in (
+        CommandStatus.ISSUED,
+        CommandStatus.ACCEPTED,
+        CommandStatus.COMPLETED,
+    ):
+        return ResultCode.INVALID_TRANSITION
+    if drive.wait_sent or _TRAVEL.get(drive.target_kind) is not vehicle.state:
+        return ResultCode.INVALID_TRANSITION
+    if report.event_type is VehicleEventType.ARRIVED and (
+        not report.place_key or report.place_key != drive.place_key
+    ):
+        return ResultCode.INVALID_TRANSITION
+    return ResultCode.APPLIED
+
+
+def check_result(
+    report: Report, vehicle: VehicleView | None, command_epoch: str | None
+) -> ResultCode:
+    """Accept results only for this vehicle's open commands in this generation.
+
+    The caller supplies None for missing or foreign commands.
+    """
+    failed = check_link(report, vehicle)
+    if failed is not None or vehicle is None:
+        return failed or ResultCode.UNKNOWN_VEHICLE
+    if command_epoch is None:
+        return ResultCode.UNKNOWN_COMMAND
+    if command_epoch != report.epoch:
+        return ResultCode.STALE_EPOCH
+    if report.command_id not in vehicle.open_command_ids:
+        return ResultCode.INVALID_TRANSITION
+    return ResultCode.APPLIED
 
 
 def check_link(report: Report, vehicle: VehicleView | None) -> ResultCode | None:
@@ -88,10 +159,18 @@ def check_report(
     if report.event_type not in VEHICLE_FACTS:
         if report.dispatch_id != vehicle.open_dispatch_id:
             return ResultCode.OTHER_DISPATCH
+        if report.event_type in (VehicleEventType.DEPARTED, VehicleEventType.ARRIVED):
+            return _movement(report, vehicle)
         if report.command_id and report.command_id not in vehicle.open_command_ids:
             return ResultCode.UNKNOWN_COMMAND
     if report.event_type is VehicleEventType.STATE_CHANGED:
         if report.state_from is not vehicle.state or report.state_to is None:
+            return ResultCode.INVALID_TRANSITION
+        if (
+            report.state_from is VehicleState.CHARGING
+            and report.state_to is VehicleState.IDLE
+            and (vehicle.bay_reserved or (vehicle.battery_percent or 0) < 70)
+        ):
             return ResultCode.INVALID_TRANSITION
         if vehicle_state.find(report.state_from, report.state_to) is None:
             return ResultCode.INVALID_TRANSITION

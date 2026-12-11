@@ -38,6 +38,11 @@ class Settings:
     # Without a database: password of the in-memory admin@amo.local account.
     dev_password: str = field(default='', repr=False)
     sim_ride_every_s: float = 30.0
+    sim_charging_bays: int = 0  # Only the isolated presentation supplies a bay count.
+    passenger_port: int = 18086
+    vision_key: str = field(default='', repr=False)
+    cargo_key: str = field(default='', repr=False)
+    ros_vehicles: str = ''
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -52,4 +57,8 @@ class Settings:
             simulation=os.environ.get('AMO_SIMULATION', '') == '1',
             dev_password=os.environ.get('AMO_DEV_PASSWORD', ''),
             sim_ride_every_s=float(os.environ.get('AMO_SIM_RIDE_EVERY_S', 30)),
+            passenger_port=_port('AMO_PASSENGER_TCP_PORT', 18086),
+            vision_key=os.environ.get('AMO_VISION_KEY', ''),
+            cargo_key=os.environ.get('AMO_CARGO_KEY', ''),
+            ros_vehicles=os.environ.get('AMO_ROS_VEHICLES', ''),
         )

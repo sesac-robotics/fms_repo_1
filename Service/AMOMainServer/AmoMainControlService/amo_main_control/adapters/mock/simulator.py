@@ -16,9 +16,10 @@ import math
 import random
 import threading
 import uuid
-from dataclasses import dataclass
 
-from amo_main_control.adapters.mock.car import MockCar
+from amo_main_control.adapters.mock.car import MockCar, SimSettings
+from amo_main_control.adapters.mock.charging import MockChargers
+from amo_main_control.adapters.mock.handoffs import at_stop
 from amo_main_control.adapters.mock.mock_vehicle import MockVehicleLink
 from amo_main_control.adapters.mock.signals import MockSignalController
 from amo_main_control.adapters.mock.trips import (
@@ -26,11 +27,14 @@ from amo_main_control.adapters.mock.trips import (
     load_graph,
     place_points,
     plan_trip,
+    remaining_seconds,
     where,
 )
 from amo_main_control.application.fms import Fms
+from amo_main_control.application.messages import VehicleCommand
+from amo_main_control.application.rental import elapse
 from amo_main_control.application.ride_service import RideError
-from amo_main_control.domain.enums import CheckKind, CheckResult, TargetKind
+from amo_main_control.domain.enums import TargetKind
 from amo_main_control.domain.enums import VehicleState as S
 
 _log = logging.getLogger(__name__)
@@ -46,17 +50,6 @@ _FULL_V, _EMPTY_V = 7.6, 6.8  # Pinky battery curve: 100 % and 0 %.
 _READY_V = _EMPTY_V + 0.7 * (_FULL_V - _EMPTY_V)  # 70 % charging guard.
 
 
-@dataclass(frozen=True, slots=True)
-class SimSettings:
-    speed_mps: float = 0.1
-    ride_every_s: float = 30.0  # 0 turns automatic rides off.
-    board_s: float = 5.0
-    drain_v_per_s: float = 0.0005
-    charge_v_per_s: float = 0.005
-    user_id: int = 1  # Must exist in `users` when a database is used.
-    seed: int = 7
-
-
 class Simulator:
     def __init__(
         self, fms: Fms, link: MockVehicleLink, settings: SimSettings | None = None
@@ -69,8 +62,11 @@ class Simulator:
         self._next_ride = self.settings.ride_every_s
         self._clock = 0.0
         self._since: dict[int, tuple[S, float]] = {}  # Car id -> (state, since).
-        self._trips: dict[int, tuple[object, Trip]] = {}  # Car id -> (command, trip).
+        self._trips: dict[
+            int, tuple[VehicleCommand, Trip]
+        ] = {}  # Car id -> (command, trip).
         self.signals = MockSignalController(HEADS)
+        self.chargers: MockChargers | None = None
 
     def start(self, vehicle_nos: tuple[str, ...] = SIM_VEHICLES) -> None:
         for bay, vehicle_no in enumerate(vehicle_nos):
@@ -81,13 +77,22 @@ class Simulator:
 
     def step(self, dt: float) -> None:
         self._clock += dt
+        elapse(self.fms.ctx, dt)
         self.signals.step(dt, self.fms.ctx.now())
         self.link.pump()
         for car in list(self.link.cars.values()):
             self._drive(car, dt)
             self._wait(car, dt)
         self.link.pump()
-        self.link.publish_status()
+        if self.chargers:
+            self.chargers.reserve_returns()
+        self.link.publish_status(
+            {
+                command.command_id: trip.length - trip.travelled
+                for command, trip in self._trips.values()
+                if command.target_kind in (TargetKind.PICKUP, TargetKind.DEST)
+            }
+        )
         self._maybe_ride()
         self.fms.tick()
 
@@ -101,6 +106,7 @@ class Simulator:
 
     def _drive(self, car: MockCar, dt: float) -> None:
         car.speed_mps = 0.0
+        car.travel_seconds = None
         if car.drive is None or car.halted:
             return
         trip = self._trip(car)
@@ -116,12 +122,19 @@ class Simulator:
         if travel > 0:
             car.yaw_rad, car.speed_mps = yaw, travel / dt
         if trip.travelled < trip.length:
+            car.travel_seconds = (
+                remaining_seconds(GRAPH, trip, self.settings.speed_mps)
+                / self.settings.clock_rate
+            )
             return
         del self._trips[car.vehicle_id]
         home = car.drive.target_kind == TargetKind.DEPOT
         self.link.arrive(car.vehicle_id)
         if home:
-            self.link.dock(car.vehicle_id)
+            if self.chargers:
+                self.chargers.dock(car)
+            else:
+                self.link.dock(car.vehicle_id)
 
     def _trip(self, car: MockCar) -> Trip | None:
         """The trip for the car's current drive command, planned when it changes."""
@@ -130,7 +143,8 @@ class Simulator:
             return trip
         pose = (car.x_m, car.y_m, car.yaw_rad)
         try:
-            trip = plan_trip(GRAPH, pose, car.drive.target_place_key)
+            bay = self.chargers.target(car) if self.chargers else None
+            trip = plan_trip(GRAPH, pose, car.drive.target_place_key, bay=bay)
         except (LookupError, ValueError) as error:
             _log.warning('No simulated route for %s: %s', car.vehicle_no, error)
             return None
@@ -156,29 +170,16 @@ class Simulator:
             since = self._clock
         waited = self._clock - since
         if car.state is S.CHARGING:
-            charged = car.battery_v + self.settings.charge_v_per_s * dt
-            car.battery_v = min(_FULL_V, charged)
-            if car.battery_v >= _READY_V and waited >= self.settings.board_s:
+            increase = self.settings.charge_v_per_s * dt
+            ready = waited >= self.settings.board_s
+            if self.chargers:
+                self.chargers.charge(car, increase, ready)
+                return
+            car.battery_v = min(_FULL_V, car.battery_v + increase)
+            if car.battery_v >= _READY_V and ready:
                 self.link.finish_charging(car.vehicle_id)
-        elif car.state is S.WAIT_BOARDING and waited >= self.settings.board_s:
-            self._passenger(car, CheckKind.BOARDING)
-        elif car.state is S.STOPPED_WAIT and waited >= self.settings.board_s:
-            self._passenger(car, CheckKind.ALIGHTING)
-
-    def _passenger(self, car: MockCar, kind: CheckKind) -> None:
-        dispatch = self.fms.store.open_dispatch_of_vehicle(car.vehicle_id)
-        if dispatch is None:
-            return
-        try:
-            self.fms.perception.on_passenger_check(
-                dispatch.request_id,
-                car.vehicle_id,
-                kind,
-                CheckResult.CONFIRMED,
-                f'sim-{dispatch.id}-{kind}',
-            )
-        except RideError as error:  # E.g. the ride was taken away meanwhile.
-            _log.debug('Simulated %s refused: %s', kind, error)
+        elif self.settings.auto_passenger and waited >= self.settings.board_s:
+            at_stop(self.fms, car, self.link.places)
 
     def _maybe_ride(self) -> None:
         every = self.settings.ride_every_s

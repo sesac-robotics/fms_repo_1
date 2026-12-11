@@ -14,6 +14,7 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+from amo_main_control.adapters.tcp.admin_paths import BROWSER_ROUTES
 from amo_main_control.adapters.tcp.asgi import call_app
 from amo_main_control.adapters.tcp.frame import (
     FrameError,
@@ -25,11 +26,11 @@ from amo_main_control.adapters.tcp.frame import (
 
 _log = logging.getLogger(__name__)
 
-# The PyQt FMS (and later the Admin) on port 18087.
+# Native FMS and the Admin Web gateway share the staff listener.
 FMS_ROUTES = (
-    ('POST', r'/api/auth/login'),
-    ('POST', r'/api/auth/logout'),
-    ('GET', r'/api/operations'),
+    *BROWSER_ROUTES,
+    ('GET', r'/api/browser/operations'),
+    ('POST', r'/api/signals/SIG-0[1-4]/commands'),
     ('POST', r'/api/vehicles/\d{1,18}/(stop|resume|restart-approval|recall)'),
     ('PUT', r'/api/vehicles/\d{1,18}/dispatch-enabled'),
 )

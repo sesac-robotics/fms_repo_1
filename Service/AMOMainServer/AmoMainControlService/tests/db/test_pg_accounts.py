@@ -4,6 +4,7 @@ import psycopg
 import pytest
 from staff import SECRET
 
+from amo_main_control.account_cli import main
 from amo_main_control.adapters.db.accounts import PgAccounts
 from amo_main_control.application.auth import AuthError, AuthService, hash_password
 
@@ -65,3 +66,25 @@ def test_the_same_email_twice_is_refused(accounts) -> None:
     store.create_staff('ops@amo.test', 'Ops', 'OPERATOR', hash_password(PASSWORD))
     with pytest.raises(psycopg.errors.UniqueViolation):
         store.create_staff('ops@amo.test', 'Ops 2', 'ADMIN', hash_password(PASSWORD))
+
+
+def test_account_command_only_links_a_free_existing_profile(
+    accounts, monkeypatch, capsys
+):
+    store, database = accounts
+    monkeypatch.setenv('AMO_DB_DSN', database)
+    monkeypatch.setattr('getpass.getpass', lambda _: PASSWORD)
+    passenger = ['--name', 'Rider', '--email', 'Rider@amo.test', '--role', 'PASSENGER']
+    with pytest.raises(SystemExit):
+        main(passenger)
+    with pytest.raises(SystemExit):
+        main([*passenger[:-1], 'ADMIN', '--profile-user-id', '1'])
+    assert main([*passenger, '--profile-user-id', '99']) == 1
+    assert main([*passenger, '--profile-user-id', '1']) == 0
+    passenger[3] = 'another@amo.test'
+    assert main([*passenger, '--profile-user-id', '1']) == 1
+    assert store.find_by_email('another@amo.test') is None
+    account = store.find_by_email('rider@amo.test')
+    assert account.role == 'PASSENGER' and account.profile_user_id == 1
+    output = capsys.readouterr()
+    assert PASSWORD not in output.out + output.err

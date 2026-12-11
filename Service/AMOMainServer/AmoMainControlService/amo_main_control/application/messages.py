@@ -44,6 +44,7 @@ class CommandResultReport:
     seq: int
     result: CommandResult
     reason_code: str = ''
+    source_ns: int | None = None  # Unix nanoseconds, omitted by in-process mocks.
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,6 +62,7 @@ class VehicleEventReport:
     state_to: VehicleState | None = None
     place_key: str = ''
     stop_reason: StopReason = StopReason.NONE
+    source_ns: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,3 +80,5 @@ class VehicleStatusReport:
     battery_v: float
     stop_reason: StopReason = StopReason.NONE
     extra: dict[str, float] = field(default_factory=dict)
+    dispatch_id: int | None = None  # Only legacy in-process reports omit this.
+    source_ns: int | None = None

@@ -15,16 +15,19 @@ STOPPED = QColor('#9a6700')  # Stopped, no approval needed.
 OFFLINE = QColor('#8c959f')  # Not connected or never registered.
 MOVING = QColor('#0969da')
 READY = QColor('#1a7f37')
+CHARGING = QColor('#08777c')
 STALE_S = 3.0  # A position older than this is drawn faded with its age.
 
 
 def vehicle_color(v: Vehicle) -> QColor:
-    if v.needs_operator:
+    if v.needs_operator or v.charger_fault:
         return ALERT
     if v.connection != 'CONNECTED':
         return OFFLINE
     if v.stopped:
         return STOPPED
+    if v.bay and v.bay.status == 'CHARGING':
+        return CHARGING
     if v.status.startswith('TO_') or v.status == 'PARKING':
         return MOVING
     return READY

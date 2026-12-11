@@ -26,6 +26,7 @@ GUIDES = (
     'docker',
     'tests/integration',
 )
+ADMIN_WEB = PurePosixPath('Service/WebServer/AmoWebService/frontend/admin/src')
 SOURCE = frozenset(
     '.bash .c .cc .cpp .css .h .hh .hpp .html .ino .java .js .kt .kts .py .sh '
     '.sql .swift .toml .ts .vue .xml .yaml .yml'.split()
@@ -42,7 +43,10 @@ def check_files(files: dict[str, bytes]) -> list[str]:
         path = PurePosixPath(name)
         if path.parts[0] in {'GUI', 'Server', 'Device'}:
             errors.append(f'Legacy root in {name}')
-        if path.suffix.lower() in {'.java', '.vue'} or path.name == 'pom.xml':
+        vue_outside_demo = (
+            path.suffix.lower() == '.vue' and ADMIN_WEB not in path.parents
+        )
+        if path.suffix.lower() == '.java' or path.name == 'pom.xml' or vue_outside_demo:
             errors.append(f'Excluded application source in {name}')
         if path.suffix.lower() in SOURCE:
             lines = data.count(b'\n') + int(bool(data) and not data.endswith(b'\n'))

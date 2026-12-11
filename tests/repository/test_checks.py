@@ -32,6 +32,15 @@ class RepositoryTests(unittest.TestCase):
         self.files.update({'GUI/a.py': b'', 'a.java': b'', 'a.vue': b''})
         self.assertEqual(len(check_files(self.files)), 4)
 
+    def test_vue_companion(self) -> None:
+        """Limit the restored Vue client to the approved Admin Web source folder."""
+        root = 'Service/WebServer/AmoWebService/frontend/admin'
+        self.files[f'{root}/src/views/Operations.vue'] = b'<template/>'
+        self.assertEqual(check_files(self.files), [])
+        self.files[f'{root}/src/Server.java'] = b''
+        self.files[f'{root}/other/View.vue'] = b''
+        self.assertEqual(len(check_files(self.files)), 2)
+
     def test_links(self) -> None:
         """Normalize relative parent links and detect missing documents."""
         self.files['docs/example.md'] = b'[root](../README.md#heading)'

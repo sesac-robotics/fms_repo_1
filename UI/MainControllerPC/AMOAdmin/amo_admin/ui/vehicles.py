@@ -12,21 +12,18 @@ from datetime import datetime
 
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (
-    QAbstractItemView,
     QHBoxLayout,
     QLabel,
     QMessageBox,
     QPushButton,
-    QTableWidget,
-    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
 
 from amo_admin.model import Snapshot, Vehicle
-from amo_admin.ui import labels
-
-COLUMNS = ('차량', '상태', '연결', '배터리', '배차', '새 호출 불가 사유')
+from amo_admin.ui import inspection, labels, services
+from amo_admin.ui.arrival import ArrivalLabel
+from amo_admin.ui.vehicle_tabs import VehicleTabs
 
 
 def ask(parent: QWidget, title: str, text: str) -> bool:
@@ -42,17 +39,22 @@ class VehiclePanel(QWidget):
         super().__init__(parent)
         self.confirm: Callable[[QWidget, str, str], bool] = ask
         self.vehicle: Vehicle | None = None
-        self.table = QTableWidget(0, len(COLUMNS))
-        self.table.setHorizontalHeaderLabels(COLUMNS)
-        self.table.verticalHeader().setVisible(False)
-        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
-        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.table.horizontalHeader().setStretchLastSection(True)
-        self.table.cellClicked.connect(self._row_clicked)
-        self.detail = QLabel('차량을 고르세요')
-        self.detail.setObjectName('muted')
-        self.detail.setWordWrap(True)
+        self.views = VehicleTabs()
+        self.views.selected.connect(self.selected)
+        self.table = self.views.table
+        self.back = QPushButton('←  돌아가기')
+        self.readout = QLabel('차량 관리', objectName='vehicleNumber')
+        self.trip = QLabel()
+        self.arrival = ArrivalLabel()
+        self.arrival.setStyleSheet('color: #175a97; font-weight: 600;')
+        self.arrival.hide()
+        self.notice = QLabel()
+        self.detail = QLabel('차량을 고르세요', objectName='muted')
+        for label in (self.readout, self.trip, self.notice, self.detail):
+            label.setTextFormat(Qt.TextFormat.PlainText)
+            label.setWordWrap(True)
+        self.trip.hide()
+        self.notice.hide()
         self.buttons = {
             'stop': QPushButton('정지'),
             'resume': QPushButton('재개'),
@@ -61,47 +63,73 @@ class VehiclePanel(QWidget):
             'dispatch-enabled': QPushButton('배차 끄기'),
         }
         self.buttons['stop'].setObjectName('danger')
-        row = QHBoxLayout()
+        self.controls = QWidget()
+        row = QHBoxLayout(self.controls)
+        row.setContentsMargins(0, 0, 0, 0)
         for name, button in self.buttons.items():
             button.clicked.connect(lambda _=False, n=name: self._press(n))
             row.addWidget(button)
         layout = QVBoxLayout(self)
-        layout.addWidget(self.table, 1)
-        layout.addWidget(self.detail)
-        layout.addLayout(row)
+        layout.setContentsMargins(0, 3, 0, 0)
+        layout.setSpacing(6)
+        header = QHBoxLayout()
+        header.addWidget(self.back)
+        header.addWidget(self.readout, 1)
+        header.addWidget(self.detail)
+        layout.addLayout(header)
+        layout.addWidget(self.trip)
+        layout.addWidget(self.arrival)
+        layout.addWidget(self.notice)
+        layout.addWidget(self.views, 1)
+        layout.addWidget(self.controls)
 
     def show_snapshot(
         self, snapshot: Snapshot, selected: int | None, now: datetime
     ) -> None:
-        self.table.setRowCount(len(snapshot.vehicles))
-        for r, v in enumerate(snapshot.vehicles):
-            battery = '-' if v.battery_percent is None else f'{v.battery_percent:.0f}%'
-            cells = (v.number, labels.state(v.status),
-                     labels.CONNECTIONS.get(v.connection, v.connection), battery,
-                     '켜짐' if v.dispatch_enabled else '꺼짐',
-                     labels.unavailable(v.unavailable_reason))  # fmt: skip
-            for c, text in enumerate(cells):
-                item = QTableWidgetItem(text)
-                item.setData(Qt.ItemDataRole.UserRole, v.id)
-                self.table.setItem(r, c, item)
-            if v.id == selected:
-                self.table.selectRow(r)
-        self.table.resizeColumnsToContents()
-        self.vehicle = snapshot.vehicle(selected) if selected is not None else None
-        self._show_detail(now)
-
-    def _row_clicked(self, row: int, _column: int) -> None:
-        item = self.table.item(row, 0)
-        if item is not None:
-            self.selected.emit(int(item.data(Qt.ItemDataRole.UserRole)))
-
-    def _show_detail(self, now: datetime) -> None:
-        v = self.vehicle
-        for button in self.buttons.values():
-            button.setEnabled(v is not None)
-        if v is None:
+        """Bind the inspector to a single car without invoking any operator action."""
+        car = snapshot.vehicle(selected) if selected is not None else None
+        self.vehicle = car
+        ride = inspection.current_ride(snapshot, car) if car else None
+        self.arrival.bind(ride, car, now)
+        self.views.refresh(snapshot, car, ride, now)
+        self._update_buttons()
+        self.trip.setVisible(ride is not None)
+        if ride:
+            passenger = ride.passenger_name or f'호출 #{ride.id}'
+            self.trip.setText(
+                f'{services.name(ride)}  ·  {passenger}  ·  {labels.route(ride)}'
+            )
+            self.trip.setToolTip(f'호출 #{ride.id}')
+        else:
+            self.trip.clear()
+            self.trip.setToolTip('')
+        if car is None:
+            self.readout.setText('차량 관리')
             self.detail.setText('차량을 고르세요')
+            self.notice.clear()
+            self.notice.hide()
             return
+        self.readout.setText(f'{car.number}  ·  {services.activity(car, ride)}')
+        connected = labels.CONNECTIONS.get(car.connection, car.connection)
+        battery = '—' if car.battery_percent is None else f'{car.battery_percent:.0f}%'
+        self.detail.setText(f'{connected}  ·  배터리 {battery}')
+        issue = inspection.warning(car)
+        bay = inspection.bay_summary(car.bay) if car.bay else ''
+        self.notice.setText(issue or bay)
+        self.notice.setVisible(bool(issue or bay))
+        color = '#a12a20' if issue else '#175a97'
+        if self.notice.property('accent') != color:
+            self.notice.setProperty('accent', color)
+            self.notice.setStyleSheet(f'color: {color}; font-weight: 600;')
+
+    def _update_buttons(self) -> None:
+        v = self.vehicle
+        self.controls.setVisible(v is not None)
+        if v is None:
+            for button in self.buttons.values():
+                button.setEnabled(False)
+            return
+        self.buttons['dispatch-enabled'].setEnabled(True)
         connected = v.connection == 'CONNECTED'
         self.buttons['stop'].setEnabled(connected)
         self.buttons['resume'].setEnabled(v.stopped and not v.needs_operator)
@@ -109,16 +137,6 @@ class VehiclePanel(QWidget):
         self.buttons['recall'].setEnabled(v.dispatch_enabled)
         toggle = '배차 끄기' if v.dispatch_enabled else '배차 켜기'
         self.buttons['dispatch-enabled'].setText(toggle)
-        age = v.age_s(now)
-        parts = [f'<b>{v.number}</b> · {labels.state(v.status)}']
-        if v.stopped:
-            parts.append(f'정지: {labels.STOP_REASONS.get(v.stop_reason, "")}')
-        if v.needs_operator:
-            parts.append('<span style="color:#cf222e">운영자 확인 필요</span>')
-        if v.unavailable_reason:
-            parts.append(f'새 호출 불가: {labels.unavailable(v.unavailable_reason)}')
-        parts.append(f'마지막 보고 {labels.age(age)}')
-        self.detail.setText(' · '.join(parts))
 
     def _press(self, name: str) -> None:
         v = self.vehicle

@@ -13,6 +13,7 @@ from PyQt6.QtGui import QBrush, QColor, QFont, QPainterPath, QPen, QPolygonF
 from PyQt6.QtWidgets import QGraphicsItem, QGraphicsItemGroup, QGraphicsScene
 
 from amo_admin.road_map import Point, RoadMap
+from amo_admin.ui import city_map, labels
 
 PX_PER_M = 320.0
 LANE_W = 0.195 * PX_PER_M
@@ -22,7 +23,7 @@ LAYERS = {  # key: (label, z order)
     'lanes': ('차로 중심선', 2),
     'signals': ('신호·정지선', 3),
     'places': ('장소', 4),
-    'props': ('건물·소품', 5),
+    'props': ('건물·소품', 0.5),
 }
 MANEUVER = {'left': '#8250df', 'right': '#bf8700', 'straight': '#1a7f37'}
 PLACE_KIND = {
@@ -55,7 +56,7 @@ def _pen(color: str, width: float, style=Qt.PenStyle.SolidLine) -> QPen:
 def _text(
     scene: QGraphicsScene, group, text: str, at: QPointF, size=8, color='#57606a'
 ):
-    item = scene.addText(text, QFont('', size))
+    item = city_map.MapCaption(scene, text, QFont('', size, 600))
     item.setDefaultTextColor(QColor(color))
     item.setPos(at - item.boundingRect().center())
     group.addToGroup(item)
@@ -69,12 +70,14 @@ def build(scene: QGraphicsScene, road: RoadMap) -> dict[str, QGraphicsItemGroup]
         group.setZValue(z)
         scene.addItem(group)
         groups[key] = group
-    _road(scene, road, groups['road'])
-    _zones(scene, road, groups['zones'])
+    illustrated = city_map.add_city(road, groups, PX_PER_M)
+    if not illustrated:
+        _road(scene, road, groups['road'])
+        _zones(scene, road, groups['zones'])
+        _props(scene, road, groups['props'])
     _lanes(scene, road, groups['lanes'])
-    _signals(scene, road, groups['signals'])
-    _places(scene, road, groups['places'])
-    _props(scene, road, groups['props'])
+    _signals(scene, road, groups['signals'], illustrated)
+    _places(scene, road, groups['places'], illustrated)
     return groups
 
 
@@ -116,6 +119,8 @@ def _zones(scene, road: RoadMap, group) -> None:
 
 def _lanes(scene, road: RoadMap, group) -> None:
     for lane in road.lanes:
+        if lane.road == 'yard':
+            continue
         color = MANEUVER.get(lane.maneuver, '#6e7781')
         style = (
             Qt.PenStyle.DashLine if lane.road == 'junction' else Qt.PenStyle.SolidLine
@@ -130,9 +135,10 @@ def _lanes(scene, road: RoadMap, group) -> None:
         _add(group, scene.addPolygon(head, _pen(color, 1), QBrush(QColor(color))))
 
 
-def _signals(scene, road: RoadMap, group) -> None:
-    for line in road.stop_lines:
-        _add(group, scene.addPath(_path(line.shape), _pen('#cf222e', 5)))
+def _signals(scene, road: RoadMap, group, illustrated: bool) -> None:
+    if not illustrated:
+        for line in road.stop_lines:
+            _add(group, scene.addPath(_path(line.shape), _pen('#cf222e', 5)))
     for signal in road.signals:
         head, pole = to_scene(signal.point), to_scene(signal.shape[0])
         if pole != head:
@@ -142,12 +148,14 @@ def _signals(scene, road: RoadMap, group) -> None:
                                _pen('#1f2328', 1.5), QBrush(QColor('#afb8c1')))  # fmt: skip
         dot.setData(1, signal.id)  # Signal id, for the state colour.
         _add(group, dot)
-        _text(scene, group, signal.id, head + QPointF(0, 16), 8, '#1f2328')
+        dot.setToolTip(signal.id)
 
 
-def _places(scene, road: RoadMap, group) -> None:
+def _places(scene, road: RoadMap, group, illustrated: bool) -> None:
     for place in road.places:
-        if place.shape:
+        if illustrated and place.kind in {'cargo_unload', 'parking_bay'}:
+            continue
+        if place.shape and not illustrated:
             dash = Qt.PenStyle.DashLine
             _add(
                 group, scene.addPath(_path(place.shape, True), _pen('#0969da', 1, dash))
@@ -156,18 +164,25 @@ def _places(scene, road: RoadMap, group) -> None:
             continue
         at, size = to_scene(place.point), 16.0
         if place.kind == 'stop':
-            _add(group, scene.addRect(at.x() - size / 2, at.y() - size / 2, size, size,
-                                      _pen('#0969da', 1.5), QBrush(QColor('#ddf4ff'))))  # fmt: skip
+            _add(group, scene.addEllipse(at.x() - size / 2, at.y() - size / 2, size, size,
+                                      _pen('#ffffff', 2), QBrush(QColor('#14506d'))))  # fmt: skip
         name = PLACE_KIND.get(place.kind, '')
-        label = place.id if place.kind in ('stop', 'parking_bay') else name
-        _text(
-            scene, group, label, at + QPointF(0, 0 if place.shape else 16), 8, '#0969da'
+        label = (
+            labels.place(place.id) if place.kind in ('stop', 'parking_bay') else name
         )
+        if place.kind == 'depot' and place.shape:
+            top = _path(place.shape, True).boundingRect().top()
+            at.setY((top + at.y()) / 2 if illustrated else top - 11)
+        caption = _text(
+            scene, group, label, at + QPointF(0, 0 if place.shape else 16), 9, '#143b54'
+        )
+        if place.kind == 'stop':
+            caption.setData(2, place.id)
 
 
 def _props(scene, road: RoadMap, group) -> None:
     for wall in road.walls:
-        _add(group, scene.addPath(_path(wall), _pen('#57606a', 6)))
+        _add(group, scene.addPath(_path(wall), _pen('#698277', 3)))
     for prop in road.props:
         if prop.kind == 'tree':
             at, r = to_scene(prop.point), (prop.radius_m or 0.03) * PX_PER_M

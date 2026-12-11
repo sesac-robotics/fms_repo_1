@@ -7,87 +7,11 @@ an older or newer server still draws. Times are UTC.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
-from amo_admin.signal_state import SignalState, parse_signals
-
-
-@dataclass(frozen=True, slots=True)
-class Vehicle:
-    id: int
-    number: str
-    status: str
-    connection: str
-    battery_percent: float | None = None
-    stop_reason: str | None = None
-    x_m: float | None = None
-    y_m: float | None = None
-    yaw_rad: float | None = None
-    speed_mps: float | None = None
-    dispatch_enabled: bool = True
-    needs_operator: bool = False
-    last_report_at: datetime | None = None
-    unavailable_reason: str | None = None
-
-    @property
-    def stopped(self) -> bool:
-        return self.stop_reason is not None
-
-    @property
-    def needs_attention(self) -> bool:
-        """Shown in the alert list: the operator should look at it."""
-        # A vehicle that never registered (UNKNOWN) may simply be switched off.
-        lost = self.connection == 'DISCONNECTED'
-        return self.needs_operator or self.stopped or lost
-
-    def age_s(self, now: datetime) -> float | None:
-        if self.last_report_at is None:
-            return None
-        return max(0.0, (now - self.last_report_at).total_seconds())
-
-
-@dataclass(frozen=True, slots=True)
-class Request:
-    id: int
-    pickup: str
-    destination: str | None
-    status: str
-
-
-@dataclass(frozen=True, slots=True)
-class Event:
-    id: int
-    time: datetime | None
-    type: str
-    vehicle: str | None
-    detail: str | None
-
-
-@dataclass(frozen=True, slots=True)
-class Command:
-    id: int
-    vehicle: str | None
-    type: str
-    target: str | None
-    status: str
-    outcome: str | None
-    issued_at: datetime | None
-    settled_at: datetime | None
-
-
-@dataclass(frozen=True, slots=True)
-class Snapshot:
-    vehicles: tuple[Vehicle, ...] = ()
-    requests: tuple[Request, ...] = ()
-    events: tuple[Event, ...] = ()
-    commands: tuple[Command, ...] = ()
-    signals: tuple[SignalState, ...] = ()
-    received_at: datetime = field(default_factory=lambda: datetime.now(UTC))
-
-    def vehicle(self, vehicle_id: int) -> Vehicle | None:
-        return next((v for v in self.vehicles if v.id == vehicle_id), None)
+from amo_admin.records import Bay, Command, Event, Request, Snapshot, Vehicle
+from amo_admin.signal_state import parse_signals
 
 
 def parse(document: Any, received_at: datetime | None = None) -> Snapshot:
@@ -115,6 +39,18 @@ def _rows(document: dict, key: str, build) -> list:
     return out
 
 
+def _bay(value: Any) -> Bay | None:
+    if not isinstance(value, dict) or not _text(value.get('place')):
+        return None
+    return Bay(
+        _text(value.get('place')),
+        _text(value.get('purpose')),
+        _text(value.get('status')),
+        _time(value.get('enteredAt')),
+        _time(value.get('allocatedAt')),
+    )
+
+
 def _vehicle(r: dict) -> Vehicle:
     return Vehicle(
         id=r['id'],
@@ -131,17 +67,48 @@ def _vehicle(r: dict) -> Vehicle:
         needs_operator=r.get('needsOperator') is True,
         last_report_at=_time(r.get('lastReportAt')),
         unavailable_reason=_text(r.get('unavailableReason')),
+        battery_voltage_v=_number(r.get('batteryVoltageV')),
+        battery_level=_text(r.get('batteryLevel')),
+        reported_state=_text(r.get('reportedState')),
+        position_at=_time(r.get('positionAt')),
+        state_since=_time(r.get('stateSince')),
+        bay=_bay(r.get('bay')),
     )
 
 
 def _request(r: dict) -> Request:
-    return Request(r['id'], str(r.get('pickup') or '?'), _text(r.get('destination')),
-                   str(r.get('status') or 'UNKNOWN'))  # fmt: skip
+    eta = r.get('arrivalEtaS')
+    return Request(
+        r['id'],
+        str(r.get('pickup') or '?'),
+        _text(r.get('destination')),
+        str(r.get('status') or 'UNKNOWN'),
+        _text(r.get('passengerName')),
+        _text(r.get('vehicleNo')),
+        service_type=_text(r.get('serviceType')),
+        received_at=_time(r.get('receivedAt')),
+        assigned_at=_time(r.get('assignedAt')),
+        dispatch_id=r.get('dispatchId') if type(r.get('dispatchId')) is int else None,
+        pickup_eta_s=_number(r.get('pickupEtaS')),
+        rental_duration_s=_number(r.get('rentalDurationS')),
+        rental_remaining_s=_number(r.get('rentalRemainingS')),
+        service_phase=_text(r.get('servicePhase')),
+        arrival_eta_s=eta if type(eta) is int and eta > 0 else None,
+        arrival_target=_text(r.get('arrivalTarget')),
+        arrival_reported_at=_time(r.get('arrivalReportedAt'), require_zone=True),
+    )
 
 
 def _event(r: dict) -> Event:
-    return Event(r['id'], _time(r.get('time')), str(r.get('type') or '?'),
-                 _text(r.get('vehicle')), _text(r.get('detail')))  # fmt: skip
+    request_id = r.get('requestId')
+    return Event(
+        r['id'],
+        _time(r.get('time')),
+        str(r.get('type') or '?'),
+        _text(r.get('vehicle')),
+        _text(r.get('detail')),
+        request_id if type(request_id) is int else None,
+    )
 
 
 def _command(r: dict) -> Command:
@@ -162,11 +129,13 @@ def _text(value: Any) -> str | None:
     return value if isinstance(value, str) and value else None
 
 
-def _time(value: Any) -> datetime | None:
+def _time(value: Any, *, require_zone: bool = False) -> datetime | None:
     if not isinstance(value, str):
         return None
     try:
         parsed = datetime.fromisoformat(value.replace('Z', '+00:00'))
     except ValueError:
+        return None
+    if require_zone and parsed.tzinfo is None:
         return None
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)

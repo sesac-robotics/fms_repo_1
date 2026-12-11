@@ -1,27 +1,10 @@
-"""Main window: alerts on the left, the fleet map, vehicles and history.
-
-Above the map a row of check boxes shows or hides the road map layers.
-
-The window only draws snapshots and forwards button presses to the API; it
-keeps no fleet state of its own except which vehicle is selected.
-"""
+"""Bind a single IF-03 session to the map, vehicle inspector and history."""
 
 from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import (
-    QApplication,
-    QCheckBox,
-    QHBoxLayout,
-    QLabel,
-    QMainWindow,
-    QPushButton,
-    QSplitter,
-    QVBoxLayout,
-    QWidget,
-)
+from PyQt6.QtWidgets import QApplication, QCheckBox, QLabel, QMainWindow, QPushButton
 
 from amo_admin.api import FmsApi
 from amo_admin.model import Snapshot
@@ -29,8 +12,10 @@ from amo_admin.road_map import RoadMap
 from amo_admin.signal_state import head_lights
 from amo_admin.ui import labels
 from amo_admin.ui.alerts import AlertPanel
+from amo_admin.ui.arrival import ArrivalLabel
+from amo_admin.ui.console import Console
+from amo_admin.ui.console_style import CONSOLE_STYLE
 from amo_admin.ui.fleet_map import FleetMap
-from amo_admin.ui.map_layers import LAYERS
 from amo_admin.ui.signals import SIGNAL_STALE_S, SignalPanel
 from amo_admin.ui.tables import HistoryTabs
 from amo_admin.ui.vehicles import VehiclePanel
@@ -50,7 +35,7 @@ class MainWindow(QMainWindow):
         self.signals = SignalPanel({h.id: h.kind for h in road.signals})
         self.vehicles = VehiclePanel()
         self.history = HistoryTabs()
-        self.title = QLabel('AMoDE 관제')
+        self.title = QLabel('실시간 관제')
         self.title.setObjectName('title')
         self.link_label = QLabel('연결 중…')
         self.notice = QLabel('')
@@ -59,7 +44,13 @@ class MainWindow(QMainWindow):
         self.account.setObjectName('muted')
         self.logout = QPushButton('로그아웃')
         self.logout.clicked.connect(api.sign_out)
-        self.setCentralWidget(self._layout())
+        self.console = Console(self)
+        self.setStyleSheet(CONSOLE_STYLE)
+        self.setCentralWidget(self.console)
+        self.history.vehicle_selected.connect(self.select)
+        self.vehicles.back.clicked.connect(
+            lambda: self.console.navigate(self.console.previous)
+        )
         self.alerts.selected.connect(self.select)
         self.map.vehicle_clicked.connect(self.select)
         self.vehicles.selected.connect(self.select)
@@ -70,62 +61,28 @@ class MainWindow(QMainWindow):
         api.command_done.connect(self.show_command)
         api.signed_in.connect(self.show_account)
 
-    def _layout(self) -> QWidget:
-        top = QHBoxLayout()
-        for widget in (self.title, self.link_label):
-            top.addWidget(widget)
-        top.addStretch(1)
-        top.addWidget(self.account)
-        top.addWidget(self.logout)
-        right = QSplitter(Qt.Orientation.Vertical)
-        right.addWidget(self.vehicles)
-        right.addWidget(self.history)
-        middle = QSplitter(Qt.Orientation.Horizontal)
-        middle.addWidget(self.alerts)
-        middle.addWidget(self._map_box())
-        middle.addWidget(right)
-        middle.setSizes([280, 640, 480])
-        root = QWidget()
-        layout = QVBoxLayout(root)
-        layout.addLayout(top)
-        layout.addWidget(self.notice)
-        layout.addWidget(middle, 1)
-        return root
-
-    def _map_box(self) -> QWidget:
-        row = QHBoxLayout()
-        row.addWidget(QLabel(f'{self.map.road.map_id} v{self.map.road.version}'))
-        for key, (label, _) in LAYERS.items():
-            box = QCheckBox(label)
-            box.setChecked(True)
-            box.toggled.connect(lambda on, key=key: self.map.set_layer(key, on))
-            self.layer_boxes[key] = box
-            row.addWidget(box)
-        row.addStretch(1)
-        box = QWidget()
-        layout = QVBoxLayout(box)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.addLayout(row)
-        layout.addWidget(self.map, 1)
-        layout.addWidget(self.signals)
-        return box
-
     def closeEvent(self, event) -> None:  # noqa: N802 - Qt name
         super().closeEvent(event)
         QApplication.quit()  # Closing the window ends the app (and its session).
 
     def select(self, vehicle_id: int) -> None:
+        if self.snapshot.vehicle(vehicle_id) is None:
+            return
+        self.console.navigate('fleet')
         self.selected = vehicle_id
         self.show_snapshot(self.snapshot)
 
     def send(self, action: str, vehicle_id: int, body: dict) -> None:
         number = getattr(self.snapshot.vehicle(vehicle_id), 'number', vehicle_id)
         self.notice.setText(f'{number}: {labels.ACTIONS[action]} 보내는 중…')
+        self.notice.show()
         self.api.command(action, vehicle_id, **body)
 
     def show_snapshot(self, snapshot: Snapshot) -> None:
         self.snapshot = snapshot
         now = datetime.now(UTC)
+        self.console.overview.refresh(snapshot, now)
+        self.console.alert_count(sum(car.needs_attention for car in snapshot.vehicles))
         self.alerts.show_snapshot(snapshot, now)
         self.map.show_snapshot(snapshot, self.selected, now)
         heads = self.map.road.head_phases()
@@ -136,16 +93,20 @@ class MainWindow(QMainWindow):
         self.history.show_snapshot(snapshot)
 
     def show_link(self, ok: bool) -> None:
+        self.console.show_link(ok)
         if ok:
             self.link_label.setObjectName('muted')
-            self.link_label.setText(datetime.now().strftime('갱신 %H:%M:%S'))
+            self.link_label.setText(datetime.now().strftime('%H:%M:%S'))
         else:
+            for label in self.findChildren(ArrivalLabel):
+                label.invalidate()
             self.link_label.setObjectName('bad')
-            self.link_label.setText('서버 응답 없음 · 화면이 멈춘 상태입니다')
+            self.link_label.setText('서버 응답 없음')
         self.link_label.style().polish(self.link_label)
 
     def show_command(self, action: str, vehicle_id: int, status: int, code: str):
         number = getattr(self.snapshot.vehicle(vehicle_id), 'number', vehicle_id)
+        self.notice.show()
         name = labels.ACTIONS.get(action, action)
         if 200 <= status < 300:
             self.notice.setText(

@@ -5,6 +5,8 @@ Unknown codes are shown as they are, so a new server value is never hidden.
 
 from __future__ import annotations
 
+from amo_admin.model import Request
+
 STATES = {
     'CHARGING': '충전',
     'IDLE': '대기',
@@ -48,6 +50,57 @@ REQUESTS = {
     'COMPLETED': '완료',
     'CANCELLED': '취소',
 }
+EVENT_DETAILS = {
+    'APPLIED': '반영됨',
+    'MAIN_CONTROL': '관제 서버',
+    'COMMAND_REJECTED': '명령 거부',
+}
+EVENTS = {
+    'PASSENGER_BOARDING': '승차 판정',
+    'PASSENGER_ALIGHTING': '하차 판정',
+    'RENTAL_STARTED': '대여 시작',
+    'RENTAL_RETURNED': '반납 완료',
+    'RENTAL_EXPIRED': '시간 만료',
+    'CARGO_LOADED': '상차 완료',
+    'CART_COUPLED': '카트 연결',
+    'LOADED_PROFILE_SET': '운송 준비',
+    'CARGO_PICKED_UP': '수거 완료',
+    'CARGO_DELIVERED': '인계 완료',
+    'CART_DECOUPLED': '카트 분리',
+    'NORMAL_PROFILE_SET': '일반 주행',
+    'CONNECTED': '연결됨',
+    'DISCONNECTED': '연결 끊김',
+    'ARRIVED': '도착',
+    'DEPARTED': '출발',
+    'STATE_CHANGED': '상태 변경',
+    'COMMAND_RESULT': '명령 결과',
+    'REQUEST_RECEIVED': '호출 접수',
+    'DISPATCH_ASSIGNED': '차량 배정',
+    'REQUEST_COMPLETED': '운행 완료',
+    'NEEDS_OPERATOR': '운영자 확인',
+    'LINK_LOST': '연결 끊김',
+    'STATE_MISMATCH': '상태 불일치',
+    'EMERGENCY_STOP': '비상 정지',
+    'COMMAND_NO_ACK': '응답 없음',
+    'COMMAND_SEND_FAILED': '전송 실패',
+    'STATE_ADOPTED': '상태 반영',
+    'SLOT_OCCUPIED': '입차 확인',
+    'SLOT_CHARGE_STARTED': '충전 시작',
+    'SLOT_CHARGE_ENDED': '충전 종료',
+    'SLOT_CHARGE_ERROR': '충전 오류',
+    'SLOT_RELEASED': '출차 확인',
+    'DISPATCH_ENDED': '배차 종료',
+    'OPERATOR_COMMAND': '관제 명령',
+    'RESTART_APPROVED': '재출발 승인',
+}
+COMMANDS = {
+    'MOVE_TO': '이동',
+    'STOP': '정지',
+    'RESUME': '재개',
+    'PARK': '주차',
+    'ENTER_WAIT': '대기',
+    'END_OPERATION': '운행 종료',
+}
 COMMAND_STATUS = {
     'ISSUED': '보냄 · 응답 대기',
     'ACCEPTED': '수락',
@@ -69,6 +122,7 @@ DETAILS = {
     'NOTHING_TO_APPROVE': '승인을 기다리는 차량이 아닙니다.',
     'RESTART_APPROVAL_REQUIRED': '정지가 아니라 승인 대기입니다. 재출발 승인을 하세요.',
     'NOT_STOPPED': '멈춰 있는 차량이 아닙니다.',
+    'CARGO_RECOVERY_REQUIRED': '화물 배차 중에는 카트 상태를 확인해야 하므로 일반 회수를 할 수 없습니다.',
     'PASSENGER_ON_BOARD': '승객이 타고 있어 회수할 수 없습니다.',
     'VEHICLE_LINK_NOT_READY': '서버에 차량 연결이 없습니다(시뮬레이션 또는 ROS 2 필요).',
     'NOT_FOUND': '없는 차량입니다.',
@@ -76,6 +130,37 @@ DETAILS = {
     'DATABASE_UNAVAILABLE': '서버가 DB에 연결하지 못했습니다.',
     'NO_ANSWER': '서버가 응답하지 않습니다. 주소와 서버 실행을 확인하세요.',
 }
+
+
+PLACES = {
+    'S1': '역·상가',
+    'S2': '병원',
+    'S3': '학교',
+    'S4': '주택가',
+    'DEPOT': '차고',
+    'CARGO_LOAD': '상차장',
+    'CARGO_UNLOAD': '하차장',
+}
+
+
+def place(key: str | None) -> str:
+    """Use the Android stop names and retain unrecognized map identifiers."""
+    return PLACES.get(key, key) if key else '—'
+
+
+def route(ride: Request) -> str:
+    """Show both ends of the route, even before a vehicle is assigned."""
+    if ride.service_type == 'RENT' and not ride.destination:
+        return f'{place(ride.pickup)} 인수'
+    return f'{place(ride.pickup)} → {place(ride.destination)}'
+
+
+def target(value: str | None) -> str:
+    """Translate known map keys without hiding other command targets."""
+    if not value:
+        return '—'
+    key = value.split(' ')[-1]
+    return PLACES.get(key, value)
 
 
 def state(code: str) -> str:

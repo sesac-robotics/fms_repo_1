@@ -35,7 +35,12 @@ class FmsApi(QObject):
     # action, vehicle id, HTTP status (0: no answer), detail code or ''
     command_done = pyqtSignal(str, int, int, str)
 
-    def __init__(self, parent: QObject | None = None) -> None:
+    def __init__(
+        self, parent: QObject | None = None, *, poll_ms: int = POLL_MS
+    ) -> None:
+        """Refresh every poll_ms milliseconds, allowing only one pending snapshot."""
+        if poll_ms <= 0:
+            raise ValueError('Polling interval must be positive')
         super().__init__(parent)
         self.server = Server()
         self.token = ''
@@ -43,7 +48,7 @@ class FmsApi(QObject):
         self._courier = Courier(self)
         self._polling: int | None = None  # Job id of the poll in flight.
         self._timer = QTimer(self)
-        self._timer.setInterval(POLL_MS)
+        self._timer.setInterval(poll_ms)
         self._timer.timeout.connect(self.refresh)
 
     # Sign-in and session

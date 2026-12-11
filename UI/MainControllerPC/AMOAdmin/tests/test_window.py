@@ -130,3 +130,59 @@ def test_vehicles_are_redrawn_without_touching_the_map(window) -> None:
     before = len(win.map.scene().items())
     api.snapshot.emit(win.snapshot)
     assert len(win.map.scene().items()) == before
+
+
+def test_overview_opens_a_live_vehicle_and_returns_without_commands(window) -> None:
+    win, api = window
+    console = win.console
+    card = console.overview.cards[1]
+    api.snapshot.emit(win.snapshot)
+    assert console.overview.cards[1] is card
+    card.click()
+    assert win.selected == 1 and console.inspector.currentWidget() is win.vehicles
+    assert 'PINKY-01' in win.vehicles.readout.text()
+    win.vehicles.back.click()
+    assert console.page == 'home' and win.selected is None
+    assert not api.sent
+
+
+def test_event_selection_uses_the_reported_vehicle_and_preserves_context(
+    window,
+) -> None:
+    win, api = window
+    console = win.console
+    assert '2' in console.tabs['events'].text()
+    console.tabs['events'].click()
+    assert win.history.currentWidget() is win.history.events
+    win.history.events.itemClicked.emit(win.history.events.item(0, 2))
+    assert win.selected == 2
+    win.vehicles.back.click()
+    assert console.page == 'events'
+    assert not api.sent
+
+
+def test_map_and_settings_keep_the_feed_and_alerts_visible(window) -> None:
+    win, api = window
+    console = win.console
+    console.tabs['map'].click()
+    assert console.panel.isHidden()
+    console.settings.click()
+    win.layer_boxes['lanes'].setChecked(False)
+    api.snapshot.emit(win.snapshot)
+    win.map.vehicle_clicked.emit(1)
+    assert console.page == 'fleet' and not console.panel.isHidden()
+    win.vehicles.back.click()
+    assert console.page == 'map' and not win.map.layers['lanes'].isVisible()
+    assert not api.sent
+
+
+def test_reconnecting_blocks_commands_and_keeps_the_last_snapshot(window) -> None:
+    win, api = window
+    win.select(1)
+    api.link.emit(False)
+    assert not win.console.offline.isHidden()
+    win.vehicles.buttons['stop'].click()
+    assert not api.sent and win.snapshot.vehicle(1).number == 'PINKY-01'
+    api.link.emit(True)
+    assert win.console.offline.isHidden() and win.vehicles.buttons['stop'].isEnabled()
+    assert not api.sent

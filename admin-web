@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Attach a loopback browser client to an existing Python Main Control.
+set -euo pipefail
+cd "$(dirname "$0")"
+unset AMO_DB_DSN AMO_JWT_SECRET AMO_DEV_PASSWORD AMO_VISION_KEY AMO_CARGO_KEY
+mc=Service/AMOMainServer/AmoMainControlService
+web=Service/WebServer/AmoWebService
+port=${AMO_ADMIN_WEB_PORT:-18090}
+uv sync --locked --quiet --project "$mc"
+"$mc/.venv/bin/python" - "$port" <<'PY'
+import socket
+import sys
+
+port = sys.argv[1]
+if not port.isdecimal() or not 1024 <= int(port) <= 65535:
+    raise SystemExit("Choose an AMO_ADMIN_WEB_PORT from 1024 to 65535.")
+with socket.socket() as check:
+    check.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    try:
+        check.bind(("127.0.0.1", int(port)))
+    except OSError as error:
+        raise SystemExit(
+            f"Cannot open Admin Web on {port}. {error.strerror}. "
+            "Keep the existing service running and choose a free AMO_ADMIN_WEB_PORT."
+        ) from error
+PY
+bash "$web/frontend/admin/build.sh"
+echo "Admin Web  http://127.0.0.1:$port  ·  Staff TCP  ${AMO_FMS_PORT:-18087}"
+exec "$mc/.venv/bin/python" -m uvicorn --app-dir "$web" admin_gateway:create_app \
+    --factory --host 127.0.0.1 --port "$port" --no-access-log

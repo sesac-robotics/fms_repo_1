@@ -40,6 +40,8 @@ Pinky (도메인 30~33)                       노트북 (같은 도메인, 비�
   └▶ /cmd_vel (arm, 0.5 s 무명령 정지, 전방 근접 정지, 속도 제한)
                                                  brain_node ─▶ /pinky_N/v6/planning/approved_odom_route
  관제 ──── /amode/mission, /amode/signals ─────▶ brain_node ─▶ /amode/drive_status
+  └ camera_sender ── UDP AMO2 ──▶ AI Interface PC ── HTTP /vision/results ──▶ vision_bridge
+                                                 vision_bridge ─▶ /amode/signals, /amode/speed_sign
 ```
 
 V6의 `path_controller`, `motor_guard`는 쓰지 않습니다(`start_path_controller:=false`). 주행 판단은 `brain_node`가 하고, 관제는 임무(경로, 정지·재개, 통제 차로)와 신호만 보냅니다.
@@ -55,7 +57,8 @@ V6의 `path_controller`, `motor_guard`는 쓰지 않습니다(`start_path_contro
 | `follow.py` | 경로 추종 제어, 감속 곡선 |
 | `brain.py` | 위를 묶어 한 주기 입력 → 속도 명령 (ROS 없음) |
 | `frames.py` | UDP 카메라 프레임 형식, 재조립, 시계 차이 측정 |
-| `ros/` | `brain_node`, `camera_receiver`(노트북), `camera_sender`, `pinky_guard`(Pinky) |
+| `vision_link.py` | AI Interface PC로 보내는 AMO2 프레임, 받은 결과 → 신호등 색·속도 표지 |
+| `ros/` | `brain_node`, `camera_receiver`·`vision_bridge`(노트북), `camera_sender`, `pinky_guard`(Pinky) |
 | `sim/` | 시뮬레이터, 5개 시나리오 검사, 그림 |
 
 어디서 비전 대신 지도를 따라가나: 교차로 안, 순환로 연결 회전, 차선 변경 앞뒤 0.08 m. 이 구간은 유도선이 겹쳐 차선 인식이 다른 선을 잡을 수 있어서입니다. 비전 차선이 0.4 s 넘게 끊기면 지도로 따라가며 속도를 60 %로 줄입니다.
@@ -158,6 +161,62 @@ ros2 topic pub -r 2 /amode/signals std_msgs/msg/String '{data: "{\"heads\": {\"T
 ```
 
 `drive_status`의 `state`는 정지선 대기 중 `line`, 회전 중 `turn`(또는 속도를 정한 제한), `src`는 회전 중 `turn`입니다.
+
+### 신호등·속도 표지를 AI Interface PC에서 받기
+
+실제 보드의 신호등(ESP32)은 혼자 돌아 네트워크로 상태를 알려 주지 않습니다. 그래서 비전 팀의 AI Interface PC(`experiments/ai_interface/udp`)가 카메라 영상에서 신호등 색과 속도 표지를 찾고, 결과를 주행 노트북에 HTTP로 보냅니다.
+
+- 카메라는 한 프로그램만 열 수 있으므로 Pinky의 `camera_sender`가 같은 프레임을 노트북(UDP 47000, 자체 형식)과 AI PC(UDP 5002, AMO2 형식, 초당 10장까지)에 함께 보냅니다. AI PC의 `run.sh --sender-only`는 쓰지 않습니다.
+- 로봇 이름은 `pinky_<차량 번호>`(예: `pinky_1`)로 AI PC에 갑니다.
+- 노트북의 `vision_bridge`가 `http://<노트북>:8080/vision/results`로 결과(`amo.vision-results.v1`)를 받습니다(`amode_drive/vision_link.py`).
+
+| 결과 | 주행에 쓰는 방식 |
+|---|---|
+| `traffic_lights` | 차량 신호등(`vehicle_signal`) 중 상자가 가장 큰(가까운) 것의 색을 신호 `TL-W`로 `/amode/signals`에 5 Hz로 냄. 적색·황색은 바로, 녹색은 2번 연속 보여야 바꿈(오검출 한 번에 출발하지 않게). 1 s 동안 신호등이 안 보이면 내지 않음 |
+| `speed_signs` | 30 → 0.06 m/s, 50 → 0.10 m/s(지도 속도 구역과 같은 값)를 `/amode/speed_sign`으로 냄. 차선 유지는 다음 표지나 다음 임무까지 이 속도를 넘지 않음 |
+| `lane` | 쓰지 않음(차선은 이 노트북의 V6가 봄) |
+
+신호를 꼭 지켜야 하는 시험은 `signals:=signal`로 실행합니다. 그러면 신호등이 안 보일 때 정지선에서 계속 기다립니다. 기본값 `auto`는 신호가 3 s 넘게 없으면 멈췄다 1.5 s 뒤 출발합니다.
+
+상태 확인: `curl http://<노트북>:8080/health` 또는 `ros2 topic echo /amode/vision_status`(받은 결과 수, 마지막 신호등·표지, 결과 나이). 끄려면 `ai_results:=false`.
+
+## 노트북 세 대 기본 확인 (Pinky 1대)
+
+| 장비 | 하는 일 | 실행 |
+|---|---|---|
+| Pinky | bringup, `pinky_guard`, 카메라 송신(노트북 + AI PC) | `scripts/pinky.sh <주행 노트북 IP> 1 <AI PC IP>` |
+| 주행 노트북 | V6 차선, 정지선, `brain_node`, `vision_bridge`(8080) | `scripts/laptop.sh 30 ~/calib/<로봇>.yaml LS signals:=signal` |
+| AI Interface PC | 신호등·속도 표지 검출, 결과를 주행 노트북에 POST | 아래 |
+| 관제 노트북 | Main Control + FMS 화면, ROS 토픽 확인 | 아래 |
+
+모두 같은 Wi‑Fi(예: Pinky 핫스팟)에 붙이고 `ROS_DOMAIN_ID=30`을 씁니다. 주행 노트북은 8080/TCP, AI PC는 5002/UDP를 방화벽에서 열어 둡니다.
+
+AI Interface PC(비전 팀 안내대로 모델 준비 후):
+
+```sh
+export AMO_UDP_BIND=<AI PC IP> AMO_UDP_PORT=5002
+export AMO_DRIVING_HTTP_URL=http://<주행 노트북 IP>:8080/vision/results
+docker compose -f compose.yaml -f compose.traffic.yaml up -d --build --wait
+# 미리보기 http://127.0.0.1:18082/
+```
+
+관제 노트북: Main Control(`Service/AMOMainServer/AmoMainControlService`)과 FMS(`UI/MainControllerPC/AMOAdmin`)는 아직 실제 Pinky와 연결되지 않습니다(ROS 차량 연동은 다음 단계). 지금은 시뮬레이션 모드로 화면을 띄우고, 실제 차량은 같은 도메인의 토픽으로 봅니다.
+
+```sh
+export ROS_DOMAIN_ID=30
+ros2 topic echo /amode/drive_status      # 주행 상태
+ros2 topic echo /amode/vision_status     # AI PC 결과 수신
+ros2 topic echo /amode/signals           # 신호등 → 신호
+ros2 topic pub --once /amode/arm std_msgs/msg/Bool "{data: true}"   # 출발 허용
+```
+
+확인 순서(모터는 마지막에만):
+
+1. Pinky 로그에 `frames sent to ...; N to AI PC ...`가 5초마다 늘어남.
+2. AI PC 미리보기에 Pinky 영상, 로그에 `Driving HTTP acknowledged`.
+3. 주행 노트북 `/health`의 `ok`가 늘고, 신호등을 카메라에 비추면 `signal`이 `RED`/`GREEN`으로 바뀜.
+4. 관제 노트북에서 위 토픽이 보임.
+5. 바퀴를 띄우거나 출발 위치에 놓고 arm → 정지선에서 적색이면 정지, 녹색이면 출발.
 
 시뮬레이션(simulated, 도로 `X`, 시드 8개): V2R은 적색 도착 → 정지(범퍼–정지선 8~51 mm) → 녹색에 우회전, V2L은 녹색 도착 → 서지 않고 좌회전, 16/16 통과. 교차로 안 횡오차 38 mm 이하, 출구 차로 24 mm 이하. 신호가 없을 때는 1.5 s 정지 후 출발을 따로 확인했습니다. 실차 주행은 아직 하지 않았습니다.
 

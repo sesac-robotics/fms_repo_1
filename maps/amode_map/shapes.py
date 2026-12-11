@@ -10,10 +10,24 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from amode_map.f17_features import H, L, R, W
+
+__all__ = [
+    'H',
+    'L',
+    'R',
+    'W',
+    'STEP',
+    'Piece',
+    'Point',
+    'arc',
+    'chain',
+    'line',
+    'taper',
+]
+
 Point = tuple[float, float]
 
-W, H = 2440.0, 2225.0  # board size
-L, R = 195.0, 150.0  # lane width, inner edge radius of every rounded corner
 STEP = 20.0  # spacing of sampled centreline points
 
 

@@ -11,20 +11,29 @@ from __future__ import annotations
 
 from itertools import pairwise
 
+from amode_map.f17_features import (
+    BOT,
+    BOX_X,
+    EAST,
+    HA,
+    HD,
+    INN,
+    NORTH,
+    OUT,
+    RIGHT_R,
+    RINN,
+    ROUT,
+    SIDE_Y,
+    SOUTH,
+    TOP_X,
+    WEST,
+    YARD_R,
+    YARD_Y,
+    YY,
+    L,
+)
 from amode_map.lanes import CARGO, SCHOOL_30, Registry
 from amode_map.shapes import arc, line
-
-OUT, INN = 137.5, 332.5  # top / left lane centres from the board edge
-ROUT, RINN = 2302.5, 2107.5  # right side lane centres
-BOT = 2087.5  # bottom lane centre
-TOP_X = (580.0, 1035.0, 1725.0, 1860.0)  # top side split points (west to east)
-YARD_Y = 1106.0  # where the yard turns leave the right and join the left outer lane
-SIDE_Y = (580.0, 955.0, YARD_Y, 1645.0, 1840.0)  # left / right side split points
-HA, HD = 1600.0, 580.0  # school zone ends on the bottom lane
-# Unloading yard: boxes on the island centre line, entered from the east.
-YY = 1742.5  # box centre line
-BOX_X = (1666.0, 1266.0, 924.0, 774.0)  # align 400 | unloader 342 | leave 150
-YARD_R = ROUT - BOX_X[0]  # 636.5, one arc from the outer lane into the box
 
 
 def add_loop(reg: Registry) -> None:
@@ -59,37 +68,37 @@ def _side(reg: Registry, side: str, road: str, splits, at) -> None:
 
 
 def _corners(reg: Registry) -> None:
-    tl, tr = (580.0, 580.0), (1860.0, 580.0)
-    reg.add('tl_out', 'loop_corner', arc(tl, 442.5, 180, 270), ('top_out_a',))
-    reg.add('tl_in', 'loop_corner', arc(tl, 247.5, 180, 270), ('top_in_a',))
-    reg.add('tr_out', 'loop_corner', arc(tr, 442.5, 270, 360), ('right_out_a',))
-    reg.add('tr_in', 'loop_corner', arc(tr, 247.5, 270, 360), ('right_in_a',))
+    tl, tr = (WEST, NORTH), (EAST, NORTH)
+    reg.add('tl_out', 'loop_corner', arc(tl, RIGHT_R + L, 180, 270), ('top_out_a',))
+    reg.add('tl_in', 'loop_corner', arc(tl, RIGHT_R, 180, 270), ('top_in_a',))
+    reg.add('tr_out', 'loop_corner', arc(tr, RIGHT_R + L, 270, 360), ('right_out_a',))
+    reg.add('tr_in', 'loop_corner', arc(tr, RIGHT_R, 270, 360), ('right_in_a',))
     # Bottom-right: two lanes merge into one; bottom-left: one splits into two.
     reg.add(
         'br_out',
         'loop_corner',
-        arc((2055.0, 1840.0), 247.5, 0, 90),
+        arc((EAST + L, SOUTH), RIGHT_R, 0, 90),
         ('bottom_a',),
         'merge',
     )
     reg.add(
         'br_in',
         'loop_corner',
-        arc((1860.0, 1840.0), 247.5, 0, 90),
+        arc((EAST, SOUTH), RIGHT_R, 0, 90),
         ('bottom_b',),
         'merge',
     )
     reg.add(
         'bl_out',
         'loop_corner',
-        arc((385.0, 1840.0), 247.5, 90, 180),
+        arc((WEST - L, SOUTH), RIGHT_R, 90, 180),
         ('left_out_a',),
         'split',
     )
     reg.add(
         'bl_in',
         'loop_corner',
-        arc((580.0, 1840.0), 247.5, 90, 180),
+        arc((580.0, SOUTH), RIGHT_R, 90, 180),
         ('left_in_a',),
         'split',
     )
@@ -97,12 +106,12 @@ def _corners(reg: Registry) -> None:
 
 def _bottom(reg: Registry) -> None:
     reg.add(
-        'bottom_a', 'loop_bottom', line((2055.0, BOT), (1860.0, BOT)), ('bottom_b',)
+        'bottom_a', 'loop_bottom', line((EAST + L, BOT), (EAST, BOT)), ('bottom_b',)
     )
     reg.add(
         'bottom_b',
         'loop_bottom',
-        line((1860.0, BOT), (HA, BOT)),
+        line((EAST, BOT), (HA, BOT)),
         ('bottom_c',),
         zone=SCHOOL_30,
     )
@@ -113,7 +122,7 @@ def _bottom(reg: Registry) -> None:
         ('bottom_d', 'bl_in'),
         zone=SCHOOL_30,
     )
-    reg.add('bottom_d', 'loop_bottom', line((HD, BOT), (385.0, BOT)), ('bl_out',))
+    reg.add('bottom_d', 'loop_bottom', line((HD, BOT), (WEST - L, BOT)), ('bl_out',))
 
 
 def _yard(reg: Registry) -> None:

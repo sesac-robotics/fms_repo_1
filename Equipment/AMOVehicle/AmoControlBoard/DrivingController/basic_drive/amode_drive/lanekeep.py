@@ -20,6 +20,7 @@ from amode_drive.curves import circle, curve_cap, smooth
 from amode_drive.follow import Limits, ramp, stop_cap, track
 from amode_drive.geometry import Point, Polyline, Pose, apply, apply_all, inverse
 from amode_drive.lanechoice import LaneChoice
+from amode_drive.linememory import LineMemory
 
 
 @dataclass(slots=True)
@@ -55,7 +56,7 @@ class LaneKeeper:
         self.seen_t = -math.inf
         self.seen_d = 0.0  # Distance travelled at the newest sighting.
         self.memory: deque[tuple[float, Point]] = deque()
-        self.line: Point | None = None  # Stop line, odom frame.
+        self.lines = LineMemory()  # Stop lines that stay put on the floor (odom).
         self.bend_seen = 0.0  # Curvature of the lane last followed.
         self.waiting = False  # Stopped for a lost lane; resume on a steady one.
         self.steady, self.prev_y = 0, None
@@ -66,7 +67,8 @@ class LaneKeeper:
     def start(self, stops, odom: Pose, name: str = 'LK') -> None:
         self.travelled, self.last, self.v = 0.0, odom, 0.0
         self.memory.clear()
-        self.line, self.at_line_t = None, None
+        self.at_line_t = None
+        self.lines.clear()
         self.bend_seen, self.waiting, self.steady, self.prev_y = 0.0, False, 0, None
         self.choice.reset()
         self.events.append((self.t or 0.0, f'start {name}'))
@@ -123,12 +125,11 @@ class LaneKeeper:
             return None
         if s.stop is not None and s.t - s.stop_t <= cfg.vision_age_s:
             ahead = apply(inverse(s.odom), s.stop)[0]
-            same = self.line is None or math.dist(s.stop, self.line) < 0.3
-            if 0.0 < ahead <= cfg.line_reach and same:
-                self.line = s.stop  # Newest is nearest, so most exact.
-        if self.line is None:
+            if 0.0 < ahead <= cfg.line_reach:
+                self.lines.add(s.stop, s.odom[:2])
+        if self.lines.line is None:
             return None
-        ahead = apply(inverse(s.odom), self.line)[0]
+        ahead = apply(inverse(s.odom), self.lines.line)[0]
         return ahead - lim.half_length - lim.line_gap
 
     def step(self, s: Sense) -> Command:

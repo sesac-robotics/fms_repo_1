@@ -68,7 +68,7 @@ class ExportTest(unittest.TestCase):
         first = export.dumps()
         self.assertEqual(first, export.dumps())
         data = json.loads(first)
-        self.assertEqual(data['map_id'], 'amode-f17')
+        self.assertEqual(data['map_id'], 'amode-f18')
         ids = {lane['id'] for lane in data['lanelets']}
         for lane in data['lanelets']:
             self.assertTrue(set(lane['successors']) <= ids, lane['id'])
@@ -79,9 +79,15 @@ class ExportTest(unittest.TestCase):
 
     def test_stops_and_depot_are_exported(self) -> None:
         places = {p['id']: p for p in json.loads(export.dumps())['places']}
-        for name in ('S1', 'S2', 'S3', 'S4', 'DEPOT', 'CARGO_LOAD', 'CARGO_UNLOAD'):
-            self.assertIn(name, places)
+        stops = [f'S{n}' for n in range(1, 11)]
+        self.assertEqual(sorted(places), sorted([*stops, 'DEPOT']))
         self.assertEqual(places['S1']['point'], [0.8, 1.0225])
+        self.assertEqual(places['S3']['name'], '지하철역')
+        for stop in stops:  # Kerbside stops sit on a lane; names are unique.
+            self.assertIsNotNone(places[stop]['lanelet'], stop)
+        self.assertEqual(len({p['name'] for p in places.values()}), len(places))
+        kinds = {p['kind'] for p in places.values()}
+        self.assertEqual(kinds, {'stop', 'depot'})  # No parking or cargo places.
 
 
 if __name__ == '__main__':

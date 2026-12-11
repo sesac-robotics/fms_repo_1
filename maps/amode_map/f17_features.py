@@ -1,6 +1,8 @@
-"""F-17 map features other than lanes, in the drawing frame (mm, y down).
+"""F-18 map features other than lanes, in the drawing frame (mm, y down).
 
-Stops S1-S4 are provisional until the service team fixes their places.
+No depot building, parking bays or cargo areas: those are shown on their own
+boards. Ten kerbside stops S1-S10, each in front of a named building, give
+dispatch and route planning real choices; DEPOT is an open waiting area.
 Signal heads stand on the far right corner of each approach, where the
 camera sees them 55-80 cm ahead of the stop line.
 """
@@ -69,28 +71,42 @@ CROSSWALKS = (
 ZONES = (
     # id, kind, outline
     ('ZONE-SCHOOL', 'school_30', rect(560, 2000, 1880, 2175)),
-    ('ZONE-CARGO-ALIGN', 'cargo_align', rect(1266, 1645, 1666, 1840)),
-    ('ZONE-CARGO-EXIT', 'cargo_exit', rect(774, 1645, 924, 1840)),
 )
 
 PLACES = (
-    # id, kind, point, lanelet the vehicle stops on (None: off the lane graph)
+    # id, kind, point, lanelet the vehicle stops on (None: off the lane graph).
+    # Every stop is at the right kerb of its lane, in front of its building.
     ('S1', 'stop', (800.0, 1202.5), 'w_wb_b'),
     ('S2', 'stop', (332.5, 820.0), 'left_in_d'),
     ('S3', 'stop', (1477.5, 760.0), 'n_nb_b'),
     ('S4', 'stop', (1760.0, 1397.5), 'e_eb'),
-    ('DEPOT', 'depot', (780.0, 555.0), None),
-    *((f'P{i + 1}', 'parking_bay', (530.0 + 120 * i, 795.0), None) for i in range(4)),
-    ('CARGO_LOAD', 'cargo_load', (1835.0, 760.0), None),
-    ('CARGO_UNLOAD', 'cargo_unload', (1095.0, 1742.5), 'yard_dock'),
+    ('S5', 'stop', (800.0, 332.5), 'top_in_a'),
+    ('S6', 'stop', (1282.5, 760.0), 'n_sb'),
+    ('S7', 'stop', (2107.5, 760.0), 'right_in_a'),
+    ('S8', 'stop', (1100.0, 2087.5), 'bottom_c'),
+    ('S9', 'stop', (800.0, 1397.5), 'w_eb'),
+    ('S10', 'stop', (2107.5, 1745.0), 'right_in_d'),
+    ('DEPOT', 'depot', (1770.0, 970.0), None),  # Where idle vehicles wait and charge.
 )
+
+NAMES = {
+    # Display names (Korean, as on the board).
+    'S1': '주민센터',
+    'S2': '병원',
+    'S3': '지하철역',
+    'S4': '마트',
+    'S5': '시청',
+    'S6': '도서관',
+    'S7': '경찰서',
+    'S8': '학교',
+    'S9': '아파트',
+    'S10': '공원',
+    'DEPOT': '차량 대기소',
+}
 
 AREAS = {
     # Outlines for places that are areas rather than points.
-    'DEPOT': rect(430, 430, 1035, 680),
-    **{f'P{i + 1}': rect(470 + 120 * i, 680, 590 + 120 * i, 910) for i in range(4)},
-    'CARGO_LOAD': rect(1660, 662, 2010, 858),
-    'CARGO_UNLOAD': rect(924, 1647.5, 1266, 1837.5),  # unloader 342 x 190
+    'DEPOT': rect(1640, 900, 1900, 1040),
 }
 
 BUILDINGS = (
@@ -98,11 +114,19 @@ BUILDINGS = (
     ('B-NE', 'building', rect(W - 160, 10, W - 10, 160)),
     ('B-SW', 'building', rect(10, H - 100, 100, H - 10)),
     ('B-SE', 'building', rect(W - 100, H - 100, W - 10, H - 10)),
-    ('WAREHOUSE', 'warehouse', rect(1680, 500, 1900, 600)),
-    ('SERVICE', 'charging_service', rect(600, 950, 900, 1050)),
+    # One building per stop, at least 150 mm from every lane centre.
+    ('B-S1', 'community_center', rect(660, 930, 940, 1045)),
+    ('B-S2', 'hospital', rect(490, 720, 700, 920)),
+    ('B-S3', 'subway_station', rect(1640, 680, 1800, 840)),
+    ('B-S4', 'mart', rect(1650, 1560, 1870, 1680)),
+    ('B-S5', 'city_hall', rect(690, 490, 910, 620)),
+    ('B-S6', 'library', rect(960, 680, 1125, 840)),
+    ('B-S7', 'police_station', rect(1830, 690, 1950, 830)),
+    ('B-S8', 'school', rect(950, 1790, 1250, 1930)),
+    ('B-S9', 'apartment', rect(660, 1560, 940, 1700)),
 )
 
-TREES = ((1820.0, 980.0), (1065.0, 800.0))  # Island trees moved out for the yard.
+TREES = ((1900.0, 1750.0), (1820.0, 1850.0), (1780.0, 1760.0))  # The park (S10).
 TREE_RADIUS = 32.0
 
 SIGNS = (

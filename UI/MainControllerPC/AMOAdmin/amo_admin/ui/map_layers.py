@@ -27,9 +27,7 @@ LAYERS = {  # key: (label, z order)
 MANEUVER = {'left': '#8250df', 'right': '#bf8700', 'straight': '#1a7f37'}
 PLACE_KIND = {
     'stop': '정류장',
-    'depot': '차고',
-    'cargo_load': '상차',
-    'cargo_unload': '하차',
+    'depot': '대기소',
 }
 
 
@@ -97,8 +95,6 @@ def _road(scene, road: RoadMap, group) -> None:
 ZONE_STYLE = {
     # kind: (fill RGBA, outline, label, label colour)
     'school_30': ((207, 34, 46, 60), '#cf222e', '어린이 보호구역 30', '#a40e26'),
-    'cargo_align': ((31, 111, 209, 50), '#1f6fd1', '하차 정렬', '#0b4a9a'),
-    'cargo_exit': ((31, 111, 209, 50), '#1f6fd1', '하차 이탈', '#0b4a9a'),
 }
 
 
@@ -158,8 +154,8 @@ def _places(scene, road: RoadMap, group) -> None:
         if place.kind == 'stop':
             _add(group, scene.addRect(at.x() - size / 2, at.y() - size / 2, size, size,
                                       _pen('#0969da', 1.5), QBrush(QColor('#ddf4ff'))))  # fmt: skip
-        name = PLACE_KIND.get(place.kind, '')
-        label = place.id if place.kind in ('stop', 'parking_bay') else name
+        name = place.name or PLACE_KIND.get(place.kind, '')
+        label = f'{place.id} {name}'.strip() if place.kind == 'stop' else name
         _text(
             scene, group, label, at + QPointF(0, 0 if place.shape else 16), 8, '#0969da'
         )

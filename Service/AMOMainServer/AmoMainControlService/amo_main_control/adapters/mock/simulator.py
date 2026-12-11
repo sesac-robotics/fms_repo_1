@@ -35,12 +35,14 @@ from amo_main_control.domain.enums import VehicleState as S
 
 _log = logging.getLogger(__name__)
 
-GRAPH = load_graph()  # The shared F-17 map; stops S1-S4 are provisional.
+GRAPH = load_graph()  # The shared map (F-18): ten kerbside stops, one waiting area.
 SIM_PLACES = place_points(GRAPH)
 HEADS = {k: (v['green_phase'], v['yellow_phase']) for k, v in GRAPH.signals.items()}
 STOP_GAP_M = 0.03  # A car waiting at a red light stops this far before the line.
 YELLOW_GO_M = 0.05  # Closer than this to the line on yellow: keep going.
-STOPS = ('S1', 'S2', 'S3', 'S4')
+STOPS = tuple(
+    sorted((k for k in SIM_PLACES if k.startswith('S')), key=lambda k: int(k[1:]))
+)
 SIM_VEHICLES = ('PINKY-01', 'PINKY-02', 'PINKY-03', 'PINKY-04')
 _FULL_V, _EMPTY_V = 7.6, 6.8  # Pinky battery curve: 100 % and 0 %.
 _READY_V = _EMPTY_V + 0.7 * (_FULL_V - _EMPTY_V)  # 70 % charging guard.

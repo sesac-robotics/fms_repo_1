@@ -1,8 +1,7 @@
 """The five basic driving functions as runnable scenarios on the F-17 map.
 
 1 lane centre keeping, 2 stop line and right and left turns, 3 signals and
-signs, 4 lane change, 5 lane change with vehicles ahead and behind; F6 adds the cargo
-unloading yard of the work-in-progress map. Stops are
+signs, 4 lane change, 5 lane change with vehicles ahead and behind. Stops are
 (lane id, metres along the lane); the first stop is where the robot is placed.
 The same definitions drive the simulator and the real robot.
 """
@@ -185,13 +184,6 @@ SCENARIOS = {
             road='vision',
             distance=5.0,
             stop_line=True,
-        ),
-        Scenario(
-            'F6',
-            0,
-            'Cargo: right outer lane into the unloading yard, stop at the unloader',
-            (('right_out_a', 0.1), ('yard_dock', 0.2)),
-            signals='none',
         ),
     )
 }

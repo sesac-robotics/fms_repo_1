@@ -88,22 +88,23 @@ class RouteTest(unittest.TestCase):
         with self.assertRaises(NoRoute):
             change_now(self.graph, ('top_out_b', 0.1), 'left', ('top_in_c', 0.1))
 
-    def test_only_cargo_routes_use_the_unloading_yard(self) -> None:
-        yard = self.graph.cargo_lanes
-        self.assertEqual(
-            yard, {'yard_in', 'yard_align', 'yard_dock', 'yard_leave', 'yard_out'}
-        )
-        through = plan(self.graph, ('right_out_a', 0.1), ('left_out_d', 0.1))
-        self.assertFalse(yard & {leg.lane for leg in through.legs})
-        unload = plan(
-            self.graph, ('right_out_a', 0.1), self.graph.access('CARGO_UNLOAD')
-        )
-        self.assertEqual(
-            [leg.lane for leg in unload.legs][-4:],
-            ['right_out_b', 'yard_in', 'yard_align', 'yard_dock'],
-        )
-        out = plan(self.graph, ('yard_dock', 0.2), ('left_out_d', 0.1))
-        self.assertIn('yard_out', [leg.lane for leg in out.legs])
+    def test_every_stop_reaches_every_other_stop(self) -> None:
+        self.assertEqual(self.graph.cargo_lanes, frozenset())  # No cargo yard.
+        stops = [f'S{n}' for n in range(1, 11)]
+        for a in stops:
+            for b in stops:
+                if a != b:
+                    r = plan(self.graph, self.graph.access(a), self.graph.access(b))
+                    self.assertGreater(r.length, 0.0, f'{a}->{b}')
+
+    def test_stop_order_changes_the_route_length(self) -> None:
+        """Dispatch has real choices: the nearest stop is not the same for all."""
+
+        def length(a: str, b: str) -> float:
+            return plan(self.graph, self.graph.access(a), self.graph.access(b)).length
+
+        self.assertLess(length('S5', 'S6'), length('S5', 'S2'))
+        self.assertNotAlmostEqual(length('S1', 'S4'), length('S4', 'S1'), places=1)
 
 
 if __name__ == '__main__':

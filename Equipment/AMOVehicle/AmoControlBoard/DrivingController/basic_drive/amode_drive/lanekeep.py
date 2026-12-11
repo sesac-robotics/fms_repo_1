@@ -4,9 +4,9 @@ No map: any taped or painted road (basic function 1 on a real track), with
 the brain's steering and the curvature of the seen lane. The low camera sees
 from 0.2 m ahead, so recent sightings are kept in odom to reach the robot.
 Stops after `distance` metres. A short dropout is bridged on memory (0.1 m);
-a longer one stops the robot until the lane is steady again (on the board the
-vision finds a corner again while standing). Tight corners are driven slowly.
-Where the vision stack loses a corner, the road's edge line leads instead.
+a longer one stops the robot until the lane is steady again. In tight corners
+(slower, aimed a little inside) and where the vision stack loses the lane,
+the road's edge line leads: it stays in view, and the lane width is fixed.
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ class KeepConfig:
     resume_frames: int = 3  # After a stop, a lane steady over this many frames ...
     resume_jump: float = 0.03  # ... moving less than this between them (m).
     tight_bend: float = 3.0  # 1/m: a tight corner (radius 0.33 m or less) ...
-    tight_speed: float = 0.04  # ... is driven this slowly, to keep the lines in view.
+    tight_speed: float = 0.06  # ... is driven this slowly, to keep the lines in view.
     corner_in_m: float = 0.025  # ... aiming this far inside (on the board it ran wide).
 
 
@@ -148,8 +148,9 @@ class LaneKeeper:
         left = self.distance - self.travelled
         if left <= 0.005:
             return self._idle('arrived')
+        tight = abs(self.bend_seen) >= cfg.tight_bend
         lane, lane_t, self.source = self.choice.pick(
-            s.t, s.lane, s.lane_t, s.edge, s.edge_t
+            s.t, s.lane, s.lane_t, s.edge, s.edge_t, tight
         )
         self._remember(replace(s, lane=lane, lane_t=lane_t))
         room = self._line_room(s)
@@ -171,7 +172,7 @@ class LaneKeeper:
         ):
             return Command(0.0, 0.0, 'no_lane', 'vision', [], self.held, {})
         self.waiting = False
-        if abs(self.bend_seen) >= cfg.tight_bend:
+        if tight:
             pts = geometry.offset(pts, math.copysign(cfg.corner_in_m, self.bend_seen))
         path = Polyline(pts)
         s0, e = path.project((0.0, 0.0), -0.3, 0.4)
@@ -182,8 +183,7 @@ class LaneKeeper:
         }
         if lost > cfg.vision_age_s / 2:
             caps['no_lane'] = lim.v_max * cfg.lost_share
-        if abs(self.bend_seen) >= cfg.tight_bend:
-            caps['tight'] = cfg.tight_speed
+        caps['tight'] = cfg.tight_speed if tight else lim.v_max
         if self.held:
             caps['hold'] = 0.0
         if room is not None:

@@ -105,6 +105,13 @@ class LaneChoiceTest(unittest.TestCase):
         self.assertEqual(c.pick(1.1, None, -1.0, other, 1.1)[2], 'none')
         self.assertEqual(c.pick(2.7, None, -1.0, other, 2.7)[2], 'edge')  # Old path.
 
+    def test_in_a_tight_corner_the_edge_line_leads(self) -> None:
+        good = [(0.2 + 0.05 * i, 0.0) for i in range(6)]
+        other = [(x, y + 0.02) for x, y in good]
+        c = LaneChoice()
+        self.assertEqual(c.pick(1.0, good, 1.0, other, 1.0, True)[2], 'edge')
+        self.assertEqual(c.pick(1.1, good, 1.1, other, 1.1)[2], 'edge')  # Agree 1/3.
+
 
 if __name__ == '__main__':
     unittest.main()

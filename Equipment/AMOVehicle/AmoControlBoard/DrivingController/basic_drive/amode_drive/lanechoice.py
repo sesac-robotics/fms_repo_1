@@ -8,8 +8,9 @@ nothing, switch to the edge line, and stay on it until the two agree for a
 few frames (or the edge line is gone for a while). On a straight the edge
 line may lead into a side road, so it never overrides an agreeing stack; and
 while on the edge line, a guess that starts away from the last one (another
-line, say at a junction) is not taken. (Checking it against the stack's last
-centre too would trust the stack's wrong pairs.)
+line, say at a junction) is not taken (checking it against the stack's last
+centre too would trust the stack's wrong pairs). In a tight corner the edge
+line leads even over the stack: only it stays in view, and the width is fixed.
 Units: metres and seconds; points in odom.
 """
 
@@ -40,9 +41,10 @@ class LaneChoice:
         self.last, self.last_t = None, -math.inf
 
     def pick(
-        self, t, lane, lane_t, edge, edge_t
+        self, t, lane, lane_t, edge, edge_t, corner: bool = False
     ) -> tuple[list[Point] | None, float, str]:
-        """(centre, its time, source) to follow now; source vision, edge or none."""
+        """(centre, its time, source) to follow now; source vision, edge or none.
+        In a tight corner the edge line leads whenever it is seen."""
         if (
             edge is not None
             and len(edge) >= 3
@@ -52,7 +54,12 @@ class LaneChoice:
         ):
             if abs(Polyline(self.last).project(edge[0])[1]) > self.jump_m:
                 edge = None  # Starts off the path just followed: another line.
-        got = self._pick(t, lane, lane_t, edge, edge_t)
+        fresh = edge is not None and len(edge) >= 3 and t - edge_t <= self.age_s
+        if corner and fresh:
+            self.on_edge, self.agree, self.edge_seen = True, 0, t
+            got = (edge, edge_t, 'edge')
+        else:
+            got = self._pick(t, lane, lane_t, edge, edge_t)
         if got[2] == 'edge':
             self.last, self.last_t = got[0], t
         return got

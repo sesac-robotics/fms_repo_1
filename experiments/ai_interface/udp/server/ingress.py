@@ -1,5 +1,6 @@
 """Raw UDP datagrams: timing probes, AMO1 test chunks and AMO2 live chunks."""
 
+import logging
 from time import monotonic_ns
 
 from common.protocol import (
@@ -8,6 +9,8 @@ from common.protocol import (
     CLOCK_PROBE_MAGIC,
     CLOCK_REPLY,
     CLOCK_REPLY_MAGIC,
+    FRAME_TIMING,
+    FRAME_TIMING_MAGIC,
     PREVIEW_ONLY,
     SERVICES,
     TIMING_ENABLE,
@@ -17,7 +20,9 @@ from common.protocol import (
 from server.interface import (
     ASSEMBLY_SECONDS,
     MAX_ACTIVE,
+    MAX_RECENT,
     PREVIEW_ASSEMBLY_SECONDS,
+    RESULT_CACHE_SECONDS,
     Assembly,
 )
 from server.replies import reply, send_reply
@@ -91,3 +96,25 @@ class PacketIngress:
             self.running[key] = (route, jobs)
         else:
             self.remember(key, None)
+
+    def record_timing(self, key, now, completed_ns, cache=False):
+        address, frame_id = key
+        if address not in self.timing_senders:
+            return
+        timing = FRAME_TIMING.pack(FRAME_TIMING_MAGIC, frame_id, completed_ns)
+        if cache:
+            self.frame_timings[key] = (now + RESULT_CACHE_SECONDS, timing)
+            if len(self.frame_timings) > MAX_RECENT:
+                del self.frame_timings[next(iter(self.frame_timings))]
+        send_reply(self.sock, address, timing)
+
+    def discard_live_assembly(self, state, reason):
+        frame = state.frame
+        if frame is None:
+            return
+        state.frame = None
+        first = frame.first
+        if first.vision_id != PREVIEW_ONLY:
+            logging.info("UDP live incomplete frame=%s robot=%s chunks=%d/%d reason=%s",
+                         first.frame_id.hex(), first.robot_id, len(frame.parts), first.count, reason)
+            reply(self.sock, state.address, {"frame_id": first.frame_id.hex(), "ok": False, "error": reason})

@@ -10,8 +10,6 @@ from time import monotonic, monotonic_ns
 from common.preview_server import LatestFrame, PreviewServer
 from common.protocol import (
     ALL_VISIONS,
-    FRAME_TIMING,
-    FRAME_TIMING_MAGIC,
     MAX_DATAGRAM_BYTES,
     PREVIEW_ONLY,
     SERVICES,
@@ -32,7 +30,7 @@ from server.interface import (
     collect_results,
     forward,
 )
-from server.replies import reply, send_reply
+from server.replies import reply
 
 
 class Receiver(PacketIngress):
@@ -85,28 +83,6 @@ class Receiver(PacketIngress):
         result = {"frame_id": key[1].hex(), **response}
         self.remember(key, result)
         reply(self.sock, key[0], result)
-
-    def record_timing(self, key, now, completed_ns, cache=False):
-        address, frame_id = key
-        if address not in self.timing_senders:
-            return
-        timing = FRAME_TIMING.pack(FRAME_TIMING_MAGIC, frame_id, completed_ns)
-        if cache:
-            self.frame_timings[key] = (now + RESULT_CACHE_SECONDS, timing)
-            if len(self.frame_timings) > MAX_RECENT:
-                del self.frame_timings[next(iter(self.frame_timings))]
-        send_reply(self.sock, address, timing)
-
-    def discard_live_assembly(self, state, reason):
-        frame = state.frame
-        if frame is None:
-            return
-        state.frame = None
-        first = frame.first
-        if first.vision_id != PREVIEW_ONLY:
-            logging.info("UDP live incomplete frame=%s robot=%s chunks=%d/%d reason=%s",
-                         first.frame_id.hex(), first.robot_id, len(frame.parts), first.count, reason)
-            reply(self.sock, state.address, {"frame_id": first.frame_id.hex(), "ok": False, "error": reason})
 
     def receive_live(self, address, chunk, now):
         robot_id, sequence, route = chunk.robot_id, chunk.sequence, chunk.vision_id

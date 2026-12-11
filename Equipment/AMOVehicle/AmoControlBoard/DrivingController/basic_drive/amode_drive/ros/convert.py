@@ -121,3 +121,16 @@ def path_msg(pts: list[Point], frame: str, stamp):
         ps.pose.orientation.w = 1.0
         msg.poses.append(ps)
     return msg
+
+
+def lane_subscriptions(node, topic: str, seen_topic: str) -> None:
+    """node.on_lane gets the vision stack's local path, node.on_seen its lane."""
+    try:
+        from amode_vision_msgs.msg import LaneObservation, LocalPath
+    except ImportError:
+        node.get_logger().error('amode_vision_msgs missing: map-only driving')
+        return
+    from rclpy.qos import qos_profile_sensor_data as sd  # Vision is best effort.
+
+    node.create_subscription(LocalPath, topic, node.on_lane, sd)
+    node.create_subscription(LaneObservation, seen_topic, node.on_seen, sd)

@@ -33,6 +33,7 @@ class Sense:
     stop_t: float = -math.inf
     edge: list[Point] | None = None  # Lane centre guessed from the edge line, odom.
     edge_t: float = -math.inf
+    sign_v: float = math.inf  # Cap from the last speed sign seen (m/s).
 
 
 @dataclass(slots=True)

@@ -176,6 +176,8 @@ class LaneKeeper:
         if lost > cfg.vision_age_s / 2:
             caps['no_lane'] = lim.v_max * cfg.lost_share
         caps['tight'] = cfg.tight_speed if tight else lim.v_max
+        if s.sign_v < lim.v_max:
+            caps['sign'] = s.sign_v
         if self.held:
             caps['hold'] = 0.0
         if room is not None:

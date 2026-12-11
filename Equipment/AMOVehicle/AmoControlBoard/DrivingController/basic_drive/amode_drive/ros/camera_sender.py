@@ -5,6 +5,9 @@ Two sources:
   like the team's lane camera. Nothing else may hold the camera.
 - topic: forwards the JPEGs of a CompressedImage topic, no re-encoding.
 
+With vision_host set, frames also go to the AI Interface PC as AMO2 datagrams
+(at most vision_fps), so its detectors and this laptop share one camera.
+
     python3 -m amode_drive.ros.camera_sender --ros-args -p host:=192.168.0.10
 """
 
@@ -21,6 +24,7 @@ from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import CompressedImage
 
 from amode_drive.frames import Frame, split
+from amode_drive.vision_link import amo2_datagrams
 
 PARAMS = {
     'host': '',  # Laptop address; required.
@@ -30,6 +34,10 @@ PARAMS = {
     'topic': '/camera/image_raw/compressed',
     'fps': 15,
     'rotation': 180,
+    'vision_host': '',  # AI Interface PC; empty: none.
+    'vision_port': 5002,
+    'robot_id': '',  # Name the AI PC reports results under; default pinky_<vehicle>.
+    'vision_fps': 10.0,
 }
 SOI, EOI = b'\xff\xd8', b'\xff\xd9'
 
@@ -44,6 +52,11 @@ class CameraSender(Node):
         self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 1 << 20)
         self.addr = (self.p['host'], int(self.p['port']))
         self.seq, self.sent, self.proc = 0, 0, None
+        self.vision = None
+        if self.p['vision_host']:
+            self.vision = (self.p['vision_host'], int(self.p['vision_port']))
+        self.robot = self.p['robot_id'] or f'pinky_{self.p["vehicle"]}'
+        self.vision_next, self.vision_sent = 0.0, 0
         if self.p['source'] == 'topic':
             self.create_subscription(
                 CompressedImage, self.p['topic'], self.on_image, qos_profile_sensor_data
@@ -63,6 +76,17 @@ class CameraSender(Node):
             self.sent += 1
         except (OSError, ValueError) as e:
             self.get_logger().warn(f'send failed: {e}', throttle_duration_sec=2.0)
+        if self.vision is not None and time.monotonic() >= self.vision_next:
+            self.vision_next = time.monotonic() + 1.0 / float(self.p['vision_fps'])
+            self.to_vision(jpeg, capture_ns)
+
+    def to_vision(self, jpeg: bytes, capture_ns: int) -> None:
+        try:
+            for datagram in amo2_datagrams(jpeg, self.robot, capture_ns):
+                self.sock.sendto(datagram, self.vision)
+            self.vision_sent += 1
+        except (OSError, ValueError) as e:
+            self.get_logger().warn(f'AI PC send failed: {e}', throttle_duration_sec=2.0)
 
     def on_image(self, msg: CompressedImage) -> None:
         cap = msg.header.stamp.sec * 1_000_000_000 + msg.header.stamp.nanosec
@@ -102,6 +126,8 @@ class CameraSender(Node):
             note = f' (rpicam-vid exited with code {self.proc.returncode})'
         elif self.proc and not self.sent:
             note = ' (no JPEG from rpicam-vid yet; see its messages above)'
+        if self.vision is not None:
+            note += f'; {self.vision_sent} to AI PC {self.vision} as {self.robot}'
         self.get_logger().info(f'{self.sent} frames sent to {self.addr}{note}')
 
     def close(self) -> None:

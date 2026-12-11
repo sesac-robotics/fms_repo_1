@@ -25,7 +25,14 @@ from amode_drive.drivers import make_driver
 from amode_drive.lidar import scan_points
 from amode_drive.plan import DriveMap
 from amode_drive.ros.brain_params import PARAMS
-from amode_drive.ros.convert import OdomHistory, lane_points, path_msg, pose_of, stamp_s
+from amode_drive.ros.convert import (
+    OdomHistory,
+    lane_points,
+    lane_subscriptions,
+    path_msg,
+    pose_of,
+    stamp_s,
+)
 from amode_drive.signals import heads_for, parse, phase_at
 
 
@@ -43,6 +50,7 @@ class BrainNode(Node):
         self.stop, self.stop_t = None, -math.inf  # Seen stop line, odom frame.
         self.edge, self.edge_t = None, -math.inf  # Centre from the edge line.
         self.scan, self.heads, self.heads_t = None, {}, -math.inf
+        self.sign_v = math.inf  # Last speed sign seen; holds until the next one.
         self.t0 = self.now()
         v6 = f'/{p["vehicle"]}/v6'
         lane_topic = p['lane_topic'] or f'{v6}/planning/local_path'
@@ -60,7 +68,8 @@ class BrainNode(Node):
         self.create_subscription(String, '/amode/stop_line', self.on_stop, 10)
         self.create_subscription(String, '/amode/edge_line', self.on_edge, 10)
         self.create_subscription(String, '/amode/guard_status', self.on_guard, 10)
-        self._lane_sub(lane_topic, f'{v6}/vision/lane')
+        self.create_subscription(String, '/amode/speed_sign', self.on_sign, 10)
+        lane_subscriptions(self, lane_topic, f'{v6}/vision/lane')
         self.create_timer(1.0 / p['rate_hz'], self.tick)
         self.create_timer(0.5, self.publish_route)
         self.last, self.started = None, None
@@ -72,16 +81,6 @@ class BrainNode(Node):
 
     def now(self) -> float:
         return self.get_clock().now().nanoseconds * 1e-9
-
-    def _lane_sub(self, topic: str, seen_topic: str) -> None:
-        try:
-            from amode_vision_msgs.msg import LaneObservation, LocalPath
-        except ImportError:
-            self.get_logger().error('amode_vision_msgs missing: map-only driving')
-            return
-        sd = qos_profile_sensor_data  # The vision stack publishes best effort.
-        self.create_subscription(LocalPath, topic, self.on_lane, sd)
-        self.create_subscription(LaneObservation, seen_topic, self.on_seen, sd)
 
     def on_odom(self, msg: Odometry) -> None:
         self.odom.add(stamp_s(msg.header.stamp), pose_of(msg.pose.pose))
@@ -123,6 +122,9 @@ class BrainNode(Node):
         if heads := parse(msg.data, self.dmap.phases):
             self.heads, self.heads_t = heads, self.now()
 
+    def on_sign(self, msg: String) -> None:
+        self.sign_v = float(json.loads(msg.data)['v'])
+
     def on_mission(self, msg: String) -> None:
         try:
             self.pending = commands.parse(msg.data, frozenset(self.dmap.graph.lanes))
@@ -132,7 +134,7 @@ class BrainNode(Node):
     def _apply(self, odom) -> None:
         c, self.pending = self.pending, None
         if c.cmd == 'start':
-            self.started = c
+            self.started, self.sign_v = c, math.inf
             self.brain, self.dmap, stops = make_driver(
                 c.name, list(c.stops), self.full, self.doc, self.gate
             )
@@ -162,7 +164,7 @@ class BrainNode(Node):
         lane, lane_t = (self.seen, self.seen_t) if keep else (self.lane, self.lane_t)
         sense = Sense(t, odom, lane, lane_t, self.scan, self.heads, self.heads_t,
                       stop=self.stop, stop_t=self.stop_t, edge=self.edge,
-                      edge_t=self.edge_t)  # fmt: skip
+                      edge_t=self.edge_t, sign_v=self.sign_v)  # fmt: skip
         out = self.last = self.brain.step(sense)
         twist = Twist()
         if not old:  # Stale odometry: send zero, never extrapolate.
